@@ -1,4 +1,4 @@
-<!-- Edited on Nov 28, 2026 @ 07:08:00 -> Document Undo Finish, Originals Upload, and Paper Slips / Schedule Poster tools in KSRotation Help tab -->
+<!-- Edited on Nov 28, 2026 @ 17:44:00 -> Colorize bottom Rotation action toolbar buttons in KSRotation -->
 <Window x:Name="FrmMain"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
@@ -1325,53 +1325,74 @@
 
                         <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,0">
                             <Button
-                            Content="Add Singer"
+                            Content="➕ Add Singer"
                             Style="{StaticResource ModernButtonStyle}"
+                            Background="#107C41"
+                            BorderBrush="#34D399"
+                            Foreground="White"
                             Command="{Binding AddSingerCommand}"
                             Click="AddSingerButton_Click"
-                            Width="120"
-                            Margin="0,0,12,0" />
+                            Width="130"
+                            Margin="0,0,10,0" />
                             <Button
-                            Content="Add Special"
-                            Style="{StaticResource ModernSecondaryButtonStyle}"
+                            Content="⭐ Add Special"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Background="#D97706"
+                            BorderBrush="#FBBF24"
+                            Foreground="White"
                             Command="{Binding AddSpecialSingerCommand}"
                             Click="AddSingerButton_Click"
-                            Width="120"
-                            Margin="0,0,12,0"
+                            Width="130"
+                            Margin="0,0,10,0"
                             ToolTip="Add a special one-time singer who automatically becomes inactive after their performance" />
                             <Button
                             Content="↩ Undo Finish"
-                            Style="{StaticResource ModernSecondaryButtonStyle}"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Background="#BE123C"
+                            BorderBrush="#FB7185"
+                            Foreground="White"
                             Command="{Binding UndoLastFinishCommand}"
                             Width="130"
-                            Margin="0,0,12,0"
+                            Margin="0,0,10,0"
                             ToolTip="False Start / Undo Last Finish: restore the most recently finished singer and song back to Current" />
                             <Button
-                            Content="Save Rotation"
-                            Style="{StaticResource ModernSecondaryButtonStyle}"
+                            Content="💾 Save Rotation"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Background="#0284C7"
+                            BorderBrush="#38BDF8"
+                            Foreground="White"
                             Command="{Binding SaveRotationCommand}"
-                            Width="130"
+                            Width="138"
                             ToolTip="Save the night's rotation report to file and optionally email it" />
                             <Button
                             Content="🖨️ Request Slips"
-                            Style="{StaticResource ModernSecondaryButtonStyle}"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Background="#0D9488"
+                            BorderBrush="#2DD4BF"
+                            Foreground="White"
                             Command="{Binding PrintRequestSlipsCommand}"
-                            Width="140"
-                            Margin="12,0,0,0"
+                            Width="142"
+                            Margin="10,0,0,0"
                             ToolTip="Generate cuttable paper karaoke request slips (8, 10, or 12 per page with QR code)" />
                             <Button
                             Content="🎨 Schedule Poster"
-                            Style="{StaticResource ModernSecondaryButtonStyle}"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Background="#6D28D9"
+                            BorderBrush="#A78BFA"
+                            Foreground="White"
                             Command="{Binding OpenSchedulePosterMakerCommand}"
-                            Width="150"
-                            Margin="12,0,0,0"
+                            Width="154"
+                            Margin="10,0,0,0"
                             ToolTip="Create a Weekly Karaoke Schedule Flyer for social media (1080x1080) or venue TVs (1920x1080)" />
                             <Button
-                            Content="Clear Rotation"
-                            Style="{StaticResource ModernSecondaryButtonStyle}"
+                            Content="🗑️ Clear Rotation"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Background="#9F1239"
+                            BorderBrush="#FB7185"
+                            Foreground="White"
                             Command="{Binding ClearRotationCommand}"
-                            Width="130"
-                            Margin="12,0,0,0"
+                            Width="136"
+                            Margin="10,0,0,0"
                             ToolTip="Clear the entire rotation list" />
                             <Button
                             Command="{Binding ToggleLastRoundCommand}"

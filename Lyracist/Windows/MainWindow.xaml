@@ -1,4 +1,4 @@
-<!-- Edited on Nov 13, 2026 @ 16:09:10 -> Add Saved Rotations tab to RootNavigation menu items -->
+<!-- Edited on Nov 28, 2026 @ 17:38:00 -> Colorize MainWindow footer transport and projection window toggle buttons -->
 <ui:FluentWindow x:Class="Lyracist.Windows.MainWindow"
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
@@ -164,13 +164,16 @@
                     <!-- Play Button -->
                     <ui:Button Icon="{ui:SymbolIcon Play24}"
                                Command="{Binding Karaoke.PlayCommand}"
-                               Appearance="Primary"
+                               Background="#107C41"
+                               BorderBrush="#34D399"
                                Width="42" Height="30"
                                Margin="0,0,6,0"
                                ToolTip="Play" />
                     <!-- Pause Button -->
                     <ui:Button Icon="{ui:SymbolIcon Pause24}"
                                Command="{Binding Karaoke.PauseCommand}"
+                               Background="#D97706"
+                               BorderBrush="#FBBF24"
                                Width="42" Height="30"
                                Margin="0,0,6,0"
                                ToolTip="Pause" />
@@ -178,19 +181,32 @@
                     <ui:Button Icon="{ui:SymbolIcon Stop24}"
                                Command="{Binding Karaoke.StopCommand}"
                                Appearance="Danger"
+                               Background="#B91C1C"
+                               BorderBrush="#F87171"
                                Width="42" Height="30"
                                ToolTip="Stop / Reset" />
                 </StackPanel>
 
                 <!-- Display shortcut buttons -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <wpf:ToggleButton IsChecked="{Binding Karaoke.IsLyricsActive, Mode=TwoWay}" Margin="0,0,8,0" Padding="8,2" Height="30" FontSize="11">
+                    <wpf:ToggleButton IsChecked="{Binding Karaoke.IsLyricsActive, Mode=TwoWay}"
+                                      Background="#6D28D9"
+                                      BorderBrush="#A78BFA"
+                                      Margin="0,0,8,0"
+                                      Padding="8,2"
+                                      Height="30"
+                                      FontSize="11">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Window24" Margin="0,0,6,0" FontSize="15" />
                             <TextBlock Text="Lyrics Window" VerticalAlignment="Center" />
                         </StackPanel>
                     </wpf:ToggleButton>
-                    <wpf:ToggleButton IsChecked="{Binding Karaoke.IsRotationActive, Mode=TwoWay}" Padding="8,2" Height="30" FontSize="11">
+                    <wpf:ToggleButton IsChecked="{Binding Karaoke.IsRotationActive, Mode=TwoWay}"
+                                      Background="#0E7490"
+                                      BorderBrush="#22D3EE"
+                                      Padding="8,2"
+                                      Height="30"
+                                      FontSize="11">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="People24" Margin="0,0,6,0" FontSize="15" />
                             <TextBlock Text="Rotation Window" VerticalAlignment="Center" />

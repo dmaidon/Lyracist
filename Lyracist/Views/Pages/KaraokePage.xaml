@@ -41,110 +41,6 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
-
-        <!-- High-contrast colored DJ toolbar button style so top-right action buttons stand out in dark venues -->
-        <Style x:Key="ColoredDjStripButtonStyle" TargetType="ui:Button">
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Padding" Value="10,2" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ui:Button">
-                        <Border x:Name="BtnBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="5"
-                                Padding="{TemplateBinding Padding}"
-                                SnapsToDevicePixels="True">
-                            <Border.Resources>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="White" />
-                                </Style>
-                            </Border.Resources>
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              RecognizesAccessKey="True"
-                                              TextElement.Foreground="White"
-                                              TextElement.FontWeight="{TemplateBinding FontWeight}" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#FFFFFFFF" />
-                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.90" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.75" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.45" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- High-contrast colored ToggleButton style for Pre-Show Screen on the top-right DJ strip -->
-        <Style x:Key="ColoredDjStripToggleButtonStyle" TargetType="wpf:ToggleButton">
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="Background" Value="#1D4ED8" />
-            <Setter Property="BorderBrush" Value="#60A5FA" />
-            <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Padding" Value="10,2" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="wpf:ToggleButton">
-                        <Border x:Name="ToggleBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="5"
-                                Padding="{TemplateBinding Padding}"
-                                SnapsToDevicePixels="True">
-                            <Border.Resources>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="White" />
-                                </Style>
-                                <Style TargetType="ui:SymbolIcon">
-                                    <Setter Property="Foreground" Value="White" />
-                                </Style>
-                            </Border.Resources>
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              RecognizesAccessKey="True"
-                                              TextElement.Foreground="White"
-                                              TextElement.FontWeight="{TemplateBinding FontWeight}" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="ToggleBorder" Property="Background" Value="#B45309" />
-                                <Setter TargetName="ToggleBorder" Property="BorderBrush" Value="#FDE047" />
-                                <Setter TargetName="ToggleBorder" Property="BorderThickness" Value="2" />
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ToggleBorder" Property="BorderBrush" Value="#FFFFFFFF" />
-                                <Setter TargetName="ToggleBorder" Property="Opacity" Value="0.90" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ToggleBorder" Property="Opacity" Value="0.75" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ToggleBorder" Property="Opacity" Value="0.45" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Page.Resources>
 
     <Grid Margin="16,10,16,12">
@@ -961,17 +857,17 @@
                         <TextBlock Grid.Column="0" Text="Singer Queue" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Command="{Binding Rotation.MoveUpCommand}" Margin="0,0,4,0" ToolTip="Move Up" />
-                            <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Command="{Binding Rotation.MoveDownCommand}" Margin="0,0,4,0" ToolTip="Move Down" />
-                            <ui:Button Icon="{ui:SymbolIcon ArrowUpload24}" Command="{Binding Rotation.MoveToTopCommand}" Margin="0,0,4,0" ToolTip="Move Selected Singer to Top of Rotation" />
-                            <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding Rotation.RemoveSingerCommand}" Appearance="Danger" Margin="0,0,8,0" ToolTip="Remove Selected Singer" />
+                            <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Command="{Binding Rotation.MoveUpCommand}" Background="#1D4ED8" BorderBrush="#60A5FA" Margin="0,0,4,0" ToolTip="Move Up" />
+                            <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Command="{Binding Rotation.MoveDownCommand}" Background="#4338CA" BorderBrush="#818CF8" Margin="0,0,4,0" ToolTip="Move Down" />
+                            <ui:Button Icon="{ui:SymbolIcon ArrowUpload24}" Command="{Binding Rotation.MoveToTopCommand}" Background="#B45309" BorderBrush="#FBBF24" Margin="0,0,4,0" ToolTip="Move Selected Singer to Top of Rotation" />
+                            <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding Rotation.RemoveSingerCommand}" Appearance="Danger" Background="#B91C1C" BorderBrush="#F87171" Margin="0,0,8,0" ToolTip="Remove Selected Singer" />
 
                             <Separator Width="1" Margin="0,0,4,0" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
 
-                            <ui:Button Icon="{ui:SymbolIcon Play24}" Content="Current" Command="{Binding Rotation.MarkAsSingingCommand}" Appearance="Primary" Background="{StaticResource UIAccentBrush}" Margin="0,0,4,0" ToolTip="Mark As Singing" />
-                            <ui:Button Icon="{ui:SymbolIcon Print24}" Content="Slips" Command="{Binding Rotation.PrintRequestSlipsCommand}" Style="{StaticResource ColoredDjStripButtonStyle}" Background="#0D9488" BorderBrush="#2DD4BF" Margin="0,0,4,0" ToolTip="Generate Printable Branded Paper Request Slips PDF" />
-                            <ui:Button Icon="{ui:SymbolIcon CalendarLtr24}" Content="Poster" Command="{Binding Rotation.OpenSchedulePosterMakerCommand}" Style="{StaticResource ColoredDjStripButtonStyle}" Background="#7C3AED" BorderBrush="#A78BFA" Margin="0,0,4,0" ToolTip="Open Weekly Karaoke Schedule Poster &amp; Social Flyer Maker" />
-                            <ui:Button Icon="{ui:SymbolIcon Dismiss24}" Content="Clear" Command="{Binding Rotation.ClearRotationCommand}" Appearance="Secondary" ToolTip="Clear Rotation" />
+                            <ui:Button Icon="{ui:SymbolIcon Play24}" Content="Current" Command="{Binding Rotation.MarkAsSingingCommand}" Background="#107C41" BorderBrush="#34D399" Margin="0,0,4,0" ToolTip="Mark As Singing" />
+                            <ui:Button Icon="{ui:SymbolIcon Print24}" Content="Slips" Command="{Binding Rotation.PrintRequestSlipsCommand}" Background="#0D9488" BorderBrush="#2DD4BF" Margin="0,0,4,0" ToolTip="Generate Printable Branded Paper Request Slips PDF" />
+                            <ui:Button Icon="{ui:SymbolIcon CalendarLtr24}" Content="Poster" Command="{Binding Rotation.OpenSchedulePosterMakerCommand}" Background="#7C3AED" BorderBrush="#A78BFA" Margin="0,0,4,0" ToolTip="Open Weekly Karaoke Schedule Poster &amp; Social Flyer Maker" />
+                            <ui:Button Icon="{ui:SymbolIcon Dismiss24}" Content="Clear" Command="{Binding Rotation.ClearRotationCommand}" Background="#9F1239" BorderBrush="#FB7185" ToolTip="Clear Rotation" />
                         </StackPanel>
                     </Grid>
                     <!-- Queue Service Filters -->
@@ -1484,9 +1380,9 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0" Text="Audio Controls" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         <ui:ToggleSwitch Grid.Column="1" Content="Kill Vocal (AI)" IsChecked="{Binding EnableKillVocal, Mode=TwoWay}" Margin="0,0,12,0" VerticalAlignment="Center" />
-                                        <ui:Button Grid.Column="2" Content="Save to Singer" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveSingerAudioDefaultsCommand}" Appearance="Primary" Margin="0,0,6,0" ToolTip="Save current EQ, mic level, key, and tempo as defaults for this singer" />
-                                        <ui:Button Grid.Column="3" Content="Recall Singer" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding RecallSingerAudioDefaultsCommand}" Appearance="Secondary" Margin="0,0,6,0" ToolTip="Recall saved audio defaults and key/tempo for this singer" />
-                                        <ui:Button Grid.Column="4" Content="Reset Audio" Icon="{ui:SymbolIcon ArrowReset24}" Command="{Binding ResetAudioCommand}" Appearance="Secondary" />
+                                        <ui:Button Grid.Column="2" Content="Save to Singer" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveSingerAudioDefaultsCommand}" Background="#107C41" BorderBrush="#34D399" Margin="0,0,6,0" ToolTip="Save current EQ, mic level, key, and tempo as defaults for this singer" />
+                                        <ui:Button Grid.Column="3" Content="Recall Singer" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding RecallSingerAudioDefaultsCommand}" Background="#0284C7" BorderBrush="#38BDF8" Margin="0,0,6,0" ToolTip="Recall saved audio defaults and key/tempo for this singer" />
+                                        <ui:Button Grid.Column="4" Content="Reset Audio" Icon="{ui:SymbolIcon ArrowReset24}" Command="{Binding ResetAudioCommand}" Background="#B45309" BorderBrush="#FBBF24" />
                                     </Grid>
 
                                     <!-- First Slider Row (Volume, Speed, Pitch) -->
@@ -1615,7 +1511,7 @@
                                         <StackPanel Grid.Column="0">
                                             <TextBlock Text="Lyrics Projection Screen" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
                                             <ComboBox ItemsSource="{Binding AvailableScreens}" SelectedIndex="{Binding SelectedLyricsScreenIndex, Mode=TwoWay}" DisplayMemberPath="DisplayName" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
-                                            <wpf:ToggleButton IsChecked="{Binding IsLyricsActive, Mode=TwoWay}" HorizontalAlignment="Stretch" Height="36">
+                                            <wpf:ToggleButton IsChecked="{Binding IsLyricsActive, Mode=TwoWay}" Background="#6D28D9" BorderBrush="#A78BFA" HorizontalAlignment="Stretch" Height="36">
                                                 <StackPanel Orientation="Horizontal">
                                                     <ui:SymbolIcon Symbol="Window24" Margin="0,0,6,0" />
                                                     <TextBlock Text="Lyrics Projection" VerticalAlignment="Center" />
@@ -1623,7 +1519,8 @@
                                             </wpf:ToggleButton>
                                             <ui:Button Content="🎛 Adjust Synth Display"
                                                        Command="{Binding OpenAdjustSynthDisplayCommand}"
-                                                       Appearance="Secondary"
+                                                       Background="#4F46E5"
+                                                       BorderBrush="#818CF8"
                                                        HorizontalAlignment="Stretch"
                                                        Height="26"
                                                        FontSize="10.5"
@@ -1642,7 +1539,7 @@
                                         <StackPanel Grid.Column="2">
                                             <TextBlock Text="Rotation Queue Screen" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
                                             <ComboBox ItemsSource="{Binding AvailableScreens}" SelectedIndex="{Binding SelectedRotationScreenIndex, Mode=TwoWay}" DisplayMemberPath="DisplayName" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
-                                            <wpf:ToggleButton IsChecked="{Binding IsRotationActive, Mode=TwoWay}" HorizontalAlignment="Stretch" Height="36">
+                                            <wpf:ToggleButton IsChecked="{Binding IsRotationActive, Mode=TwoWay}" Background="#0E7490" BorderBrush="#22D3EE" HorizontalAlignment="Stretch" Height="36">
                                                 <StackPanel Orientation="Horizontal">
                                                     <ui:SymbolIcon Symbol="People24" Margin="0,0,6,0" />
                                                     <TextBlock Text="Rotation Queue" VerticalAlignment="Center" />

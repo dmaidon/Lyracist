@@ -1,3 +1,4 @@
+<!-- Edited on Nov 28, 2026 @ 17:41:00 -> Colorize RequestsPage action buttons -->
 <Page x:Class="Lyracist.Views.Pages.RequestsPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -107,8 +108,8 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <ui:Button Grid.Column="0" Content="Approve" Icon="{ui:SymbolIcon Checkmark24}" Command="{Binding ApproveCommand}" Appearance="Primary" Background="{StaticResource UIAccentBrush}" Margin="0,0,4,0" HorizontalAlignment="Stretch"/>
-                        <ui:Button Grid.Column="1" Content="Reject" Icon="{ui:SymbolIcon Dismiss24}" Command="{Binding RejectCommand}" Appearance="Danger" Margin="4,0,0,0" HorizontalAlignment="Stretch"/>
+                        <ui:Button Grid.Column="0" Content="Approve" Icon="{ui:SymbolIcon Checkmark24}" Command="{Binding ApproveCommand}" Background="#107C41" BorderBrush="#34D399" Margin="0,0,4,0" HorizontalAlignment="Stretch"/>
+                        <ui:Button Grid.Column="1" Content="Reject" Icon="{ui:SymbolIcon Dismiss24}" Command="{Binding RejectCommand}" Appearance="Danger" Background="#B91C1C" BorderBrush="#F87171" Margin="4,0,0,0" HorizontalAlignment="Stretch"/>
                     </Grid>
                 </Grid>
             </Border>
@@ -128,8 +129,8 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <ui:Button Grid.Column="0" Content="Play Now" Icon="{ui:SymbolIcon Play24}" Command="{Binding PlayApprovedCommand}" Appearance="Primary" Background="{StaticResource UIAccentBrush}" Margin="0,0,4,0" HorizontalAlignment="Stretch"/>
-                        <ui:Button Grid.Column="1" Content="Mark Played" Icon="{ui:SymbolIcon Checkmark24}" Command="{Binding MarkPlayedWithoutPlayingCommand}" Appearance="Secondary" Margin="4,0,0,0" HorizontalAlignment="Stretch"/>
+                        <ui:Button Grid.Column="0" Content="Play Now" Icon="{ui:SymbolIcon Play24}" Command="{Binding PlayApprovedCommand}" Background="#107C41" BorderBrush="#34D399" Margin="0,0,4,0" HorizontalAlignment="Stretch"/>
+                        <ui:Button Grid.Column="1" Content="Mark Played" Icon="{ui:SymbolIcon Checkmark24}" Command="{Binding MarkPlayedWithoutPlayingCommand}" Background="#0284C7" BorderBrush="#38BDF8" Margin="4,0,0,0" HorizontalAlignment="Stretch"/>
                     </Grid>
                 </Grid>
             </Border>

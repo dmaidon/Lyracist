@@ -1,3 +1,4 @@
+<!-- Edited on Nov 28, 2026 @ 17:41:00 -> Colorize PlaylistsPage action, transport, and reorder buttons -->
 <Page x:Class="Lyracist.Views.Pages.PlaylistsPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -91,10 +92,10 @@
                         <TextBlock Grid.Row="0" Text="Opening Playlist" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
 
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-                            <ui:Button Icon="{ui:SymbolIcon Add24}" Content="Add" Command="{Binding AddToOpeningCommand}" Appearance="Primary" Background="{StaticResource UIAccentBrush}" Margin="0,0,4,0" />
-                            <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Command="{Binding MoveOpeningUpCommand}" Margin="0,0,4,0" ToolTip="Move Up" />
-                            <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Command="{Binding MoveOpeningDownCommand}" Margin="0,0,4,0" ToolTip="Move Down" />
-                            <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding RemoveOpeningItemCommand}" Appearance="Danger" ToolTip="Remove" />
+                            <ui:Button Icon="{ui:SymbolIcon Add24}" Content="Add" Command="{Binding AddToOpeningCommand}" Background="#107C41" BorderBrush="#34D399" Margin="0,0,4,0" />
+                            <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Command="{Binding MoveOpeningUpCommand}" Background="#1D4ED8" BorderBrush="#60A5FA" Margin="0,0,4,0" ToolTip="Move Up" />
+                            <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Command="{Binding MoveOpeningDownCommand}" Background="#4338CA" BorderBrush="#818CF8" Margin="0,0,4,0" ToolTip="Move Down" />
+                            <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding RemoveOpeningItemCommand}" Appearance="Danger" Background="#B91C1C" BorderBrush="#F87171" ToolTip="Remove" />
                         </StackPanel>
 
                         <ListBox Grid.Row="2" ItemsSource="{Binding OpeningTracks}" SelectedItem="{Binding SelectedOpeningTrack}" Background="Transparent" BorderThickness="0" Margin="0,0,0,12">
@@ -156,8 +157,8 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <ui:Button Grid.Column="0" Content="Start Show" Icon="{ui:SymbolIcon Play24}" Command="{Binding StartOpeningMusicCommand}" Appearance="Primary" Background="{StaticResource UIAccentBrush}" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
-                                <ui:Button Grid.Column="1" Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopOpeningMusicCommand}" Appearance="Secondary" Margin="4,0,0,0" HorizontalAlignment="Stretch" />
+                                <ui:Button Grid.Column="0" Content="Start Show" Icon="{ui:SymbolIcon Play24}" Command="{Binding StartOpeningMusicCommand}" Background="#107C41" BorderBrush="#34D399" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
+                                <ui:Button Grid.Column="1" Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopOpeningMusicCommand}" Background="#B91C1C" BorderBrush="#F87171" Margin="4,0,0,0" HorizontalAlignment="Stretch" />
                             </Grid>
 
                             <TextBlock Margin="0,8,0,0"
@@ -180,10 +181,10 @@
                         <TextBlock Grid.Row="0" Text="Fill-In Playlist" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
 
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-                            <ui:Button Icon="{ui:SymbolIcon Add24}" Content="Add" Command="{Binding AddToFillInCommand}" Appearance="Primary" Background="{StaticResource UIAccentBrush}" Margin="0,0,4,0" />
-                            <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Command="{Binding MoveFillInUpCommand}" Margin="0,0,4,0" ToolTip="Move Up" />
-                            <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Command="{Binding MoveFillInDownCommand}" Margin="0,0,4,0" ToolTip="Move Down" />
-                            <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding RemoveFillInItemCommand}" Appearance="Danger" ToolTip="Remove" />
+                            <ui:Button Icon="{ui:SymbolIcon Add24}" Content="Add" Command="{Binding AddToFillInCommand}" Background="#107C41" BorderBrush="#34D399" Margin="0,0,4,0" />
+                            <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Command="{Binding MoveFillInUpCommand}" Background="#1D4ED8" BorderBrush="#60A5FA" Margin="0,0,4,0" ToolTip="Move Up" />
+                            <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Command="{Binding MoveFillInDownCommand}" Background="#4338CA" BorderBrush="#818CF8" Margin="0,0,4,0" ToolTip="Move Down" />
+                            <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding RemoveFillInItemCommand}" Appearance="Danger" Background="#B91C1C" BorderBrush="#F87171" ToolTip="Remove" />
                         </StackPanel>
 
                         <ListBox Grid.Row="2" ItemsSource="{Binding FillInTracks}" SelectedItem="{Binding SelectedFillInTrack}" Background="Transparent" BorderThickness="0" Margin="0,0,0,12">
@@ -245,11 +246,11 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <ui:Button Grid.Column="0" Content="Play" Icon="{ui:SymbolIcon Play24}" Command="{Binding PlayFillInCommand}" Appearance="Primary" Background="{StaticResource UIAccentBrush}" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
-                                <ui:Button Grid.Column="1" Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopFillInCommand}" Appearance="Secondary" Margin="4,0,0,0" HorizontalAlignment="Stretch" />
+                                <ui:Button Grid.Column="0" Content="Play" Icon="{ui:SymbolIcon Play24}" Command="{Binding PlayFillInCommand}" Background="#107C41" BorderBrush="#34D399" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
+                                <ui:Button Grid.Column="1" Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopFillInCommand}" Background="#B91C1C" BorderBrush="#F87171" Margin="4,0,0,0" HorizontalAlignment="Stretch" />
                             </Grid>
 
-                            <ui:Button Content="Duck for Announcement" Icon="{ui:SymbolIcon SpeakerMute24}" Command="{Binding ToggleDuckFillInCommand}" Appearance="Secondary" HorizontalAlignment="Stretch" />
+                            <ui:Button Content="Duck for Announcement" Icon="{ui:SymbolIcon SpeakerMute24}" Command="{Binding ToggleDuckFillInCommand}" Background="#D97706" BorderBrush="#FBBF24" HorizontalAlignment="Stretch" />
 
                             <TextBlock Margin="0,8,0,0"
                                    Text="{Binding IsFillInPlaying, StringFormat='Status: {0}'}"
@@ -273,10 +274,10 @@
                         <TextBlock Grid.Row="0" Text="End-of-Rotation Playlist" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
 
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-                            <ui:Button Icon="{ui:SymbolIcon Add24}" Content="Add" Command="{Binding AddToEndRotationCommand}" Appearance="Primary" Background="{StaticResource UIAccentBrush}" Margin="0,0,4,0" />
-                            <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Command="{Binding MoveEndRotationUpCommand}" Margin="0,0,4,0" ToolTip="Move Up" />
-                            <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Command="{Binding MoveEndRotationDownCommand}" Margin="0,0,4,0" ToolTip="Move Down" />
-                            <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding RemoveEndRotationItemCommand}" Appearance="Danger" ToolTip="Remove" />
+                            <ui:Button Icon="{ui:SymbolIcon Add24}" Content="Add" Command="{Binding AddToEndRotationCommand}" Background="#107C41" BorderBrush="#34D399" Margin="0,0,4,0" />
+                            <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Command="{Binding MoveEndRotationUpCommand}" Background="#1D4ED8" BorderBrush="#60A5FA" Margin="0,0,4,0" ToolTip="Move Up" />
+                            <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Command="{Binding MoveEndRotationDownCommand}" Background="#4338CA" BorderBrush="#818CF8" Margin="0,0,4,0" ToolTip="Move Down" />
+                            <ui:Button Icon="{ui:SymbolIcon Delete24}" Command="{Binding RemoveEndRotationItemCommand}" Appearance="Danger" Background="#B91C1C" BorderBrush="#F87171" ToolTip="Remove" />
                         </StackPanel>
 
                         <ListBox Grid.Row="2" ItemsSource="{Binding EndRotationTracks}" SelectedItem="{Binding SelectedEndRotationTrack}" Background="Transparent" BorderThickness="0" Margin="0,0,0,12">
@@ -338,8 +339,8 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <ui:Button Grid.Column="0" Content="Play" Icon="{ui:SymbolIcon Play24}" Command="{Binding StartEndRotationMusicCommand}" Appearance="Primary" Background="{StaticResource UIAccentBrush}" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
-                                <ui:Button Grid.Column="1" Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopEndRotationMusicCommand}" Appearance="Secondary" Margin="4,0,0,0" HorizontalAlignment="Stretch" />
+                                <ui:Button Grid.Column="0" Content="Play" Icon="{ui:SymbolIcon Play24}" Command="{Binding StartEndRotationMusicCommand}" Background="#107C41" BorderBrush="#34D399" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
+                                <ui:Button Grid.Column="1" Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopEndRotationMusicCommand}" Background="#B91C1C" BorderBrush="#F87171" Margin="4,0,0,0" HorizontalAlignment="Stretch" />
                             </Grid>
 
                             <TextBlock Margin="0,8,0,0"
