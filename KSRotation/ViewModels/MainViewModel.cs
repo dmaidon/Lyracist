@@ -2590,6 +2590,20 @@ namespace KSRotation.ViewModels
 #endif
         }
 
+        [RelayCommand]
+        public void OpenThirdPartyKjMigration()
+        {
+#if !MAUI
+            ThirdPartyKjMigrationDialog.ShowMigrationDialog(
+                System.Windows.Application.Current?.MainWindow,
+                VenueName,
+                () =>
+                {
+                    _ = LoadAllUsersAsync();
+                });
+#endif
+        }
+
         private sealed class FinishedTurnSnapshot
         {
             public required SingerEntry Entry { get; init; }

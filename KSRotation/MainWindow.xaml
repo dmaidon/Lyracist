@@ -3794,6 +3794,14 @@
                             </StackPanel>
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="📥 Import 3rd-Party KJ..."
+                                        Command="{Binding OpenThirdPartyKjMigrationCommand}"
+                                        Style="{StaticResource ModernButtonStyle}"
+                                        Background="#6D28D9"
+                                        BorderBrush="#A78BFA"
+                                        Foreground="White"
+                                        Height="34" Padding="14,0" Margin="0,0,8,0"
+                                        ToolTip="Migrate singers, song performance history, and catalog tracks from OpenKJ, Karma, CompuHost, Siglos, PCDJ, Karafun, or CSV/SQLite" />
                                 <Button Content="🔄 Refresh"
                                         Command="{Binding RefreshUsersCommand}"
                                         Style="{StaticResource ModernButtonStyle}"

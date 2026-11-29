@@ -1,4 +1,4 @@
-// Created on Nov 28, 2026 -> Regression tests for Karaoke Studio, FFmpeg filters, crate list, and Undo Finish
+// Edited on Nov 29, 2026 @ 07:26:00 -> Add unit tests for ThirdPartyKjMigrationImporter (OpenKJ SQLite, PCDJ/VirtualDJ XML, Karma XML, Karafun M3U, and CSV/CompuHost)
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -8,6 +8,7 @@ using Lyracist.Models;
 using Lyracist.Services.Display;
 using Lyracist.Services.Media;
 using Lyracist.ViewModels;
+using Microsoft.Data.Sqlite;
 using Moq;
 
 namespace Lyracist.Tests;
@@ -182,6 +183,105 @@ public class KaraokeStudioAndCrateTests
         finally
         {
             Lyracist.Services.Database.SingerHistoryService.DeleteSingerAndHistory(name);
+        }
+    }
+
+    [Fact]
+    public void ThirdPartyKjMigrationImporter_DetectsAndParsesOpenKjSqliteDatabase()
+    {
+        string dir = Directory.CreateTempSubdirectory("openkj_test_").FullName;
+        string dbPath = Path.Combine(dir, "openkj.sqlite");
+        try
+        {
+            using (var conn = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+            {
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = @"
+                    CREATE TABLE regularsingers (regid INTEGER PRIMARY KEY, Name TEXT);
+                    CREATE TABLE djsongs (songid INTEGER PRIMARY KEY, artist TEXT, title TEXT, path TEXT, duration INTEGER, discid TEXT);
+                    CREATE TABLE regularsongs (regsongid INTEGER PRIMARY KEY, regid INTEGER, dbsongid INTEGER, keychg INTEGER);
+                    INSERT INTO regularsingers (regid, Name) VALUES (1, 'Sharon Roberts');
+                    INSERT INTO djsongs (songid, artist, title, path, duration, discid) VALUES (10, 'Journey', 'Don''t Stop Believin''', 'C:\Karaoke\SC8123-01.zip', 250000, 'SC8123');
+                    INSERT INTO regularsongs (regsongid, regid, dbsongid, keychg) VALUES (100, 1, 10, 2);
+                ";
+                cmd.ExecuteNonQuery();
+            }
+
+            var preview = ThirdPartyKjMigrationImporter.AnalyzeFile(dbPath);
+            Assert.Equal(KjMigrationSourceFormat.OpenKjSqlite, preview.DetectedFormat);
+            Assert.Contains("Sharon Roberts", preview.DistinctSingers);
+            var hist = Assert.Single(preview.SingerHistoryRecords);
+            Assert.Equal("Sharon Roberts", hist.SingerName);
+            Assert.Equal("Journey", hist.Artist);
+            Assert.Equal("+2", hist.Key);
+            var song = Assert.Single(preview.CatalogSongs);
+            Assert.Equal(250.0, song.DurationSeconds, 1);
+            Assert.Equal("ZIPCDG", song.KaraokeType);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void ThirdPartyKjMigrationImporter_DetectsAndParsesPcdjXml_KarmaXml_KarafunM3u_AndCompuHostCsv()
+    {
+        string dir = Directory.CreateTempSubdirectory("kj_formats_test_").FullName;
+        try
+        {
+            // 1. PCDJ / VirtualDJ XML
+            string vdjPath = Path.Combine(dir, "database.xml");
+            File.WriteAllText(vdjPath, @"<?xml version=""1.0"" encoding=""UTF-8""?>
+<VirtualDJ_Database Version=""8.5"">
+  <Song FilePath=""C:\Karaoke\Queen - Bohemian Rhapsody.mp4"">
+    <Tags Author=""Queen"" Title=""Bohemian Rhapsody"" Genre=""Rock"" />
+    <Infos SongLength=""354.5"" />
+  </Song>
+</VirtualDJ_Database>");
+            var vdjPreview = ThirdPartyKjMigrationImporter.AnalyzeFile(vdjPath);
+            Assert.Equal(KjMigrationSourceFormat.PcdjVirtualDjXml, vdjPreview.DetectedFormat);
+            var vdjSong = Assert.Single(vdjPreview.CatalogSongs);
+            Assert.Equal("Queen", vdjSong.Artist);
+            Assert.Equal("Bohemian Rhapsody", vdjSong.Title);
+            Assert.Equal("MP4", vdjSong.KaraokeType);
+
+            // 2. Karma XML
+            string karmaPath = Path.Combine(dir, "Singers.karmadb");
+            File.WriteAllText(karmaPath, @"<KarmaDatabase>
+  <History Singer=""Bar Mike Gilmore"" Title=""Friends In Low Places"" Artist=""Garth Brooks"" Key=""-1"" Count=""3"" Venue=""The Tavern"" />
+</KarmaDatabase>");
+            var karmaPreview = ThirdPartyKjMigrationImporter.AnalyzeFile(karmaPath);
+            Assert.Equal(KjMigrationSourceFormat.KarmaExport, karmaPreview.DetectedFormat);
+            var karmaHist = Assert.Single(karmaPreview.SingerHistoryRecords);
+            Assert.Equal("Bar Mike Gilmore", karmaHist.SingerName);
+            Assert.Equal("-1", karmaHist.Key);
+            Assert.Equal(3, karmaHist.TimesPerformed);
+
+            // 3. Karafun M3U
+            string m3uPath = Path.Combine(dir, "karafun.m3u8");
+            File.WriteAllText(m3uPath, "#EXTM3U\n#EXTINF:210,Bon Jovi - Livin' On A Prayer\nC:\\Karaoke\\Bon Jovi - Livin' On A Prayer.cdg");
+            var m3uPreview = ThirdPartyKjMigrationImporter.AnalyzeFile(m3uPath);
+            Assert.Equal(KjMigrationSourceFormat.KarafunExport, m3uPreview.DetectedFormat);
+            var m3uSong = Assert.Single(m3uPreview.CatalogSongs);
+            Assert.Equal("Bon Jovi", m3uSong.Artist);
+            Assert.Equal("MP3G", m3uSong.KaraokeType);
+
+            // 4. CompuHost CSV
+            string csvPath = Path.Combine(dir, "compuhost_history.csv");
+            File.WriteAllText(csvPath, "Singer,SongTitle,Artist,KeyChange,TimesSung,Venue\n\"Alice Cooper\",\"Poison\",\"Alice Cooper\",\"+1\",\"4\",\"Main Street Pub\"");
+            var csvPreview = ThirdPartyKjMigrationImporter.AnalyzeFile(csvPath);
+            Assert.Equal(KjMigrationSourceFormat.CompuHostExport, csvPreview.DetectedFormat);
+            var csvHist = Assert.Single(csvPreview.SingerHistoryRecords);
+            Assert.Equal("Alice Cooper", csvHist.SingerName);
+            Assert.Equal("+1", csvHist.Key);
+            Assert.Equal(4, csvHist.TimesPerformed);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
         }
     }
 

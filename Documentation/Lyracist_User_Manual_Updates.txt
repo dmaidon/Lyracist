@@ -1,4 +1,4 @@
-// Edited on Nov 28, 2026 @ 18:40:00 -> Document suite-wide high-contrast colorized buttons and toolbars across Lyracist, KSRotation, and LyracistDbEditor
+// Edited on Nov 29, 2026 @ 07:26:00 -> Document 3rd-Party KJ Software Migration Importer across Lyracist, KSRotation, and LyracistDbEditor
 Lyracist, KSRotation, KSRotation.Maui & LyracistDbEditor: Custom Karaoke Track Studio, 1-Click False Start & Undo Finish, Fuzzy / Abbreviation / Crate Search, Indie Originals Upload, Promo Print Utilities & Database Editor Pro Upgrades - (November 2026)
 
 Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Library Management
@@ -51,6 +51,17 @@ Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Libr
      * Every rename operation is journaled to 'Data/rename_history.json' so clicking '↩ Undo Rename' reverses the last rename on disk and in 'lyracist.db'.
    - Multi-Rig / External USB Gig Drive Synchronizer:
      * Compares a Master Library folder against a Target/Backup USB Gig Drive, reports new vs. changed files, calculates total transfer bytes against available target drive free space, and synchronizes all missing/updated karaoke files in the background.
+
+0G. 3rd-Party KJ Software Migration Importer ('📥 Import 3rd-Party KJ...'):
+   - Accessible from Lyracist (Users & Singers page header), KSRotation (Users tab header), and LyracistDbEditor (top header bar next to 'Backup DB').
+   - Auto-detects and imports singer databases, per-singer song performance history (including key transposition changes and '# Sung' counts into 'Data/singers.db'), and karaoke song catalogs (into 'Data/lyracist.db' and FTS5 'SongSearch') from:
+     * OpenKJ ('openkj.sqlite' / '.db' — 'regularsingers', 'regularsongs', 'djsongs', 'rotationsingers', 'queuesongs')
+     * Siglos Karaoke Professional ('siglos.db' / '.sqlite')
+     * Karaosoft Karma ('.xml', '.karmadb', '.csv', '.txt')
+     * CompuHost ('.csv', '.tsv', '.txt', '.sqlite')
+     * PCDJ LYRX / DEX 3 / VirtualDJ ('database.xml')
+     * Karafun ('.csv', '.m3u', '.m3u8')
+     * Generic CSV / TSV / JSON singer history & catalog exports.
 
 KSRotation & Lyracist: Beat-Reactive SkSL Background Shaders (PCDJ LYRX Style) - (November 2026)
 

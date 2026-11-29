@@ -1,4 +1,4 @@
-// Edited on Nov 16, 2026 @ 08:43:35 -> Update QueueHistoricalSong to resolve singer name and display existing-singer vs new-singer queue status
+// Edited on Nov 29, 2026 @ 07:25:00 -> Add OpenThirdPartyKjMigrationCommand to UsersViewModel
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -263,6 +263,19 @@ namespace Lyracist.ViewModels
             SingerHistoryService.SyncFromSavedReportsAndCleanup();
             await LoadSingersAsync();
             ShowStatus("Performer list and saved rotation history refreshed.", true);
+        }
+
+        [RelayCommand]
+        private void OpenThirdPartyKjMigration()
+        {
+            ThirdPartyKjMigrationDialog.ShowMigrationDialog(
+                System.Windows.Application.Current?.MainWindow,
+                AppSettings.SelectedVenue,
+                () =>
+                {
+                    _ = RefreshSingersAsync();
+                    _rotationViewModel.LoadSingerNames();
+                });
         }
 
         public async Task LoadSingersAsync()

@@ -1,4 +1,4 @@
-// Edited on Nov 27, 2026 @ 13:13:00 -> Add SubfolderCrates filter, custom pattern file renamer templates, persistent rename undo history, and player cleanup
+// Edited on Nov 29, 2026 @ 07:25:00 -> Add OpenThirdPartyKjMigrationCommand to LyracistDbEditor MainViewModel
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -1644,6 +1644,21 @@ public partial class MainViewModel : ObservableObject
         {
             IsGeneratingBook = false;
         }
+    }
+
+    [RelayCommand]
+    private void OpenThirdPartyKjMigration()
+    {
+        ThirdPartyKjMigrationDialog.ShowMigrationDialog(
+            System.Windows.Application.Current?.MainWindow,
+            string.Empty,
+            () =>
+            {
+                RefreshSubfolderCrates();
+                RefreshStats();
+                RefreshReadinessCounts();
+                Search();
+            });
     }
 
     private static string SanitizeFileName(string fileName)

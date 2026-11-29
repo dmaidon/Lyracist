@@ -140,6 +140,7 @@
                         </StackPanel>
                     </Border>
 
+                    <ui:Button Content="Import 3rd-Party KJ..." Icon="{ui:SymbolIcon ArrowDownload24}" Command="{Binding OpenThirdPartyKjMigrationCommand}" Background="#7C3AED" BorderBrush="#A78BFA" Height="34" Margin="0,0,8,0" ToolTip="Migrate singers, song history, and catalog tracks from OpenKJ, Karma, CompuHost, Siglos, PCDJ, Karafun, or CSV/SQLite" />
                     <ui:Button Content="Backup DB" Icon="{ui:SymbolIcon Save24}" Command="{Binding CreateManualBackupCommand}" Background="#0D9488" BorderBrush="#2DD4BF" Height="34" ToolTip="Create a timestamped snapshot backup of lyracist.db in Data/Backups" />
                 </StackPanel>
             </Grid>

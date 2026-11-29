@@ -12,8 +12,8 @@
     <BaseOutputPath>C:\VB26\Release\Lyracist</BaseOutputPath>
     <Version>1.1.1</Version>
     <PackageVersion>1.1.1</PackageVersion>
-    <AssemblyVersion>26.11.28.283</AssemblyVersion>
-    <FileVersion>26.11.28.283</FileVersion>
+    <AssemblyVersion>26.11.29.284</AssemblyVersion>
+    <FileVersion>26.11.29.284</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <Company>PAROLE Software</Company>
     <Copyright>Copyright © 2026 PAROLE Software</Copyright>
@@ -43,6 +43,7 @@
     <Compile Include="..\Shared\TextBoxSelectionHelper.cs" Link="TextBoxSelectionHelper.cs" />
     <Compile Include="..\Shared\SingleInstanceHelper.cs" Link="SingleInstanceHelper.cs" />
     <Compile Include="..\Shared\NameFormatting.cs" Link="NameFormatting.cs" />
+    <Compile Include="..\Shared\ThirdPartyKjMigrationDialog.cs" Link="ThirdPartyKjMigrationDialog.cs" />
   </ItemGroup>
 
   <ItemGroup>

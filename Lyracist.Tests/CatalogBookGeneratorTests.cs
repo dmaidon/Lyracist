@@ -1,4 +1,4 @@
-// Edited on Nov 28, 2026 @ 12:11:00 -> Document Schedule Poster click-to-pick Venue Name dropdown, RequestSlipsWindow.xaml, and colorized KaraokePage DJ strip buttons
+// Edited on Nov 29, 2026 @ 07:33:00 -> Document 3rd-Party KJ Software Migration Importer in User Manuals (DOCX & PDF)
 using System;
 using System.IO;
 using Lyracist.Data.Services;
@@ -7404,6 +7404,53 @@ Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Libr
                                     }
                                     doc.Save();
                                 }
+
+                                bool migrationAppended = false;
+                                foreach (var p in body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Text>())
+                                {
+                                    if (p.Text != null && p.Text.Contains("3rd-Party KJ Software Migration Importer"))
+                                    {
+                                        migrationAppended = true;
+                                        break;
+                                    }
+                                }
+
+                                if (!migrationAppended)
+                                {
+                                    body.AppendChild(new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                                        new DocumentFormat.OpenXml.Wordprocessing.Run(
+                                            new DocumentFormat.OpenXml.Wordprocessing.Break() { Type = DocumentFormat.OpenXml.Wordprocessing.BreakValues.Page },
+                                            new DocumentFormat.OpenXml.Wordprocessing.RunProperties(new DocumentFormat.OpenXml.Wordprocessing.Bold(), new DocumentFormat.OpenXml.Wordprocessing.FontSize() { Val = "28" }),
+                                            new DocumentFormat.OpenXml.Wordprocessing.Text("3rd-Party KJ Software Migration Importer (OpenKJ / Karma / CompuHost / Siglos / PCDJ / Karafun)")
+                                        )
+                                    ));
+
+                                    string[] migrationLines = new[]
+                                    {
+                                        "1. One-Click Migration Wizard:",
+                                        "   - Click 'Import 3rd-Party KJ...' on the Users / Singers tab in Lyracist or KSRotation, or in the top header bar of LyracistDbEditor.",
+                                        "2. Supported 3rd-Party KJ Formats (with Auto-Detection):",
+                                        "   - OpenKJ SQLite Database (openkj.sqlite / .db - regularsingers, regularsongs, djsongs, rotationsingers, queuesongs).",
+                                        "   - Siglos Karaoke Professional Database (siglos.db / .sqlite - singers, history, songs).",
+                                        "   - Karaosoft Karma Exports (.xml, .karmadb, .csv, .txt).",
+                                        "   - CompuHost Singer / History / Catalog Exports (.csv, .tsv, .txt, .sqlite).",
+                                        "   - PCDJ LYRX / DEX 3 / VirtualDJ XML Databases (database.xml).",
+                                        "   - Karafun Playlist & History Exports (.csv, .m3u, .m3u8) and Generic CSV / TSV / JSON files.",
+                                        "3. Analysis Preview & Import Execution:",
+                                        "   - Click 'Analyze File' to preview discovered singers, performance history (with Key shifts & play counts), and song catalog paths before importing into Data/singers.db and Data/lyracist.db."
+                                    };
+
+                                    foreach (var mLine in migrationLines)
+                                    {
+                                        body.AppendChild(new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                                            new DocumentFormat.OpenXml.Wordprocessing.Run(
+                                                new DocumentFormat.OpenXml.Wordprocessing.RunProperties(new DocumentFormat.OpenXml.Wordprocessing.FontSize() { Val = "22" }),
+                                                new DocumentFormat.OpenXml.Wordprocessing.Text(mLine)
+                                            )
+                                        ));
+                                    }
+                                    doc.Save();
+                                }
                             }
                         }
                     }
@@ -7482,6 +7529,26 @@ Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Libr
                                     gfx.DrawString("2. RequestSlipsWindow.xaml & Schedule Poster Venue Picker: Added RequestSlipsWindow.xaml and click-to-pick saved venues dropdown on every Venue Name box in the Weekly Karaoke Schedule Poster Maker.", bodyFont, brush, new PdfSharp.Drawing.XPoint(40, 86));
                                 }
                                 doc.Info.Keywords = (doc.Info.Keywords ?? string.Empty) + " SchedulePosterVenueDropdownAndDjStripColors";
+                                doc.Save(pdfPath);
+                            }
+
+                            if (keywords == null || !keywords.Contains("ThirdPartyKjMigrationImporter"))
+                            {
+                                var page = doc.AddPage();
+                                page.Size = PdfSharp.PageSize.A4;
+                                using (var gfx = PdfSharp.Drawing.XGraphics.FromPdfPage(page))
+                                {
+                                    var titleFont = new PdfSharp.Drawing.XFont("Arial", 14, PdfSharp.Drawing.XFontStyleEx.Bold);
+                                    var bodyFont = new PdfSharp.Drawing.XFont("Arial", 10, PdfSharp.Drawing.XFontStyleEx.Regular);
+                                    var brush = new PdfSharp.Drawing.XSolidBrush(PdfSharp.Drawing.XColor.FromArgb(20, 20, 20));
+                                    var headingBrush = new PdfSharp.Drawing.XSolidBrush(PdfSharp.Drawing.XColor.FromArgb(0, 100, 200));
+
+                                    gfx.DrawString("3rd-Party KJ Software Migration Importer (OpenKJ / Karma / CompuHost / Siglos / PCDJ / Karafun)", titleFont, headingBrush, new PdfSharp.Drawing.XPoint(40, 40));
+                                    gfx.DrawString("1. Click 'Import 3rd-Party KJ...' in Lyracist (Users tab), KSRotation (Users tab), or LyracistDbEditor (top header).", bodyFont, brush, new PdfSharp.Drawing.XPoint(40, 68));
+                                    gfx.DrawString("2. Auto-detects and imports OpenKJ (.sqlite/.db), Siglos (.db/.sqlite), Karaosoft Karma (.xml/.karmadb/.csv), CompuHost (.csv/.tsv), PCDJ/VirtualDJ (database.xml), Karafun (.m3u/.csv), and CSV/TSV/JSON exports.", bodyFont, brush, new PdfSharp.Drawing.XPoint(40, 86));
+                                    gfx.DrawString("3. Preserves singer profiles, song performance history with Key changes and play counts (Data/singers.db), and catalog tracks (Data/lyracist.db).", bodyFont, brush, new PdfSharp.Drawing.XPoint(40, 104));
+                                }
+                                doc.Info.Keywords = (doc.Info.Keywords ?? string.Empty) + " ThirdPartyKjMigrationImporter";
                                 doc.Save(pdfPath);
                             }
                         }

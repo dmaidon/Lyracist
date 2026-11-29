@@ -12,8 +12,8 @@
     <DefineConstants>$(DefineConstants);WPF</DefineConstants>
     <Version>1.1.1</Version>
     <PackageVersion>1.1.1</PackageVersion>
-    <AssemblyVersion>26.11.29.850</AssemblyVersion>
-    <FileVersion>26.11.29.850</FileVersion>
+    <AssemblyVersion>26.11.29.852</AssemblyVersion>
+    <FileVersion>26.11.29.852</FileVersion>
     <Title>Karaoke Singer Rotation</Title>
     <AssemblyTitle>Karaoke Singer Rotation</AssemblyTitle>
     <Product>Karaoke Singer Rotation</Product>
@@ -119,6 +119,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\Globals.cs" Link="Globals.cs" />
     <Compile Include="..\Shared\PromoPrintUtility.cs" Link="PromoPrintUtility.cs" />
+    <Compile Include="..\Shared\ThirdPartyKjMigrationDialog.cs" Link="ThirdPartyKjMigrationDialog.cs" />
     <Compile Include="..\Shared\IRotationSinger.cs" Link="IRotationSinger.cs" />
     <Compile Include="..\Shared\SpectrumAnalyzer.cs" Link="SpectrumAnalyzer.cs" />
     <Compile Include="..\Shared\SpectrumBarStyles.cs" Link="SpectrumBarStyles.cs" />
