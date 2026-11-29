@@ -14,8 +14,8 @@
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.1.1</Version>
     <PackageVersion>1.1.1</PackageVersion>
-    <AssemblyVersion>26.11.29.146</AssemblyVersion>
-    <FileVersion>26.11.29.146</FileVersion>
+    <AssemblyVersion>26.11.29.147</AssemblyVersion>
+    <FileVersion>26.11.29.147</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>
