@@ -1,4 +1,4 @@
-<!-- Edited on Nov 28, 2026 @ 17:43:00 -> Add high-contrast colorized TabItem and ui:Button styles across LyracistDbEditor -->
+<!-- Edited on Nov 28, 2026 @ 19:00:00 -> Use shared DarkVenueButtons.xaml button style -->
 <Window x:Class="LyracistDbEditor.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
@@ -13,6 +13,11 @@
         Background="{DynamicResource ApplicationBackgroundBrush}">
 
     <Window.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Themes/DarkVenueButtons.xaml" />
+        </ResourceDictionary.MergedDictionaries>
+
         <Style TargetType="{x:Type Thumb}">
             <Setter Property="MinHeight" Value="80" />
             <Setter Property="MaxHeight" Value="80" />
@@ -91,90 +96,11 @@
             </Setter>
         </Style>
 
-        <!-- Global High-Contrast Colorized ui:Button Style -->
-        <Style TargetType="{x:Type ui:Button}">
-            <Setter Property="Background" Value="#1E40AF" />
-            <Setter Property="BorderBrush" Value="#60A5FA" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="Padding" Value="10,4" />
+        <!-- Shared high-contrast ui:Button style (see Shared/Themes/DarkVenueButtons.xaml) -->
+        <Style TargetType="{x:Type ui:Button}" BasedOn="{StaticResource ColoredDjStripButtonStyle}">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="SnapsToDevicePixels" Value="True" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type ui:Button}">
-                        <Border x:Name="BtnBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6"
-                                Padding="{TemplateBinding Padding}"
-                                SnapsToDevicePixels="True">
-                            <Border.Resources>
-                                <Style TargetType="{x:Type TextBlock}">
-                                    <Setter Property="Foreground" Value="White" />
-                                </Style>
-                                <Style TargetType="{x:Type ui:SymbolIcon}">
-                                    <Setter Property="Foreground" Value="White" />
-                                </Style>
-                            </Border.Resources>
-                            <StackPanel Orientation="Horizontal"
-                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-                                <ContentPresenter x:Name="ControlIcon"
-                                                  Content="{TemplateBinding Icon}"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0"
-                                                  TextElement.Foreground="White" />
-                                <ContentPresenter x:Name="ContentPresenter"
-                                                  Content="{TemplateBinding Content}"
-                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
-                                                  VerticalAlignment="Center"
-                                                  HorizontalAlignment="Center"
-                                                  RecognizesAccessKey="True"
-                                                  TextElement.Foreground="White"
-                                                  TextElement.FontWeight="{TemplateBinding FontWeight}" />
-                            </StackPanel>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Icon" Value="{x:Null}">
-                                <Setter TargetName="ControlIcon" Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                            <Trigger Property="Content" Value="{x:Null}">
-                                <Setter TargetName="ControlIcon" Property="Margin" Value="0" />
-                                <Setter TargetName="ContentPresenter" Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                            <Trigger Property="Content" Value="">
-                                <Setter TargetName="ControlIcon" Property="Margin" Value="0" />
-                                <Setter TargetName="ContentPresenter" Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#FFFFFFFF" />
-                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.92" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.76" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.42" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="Appearance" Value="Primary">
-                    <Setter Property="Background" Value="#107C41" />
-                    <Setter Property="BorderBrush" Value="#34D399" />
-                </Trigger>
-                <Trigger Property="Appearance" Value="Danger">
-                    <Setter Property="Background" Value="#B91C1C" />
-                    <Setter Property="BorderBrush" Value="#F87171" />
-                </Trigger>
-            </Style.Triggers>
         </Style>
+        </ResourceDictionary>
     </Window.Resources>
 
     <Grid Margin="16">
@@ -407,7 +333,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <ui:Button Grid.Column="0" Content="▶ Audition" Icon="{ui:SymbolIcon Play24}" Command="{Binding AuditionSongCommand}" Background="#7C3AED" BorderBrush="#A78BFA" Height="35" IsEnabled="{Binding SelectedSong, Converter={StaticResource NullToBoolConverter}}" ToolTip="Load and play track in the built-in CDG &amp; 10-Band EQ Audition Player" />
+                                <ui:Button Grid.Column="0" Content="Audition" Icon="{ui:SymbolIcon Play24}" Command="{Binding AuditionSongCommand}" Background="#7C3AED" BorderBrush="#A78BFA" Height="35" IsEnabled="{Binding SelectedSong, Converter={StaticResource NullToBoolConverter}}" ToolTip="Load and play track in the built-in CDG &amp; 10-Band EQ Audition Player" />
                                 <ui:Button Grid.Column="2" Content="Open Folder" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding OpenFileLocationCommand}" Background="#0284C7" BorderBrush="#38BDF8" Height="35" IsEnabled="{Binding SelectedSong, Converter={StaticResource NullToBoolConverter}}" ToolTip="Show file in Windows Explorer" />
                                 <ui:Button Grid.Column="4" Content="Delete" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteSongCommand}" Background="#B91C1C" BorderBrush="#F87171" Height="35" IsEnabled="{Binding SelectedSong, Converter={StaticResource NullToBoolConverter}}" ToolTip="Remove selected track from database" />
                                 <ui:Button Grid.Column="6" Content="Save Changes" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveSongCommand}" Background="#107C41" BorderBrush="#34D399" Height="35" Width="140" IsEnabled="{Binding SelectedSong, Converter={StaticResource NullToBoolConverter}}" />
@@ -512,7 +438,7 @@
                             <Grid ColumnDefinitions="*, 8, *, 8, *, 8, *" Margin="0,0,0,6">
                                 <ui:Button Grid.Column="0" Content="Preview" Icon="{ui:SymbolIcon Eye24}" Command="{Binding PreviewRenameCommand}" Background="#0284C7" BorderBrush="#38BDF8" Height="33" HorizontalAlignment="Stretch" IsEnabled="{Binding CanRename}" ToolTip="List what would be renamed without changing anything" />
                                 <ui:Button Grid.Column="2" Content="Rename" Icon="{ui:SymbolIcon Edit24}" Command="{Binding RenameFilesCommand}" Background="#107C41" BorderBrush="#34D399" Height="33" HorizontalAlignment="Stretch" IsEnabled="{Binding CanRename}" />
-                                <ui:Button Grid.Column="4" Content="Undo" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoLastRenameCommand}" Background="#D97706" BorderBrush="#FBBF24" Height="33" HorizontalAlignment="Stretch" IsEnabled="{Binding CanUndoLastRename}" ToolTip="{Binding LastRenameUndoSummary}" />
+                                <ui:Button Grid.Column="4" Content="Undo" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoLastRenameCommand}" Background="#B45309" BorderBrush="#FBBF24" Height="33" HorizontalAlignment="Stretch" IsEnabled="{Binding CanUndoLastRename}" ToolTip="{Binding LastRenameUndoSummary}" />
                                 <ui:Button Grid.Column="6" Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding CancelRenameCommand}" Background="#B91C1C" BorderBrush="#F87171" Height="33" HorizontalAlignment="Stretch" IsEnabled="{Binding IsRenaming}" />
                             </Grid>
                             <TextBlock Text="{Binding LastRenameUndoSummary}" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
@@ -569,7 +495,7 @@
         </Grid>
         </TabItem>
 
-        <TabItem Header="🩺 Library Health" Background="#CC0D6E4F" BorderBrush="#FF10B981">
+        <TabItem Header="🏥 Library Health" Background="#CC0D6E4F" BorderBrush="#FF10B981">
         <Grid Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1*" />
@@ -879,7 +805,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <ui:Button Grid.Column="0" Content="▶ Audition Selected" Command="{Binding AuditionSongCommand}" Background="#107C41" BorderBrush="#34D399" Height="33" ToolTip="Load and play currently selected song from Library or Duplicates" />
-                                    <ui:Button Grid.Column="2" Content="⏯ Play / Pause" Command="{Binding TogglePlayerPlayPauseCommand}" Background="#D97706" BorderBrush="#FBBF24" Height="33" />
+                                    <ui:Button Grid.Column="2" Content="⏯ Play / Pause" Command="{Binding TogglePlayerPlayPauseCommand}" Background="#B45309" BorderBrush="#FBBF24" Height="33" />
                                     <ui:Button Grid.Column="4" Content="⏹ Stop" Command="{Binding StopPlayerCommand}" Background="#B91C1C" BorderBrush="#F87171" Height="33" />
 
                                     <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center">

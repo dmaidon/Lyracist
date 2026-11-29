@@ -178,7 +178,7 @@
                         </Border>
 
                         <ui:Button Content="▶ Start Game Now (Skip Countdown)" Command="{Binding StartGameCommand}"
-                                   Appearance="Primary" Background="#10B981" Foreground="White" Style="{StaticResource StandardActionBtn}" Margin="0,0,0,12" />
+                                   Appearance="Primary" Background="#047857" Foreground="White" Style="{StaticResource StandardActionBtn}" Margin="0,0,0,12" />
 
                         <!-- Live Question Controls -->
                         <TextBlock Text="LIVE QUESTION CONTROLS" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" Margin="0,0,0,6" />

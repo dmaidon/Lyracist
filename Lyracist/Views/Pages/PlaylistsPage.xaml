@@ -250,7 +250,7 @@
                                 <ui:Button Grid.Column="1" Content="Stop" Icon="{ui:SymbolIcon Stop24}" Command="{Binding StopFillInCommand}" Background="#B91C1C" BorderBrush="#F87171" Margin="4,0,0,0" HorizontalAlignment="Stretch" />
                             </Grid>
 
-                            <ui:Button Content="Duck for Announcement" Icon="{ui:SymbolIcon SpeakerMute24}" Command="{Binding ToggleDuckFillInCommand}" Background="#D97706" BorderBrush="#FBBF24" HorizontalAlignment="Stretch" />
+                            <ui:Button Content="Duck for Announcement" Icon="{ui:SymbolIcon SpeakerMute24}" Command="{Binding ToggleDuckFillInCommand}" Background="#B45309" BorderBrush="#FBBF24" HorizontalAlignment="Stretch" />
 
                             <TextBlock Margin="0,8,0,0"
                                    Text="{Binding IsFillInPlaying, StringFormat='Status: {0}'}"

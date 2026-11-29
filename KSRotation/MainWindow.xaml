@@ -1,4 +1,4 @@
-<!-- Edited on Nov 28, 2026 @ 17:44:00 -> Colorize bottom Rotation action toolbar buttons in KSRotation -->
+<!-- Edited on Nov 28, 2026 @ 19:00:00 -> Colorize main tabs -->
 <Window x:Name="FrmMain"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
@@ -747,8 +747,81 @@
                 <Style TargetType="TabPanel">
                     <Setter Property="HorizontalAlignment" Value="Left" />
                 </Style>
+                <!-- High-contrast colored TabItem style for dark venue readability -->
+                <Style TargetType="{x:Type TabItem}">
+                    <Setter Property="Background" Value="#CC3B4261" />
+                    <Setter Property="BorderBrush" Value="#FF6366F1" />
+                    <Setter Property="BorderThickness" Value="1.5,1.5,1.5,0" />
+                    <!-- Header text settings live in the template so they are not inherited by tab content -->
+                    <Setter Property="Foreground" Value="{DynamicResource AppContrastTextBrush}" />
+                    <Setter Property="Padding" Value="10,5" />
+                    <Setter Property="MinHeight" Value="36" />
+                    <Setter Property="Margin" Value="0,0,3,0" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="SnapsToDevicePixels" Value="True" />
+                    <Setter Property="OverridesDefaultStyle" Value="True" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="{x:Type TabItem}">
+                                <Grid x:Name="Root" SnapsToDevicePixels="True">
+                                    <Border x:Name="Border"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="8,8,0,0"
+                                            Padding="{TemplateBinding Padding}"
+                                            MinHeight="{TemplateBinding MinHeight}"
+                                            Opacity="0.82">
+                                        <Border.Resources>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Foreground" Value="White" />
+                                            </Style>
+                                        </Border.Resources>
+                                        <Grid>
+                                            <ContentPresenter x:Name="ContentSite"
+                                                              ContentSource="Header"
+                                                              RecognizesAccessKey="True"
+                                                              HorizontalAlignment="Center"
+                                                              VerticalAlignment="Center"
+                                                              TextElement.Foreground="White"
+                                                              TextElement.FontWeight="SemiBold"
+                                                              TextElement.FontSize="13.5" />
+                                            <Border x:Name="ActiveIndicator"
+                                                    Height="3"
+                                                    CornerRadius="1.5"
+                                                    Background="#FFFFFFFF"
+                                                    VerticalAlignment="Bottom"
+                                                    HorizontalAlignment="Stretch"
+                                                    Margin="0,0,0,-4"
+                                                    Opacity="0" />
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="Border" Property="BorderBrush" Value="#FDE047" />
+                                    </Trigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Border" Property="Opacity" Value="0.95" />
+                                        <Setter TargetName="Border" Property="BorderBrush" Value="#DDFFFFFF" />
+                                    </Trigger>
+                                    <Trigger Property="Selector.IsSelected" Value="True">
+                                        <Setter Property="Panel.ZIndex" Value="100" />
+                                        <Setter TargetName="Border" Property="Opacity" Value="1.0" />
+                                        <Setter TargetName="Border" Property="BorderBrush" Value="#FFFFFFFF" />
+                                        <Setter TargetName="Border" Property="BorderThickness" Value="2,2,2,0" />
+                                        <Setter TargetName="ContentSite" Property="TextElement.FontWeight" Value="Bold" />
+                                        <Setter TargetName="ActiveIndicator" Property="Opacity" Value="1.0" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
             </TabControl.Resources>
-            <TabItem Header="Rotation" Width="80" Height="45">
+            <TabItem Header="Rotation" MinWidth="80" Height="45" Background="#1D4ED8" BorderBrush="#60A5FA">
                 <Grid Margin="12">
                     <!-- Row 1 only holds content in vertical/tablet mode, when the sidebar below stacks
                          under the rotation list instead of sitting beside it in Column 1. It's Auto-height
@@ -1337,7 +1410,7 @@
                             <Button
                             Content="⭐ Add Special"
                             Style="{StaticResource ModernButtonStyle}"
-                            Background="#D97706"
+                            Background="#B45309"
                             BorderBrush="#FBBF24"
                             Foreground="White"
                             Command="{Binding AddSpecialSingerCommand}"
@@ -1912,7 +1985,7 @@
             </TabItem>
 
             <!-- Saved Rotations Tab -->
-            <TabItem Header="Saved Rotations" Width="135" Height="45">
+            <TabItem Header="Saved Rotations" MinWidth="135" Height="45" Background="#0D6E4F" BorderBrush="#34D399">
                 <Grid Margin="16" TextElement.Foreground="{DynamicResource AppContrastTextBrush}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -2329,7 +2402,7 @@
                 </Grid>
             </TabItem>
 
-            <TabItem Header="Settings" Width="50" Height="45" VerticalAlignment="Top" d:LayoutOverrides="Height">
+            <TabItem Header="Settings" MinWidth="50" Height="45" Background="#5B21B6" BorderBrush="#A78BFA">
                 <Grid Margin="12" TextElement.Foreground="{DynamicResource AppContrastTextBrush}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -2763,7 +2836,7 @@
             </TabItem>
 
             <!-- Dedicated Scaryoke Settings Tab -->
-            <TabItem Header="Scaryoke Settings" Width="145" Height="45">
+            <TabItem Header="Scaryoke Settings" MinWidth="145" Height="45" Background="#9F1239" BorderBrush="#FB7185">
                 <Grid Margin="12" TextElement.Foreground="{DynamicResource AppContrastTextBrush}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -3048,7 +3121,7 @@
                 </Grid>
             </TabItem>
 
-            <TabItem Header="Display" Width="65" Height="45">
+            <TabItem Header="Display" MinWidth="65" Height="45" Background="#0E7490" BorderBrush="#22D3EE">
                 <Grid Margin="12" TextElement.Foreground="{DynamicResource AppContrastTextBrush}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="0.9*" />
@@ -3695,7 +3768,7 @@
             </TabItem>
 
             <!-- Users & Singers Management Tab -->
-            <TabItem Header="Users" Width="70" Height="45">
+            <TabItem Header="Users" MinWidth="70" Height="45" Background="#92400E" BorderBrush="#FBBF24">
                 <Grid Margin="16" TextElement.Foreground="{DynamicResource AppContrastTextBrush}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -4583,7 +4656,7 @@
             </TabItem>
 
             <!-- 5. Live Trivia Host Console Tab -->
-            <TabItem Header="Trivia" Width="70" Height="45">
+            <TabItem Header="Trivia" MinWidth="70" Height="45" Background="#86198F" BorderBrush="#E879F9">
                 <Grid Margin="16">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -4722,7 +4795,7 @@
 
                                     <Button Content="▶ Start Game Now (Skip Countdown)" Command="{Binding StartTriviaCommand}"
                                             Style="{StaticResource StandardGameButton}"
-                                            Background="#10B981" Foreground="White"  Margin="0,0,0,12" />
+                                            Background="#047857" Foreground="White"  Margin="0,0,0,12" />
 
                                     <!-- Live Question Controls -->
                                     <TextBlock Text="LIVE QUESTION CONTROLS" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource MaterialDesignBodyLight}" Margin="0,0,0,6" />
@@ -5002,7 +5075,7 @@
             </TabItem>
 
             <!-- 6. Dedicated Separate Trivia Settings Tab -->
-            <TabItem Header="Trivia Settings" Width="128" Height="45" FocusManager.IsFocusScope="True">
+            <TabItem Header="Trivia Settings" MinWidth="128" Height="45" Background="#3730A3" BorderBrush="#818CF8" FocusManager.IsFocusScope="True">
                 <ScrollViewer Focusable="True" FocusManager.FocusedElement="{Binding RelativeSource={RelativeSource Self}}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,12">
                     <Grid HorizontalAlignment="Stretch" TextElement.Foreground="{DynamicResource AppContrastTextBrush}">
                         <Grid.RowDefinitions>
@@ -5265,7 +5338,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Header="Help" Width="50" Height="45">
+            <TabItem Header="Help" MinWidth="50" Height="45" Background="#166534" BorderBrush="#4ADE80">
 
                 <Grid Margin="12">
                     <Grid.ColumnDefinitions>
@@ -5912,7 +5985,7 @@
                 </Grid>
             </TabItem>
 
-            <TabItem Header="About" Width="50" Height="45">
+            <TabItem Header="About" MinWidth="50" Height="45" Background="#334155" BorderBrush="#94A3B8">
                 <Grid Margin="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />

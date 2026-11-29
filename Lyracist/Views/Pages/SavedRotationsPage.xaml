@@ -52,7 +52,7 @@
                                ToolTip="Browse and open a saved rotation CSV or PDF report file from disk" />
                     <ui:Button Content="Reports Folder"
                                Icon="{ui:SymbolIcon Folder24}"
-                               Background="#D97706"
+                               Background="#B45309"
                                BorderBrush="#FBBF24"
                                Command="{Binding OpenReportsFolderCommand}"
                                FontWeight="SemiBold"

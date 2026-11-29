@@ -1,10 +1,9 @@
-// Edited on Nov 28, 2026 @ 12:02:00 -> Show saved venues dropdown list when clicking in the Venue Name box in Weekly Karaoke Schedule Poster Maker
+// Edited on Nov 28, 2026 @ 19:00:00 -> Share slips generate logic, add Enter/Esc keys, drop direct lyracist_settings.json venue read
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -107,6 +106,7 @@ namespace Lyracist.Shared
             var btnCancel = new Button
             {
                 Content = "Cancel",
+                IsCancel = true,
                 Width = 110,
                 Height = 36,
                 Margin = new Thickness(0, 0, 12, 0),
@@ -119,30 +119,19 @@ namespace Lyracist.Shared
             var btnGenerate = new Button
             {
                 Content = "🖨️ Generate & Open PDF",
+                IsDefault = true,
                 Width = 210,
                 Height = 36,
                 FontWeight = FontWeights.Bold,
-                Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
+                Background = new SolidColorBrush(Color.FromRgb(4, 120, 87)),
                 Foreground = Brushes.White,
                 BorderBrush = new SolidColorBrush(Color.FromRgb(52, 211, 153))
             };
             btnGenerate.Click += (_, _) =>
             {
-                int slips = cbCount.SelectedIndex == 0 ? 8 : (cbCount.SelectedIndex == 2 ? 12 : 10);
-                try
+                if (TryGenerateAndOpenRequestSlips(tbVenue.Text, tbDj.Text, tbPortalUrl.Text, cbCount.SelectedIndex, chkQr.IsChecked == true))
                 {
-                    string pdfPath = GeneratePrintableRequestSlipsPdf(
-                        tbVenue.Text,
-                        tbDj.Text,
-                        tbPortalUrl.Text,
-                        slips,
-                        chkQr.IsChecked == true);
-                    Process.Start(new ProcessStartInfo(pdfPath) { UseShellExecute = true });
                     win.Close();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show($"Failed to generate request slips PDF: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             };
 
@@ -158,6 +147,23 @@ namespace Lyracist.Shared
                 tbVenue.SelectAll();
             };
             win.ShowDialog();
+        }
+
+        /// <summary>Generate-button logic shared by this dialog and Lyracist's RequestSlipsWindow.</summary>
+        public static bool TryGenerateAndOpenRequestSlips(string venue, string dj, string portalUrl, int layoutIndex, bool includeQr)
+        {
+            int slips = layoutIndex == 0 ? 8 : (layoutIndex == 2 ? 12 : 10);
+            try
+            {
+                string pdfPath = GeneratePrintableRequestSlipsPdf(venue, dj, portalUrl, slips, includeQr);
+                Process.Start(new ProcessStartInfo(pdfPath) { UseShellExecute = true });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to generate request slips PDF: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
         }
 
         private static TextBox CreateDialogTextBox(string initialText, double height = 34)
@@ -570,26 +576,6 @@ namespace Lyracist.Shared
             }
             catch { }
 
-            try
-            {
-                string lyracistSettingsPath = Path.Combine(Globals.SettingsDir, "lyracist_settings.json");
-                if (File.Exists(lyracistSettingsPath))
-                {
-                    using var doc = JsonDocument.Parse(File.ReadAllText(lyracistSettingsPath));
-                    if (doc.RootElement.TryGetProperty("Venues", out var venuesProp) && venuesProp.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var elem in venuesProp.EnumerateArray())
-                        {
-                            if (elem.ValueKind == JsonValueKind.String)
-                            {
-                                AddIfValid(elem.GetString());
-                            }
-                        }
-                    }
-                }
-            }
-            catch { }
-
             AddIfValid(defaultVenue);
             return venues;
         }
@@ -646,33 +632,37 @@ namespace Lyracist.Shared
                     listBox.Items.Add(v);
                 }
 
-                bool suppressSelection = false;
-                listBox.PreviewMouseLeftButtonUp += (_, _) =>
+                // Commit only on an actual item click or Enter: the ListBox also sees scrollbar clicks,
+                // and SelectionChanged fires while arrowing through the list.
+                void CommitVenue(string chosen)
                 {
-                    if (listBox.SelectedItem is string chosen && !suppressSelection)
+                    tb.Text = chosen;
+                    tb.CaretIndex = tb.Text.Length;
+                    popup.IsOpen = false;
+                }
+
+                listBox.PreviewMouseLeftButtonUp += (_, e) =>
+                {
+                    if (e.OriginalSource is DependencyObject source &&
+                        ItemsControl.ContainerFromElement(listBox, source) is ListBoxItem { Content: string chosen })
                     {
-                        tb.Text = chosen;
-                        tb.CaretIndex = tb.Text.Length;
-                        popup.IsOpen = false;
+                        CommitVenue(chosen);
                     }
                 };
 
-                listBox.SelectionChanged += (_, _) =>
+                listBox.KeyDown += (_, e) =>
                 {
-                    if (listBox.SelectedItem is string chosen && !suppressSelection)
+                    if (e.Key == System.Windows.Input.Key.Enter && listBox.SelectedItem is string chosen)
                     {
-                        tb.Text = chosen;
-                        tb.CaretIndex = tb.Text.Length;
-                        popup.IsOpen = false;
+                        CommitVenue(chosen);
+                        e.Handled = true;
                     }
                 };
 
                 void OpenVenuePopup()
                 {
                     listBox.Width = Math.Max(180, tb.ActualWidth);
-                    suppressSelection = true;
                     listBox.SelectedItem = venues.FirstOrDefault(v => string.Equals(v, tb.Text?.Trim(), StringComparison.OrdinalIgnoreCase));
-                    suppressSelection = false;
                     popup.IsOpen = true;
                 }
 
@@ -821,6 +811,7 @@ namespace Lyracist.Shared
             var btnCancel = new Button
             {
                 Content = "Close",
+                IsCancel = true,
                 Width = 96,
                 Height = 34,
                 Margin = new Thickness(0, 0, 10, 0),

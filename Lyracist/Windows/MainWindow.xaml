@@ -172,7 +172,7 @@
                     <!-- Pause Button -->
                     <ui:Button Icon="{ui:SymbolIcon Pause24}"
                                Command="{Binding Karaoke.PauseCommand}"
-                               Background="#D97706"
+                               Background="#B45309"
                                BorderBrush="#FBBF24"
                                Width="42" Height="30"
                                Margin="0,0,6,0"

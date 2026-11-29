@@ -1,4 +1,4 @@
-// Edited on Oct 4, 2026 @ 23:50:00 -> Fix announcement banner text centering and auto-fit sizing
+// Edited on Nov 28, 2026 @ 18:30:00 -> Use the default request portal port in the connect banner fallback URL
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -176,7 +176,7 @@ public static class DjBannerFileManager
         bool hasKnownSsid = !string.IsNullOrWhiteSpace(detectedSsid);
         string activeSsid = hasKnownSsid ? detectedSsid! : "Ask DJ for Wi-Fi Name";
         string pwdDisplay = string.IsNullOrWhiteSpace(wifiPassword) ? "No Password Required" : wifiPassword;
-        string activeUrl = string.IsNullOrWhiteSpace(connectionUrl) ? "http://localhost:8080/request" : connectionUrl;
+        string activeUrl = string.IsNullOrWhiteSpace(connectionUrl) ? "http://localhost:5005/request" : connectionUrl;
 
         System.Windows.Media.ImageSource? wifiQrSource = null;
         System.Windows.Media.ImageSource? portalQrSource = null;

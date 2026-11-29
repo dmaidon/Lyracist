@@ -1,4 +1,4 @@
-<!-- Edited on Nov 26, 2026 @ 08:40:30 -> Set PackageVersion and Version to 1.1.1 -->
+<!-- Edited on Nov 28, 2026 @ 19:00:00 -> Use shared DarkVenueButtons.xaml button style -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -47,6 +47,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Lyracist.Data\Lyracist.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Include="..\Shared\Themes\DarkVenueButtons.xaml" Link="Themes\DarkVenueButtons.xaml" />
   </ItemGroup>
 
 </Project>

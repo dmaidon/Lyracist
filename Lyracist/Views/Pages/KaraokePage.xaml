@@ -1,4 +1,4 @@
-<!-- Edited on Nov 28, 2026 @ 09:49:00 -> Colorize the 6 top-right DJ control strip buttons on KaraokePage so each stands out clearly -->
+<!-- Edited on Nov 28, 2026 @ 18:30:00 -> Show skipped singers with an amber Skip button -->
 <Page x:Class="Lyracist.Views.Pages.KaraokePage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
@@ -260,7 +260,7 @@
                                Content="⏭ Skip Singer"
                                Command="{Binding SkipSingerCommand}"
                                Style="{StaticResource ColoredDjStripButtonStyle}"
-                               Background="#D97706"
+                               Background="#B45309"
                                BorderBrush="#FBBF24"
                                Margin="0,0,8,0"
                                ToolTip="Skip current singer in rotation" />
@@ -1206,7 +1206,7 @@
                                                         <Setter Property="Appearance" Value="Secondary" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsSkipped}" Value="True">
-                                                                <Setter Property="Appearance" Value="Primary" />
+                                                                <Setter Property="Appearance" Value="Caution" />
                                                                 <Setter Property="ToolTip" Value="Unskip performer (restore for this round)" />
                                                             </DataTrigger>
                                                         </Style.Triggers>

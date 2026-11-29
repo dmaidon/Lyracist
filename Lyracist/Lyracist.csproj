@@ -1,4 +1,4 @@
-<!-- Edited on Nov 27, 2026 @ 13:08:30 -> Link Shared/PromoPrintUtility.cs into Lyracist -->
+<!-- Edited on Nov 28, 2026 @ 19:00:00 -> Use shared DarkVenueButtons.xaml button style -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -192,6 +192,10 @@
       <Link>Shaders\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Include="..\Shared\Themes\DarkVenueButtons.xaml" Link="Themes\DarkVenueButtons.xaml" />
   </ItemGroup>
 
 </Project>

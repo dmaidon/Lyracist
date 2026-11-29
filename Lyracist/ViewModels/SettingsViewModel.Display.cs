@@ -1,4 +1,4 @@
-// Edited on Nov 24, 2026 @ 10:25:00 -> Add ImportShaderFileCommand and OpenShadersFolderCommand to SettingsViewModel.Display
+// Edited on Nov 28, 2026 @ 18:30:00 -> Point connect-instructions QR at the request portal port (TabletPort)
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -791,7 +791,7 @@ public partial class SettingsViewModel
         try
         {
             string localIp = AppSettings.GetLocalIPAddress();
-            string requestUrl = $"http://{localIp}:8080/request";
+            string requestUrl = $"http://{localIp}:{AppSettings.TabletPort}/request";
             var (w, h) = GetTargetScreenResolution(ConnectInstructionsScreen);
             DjBannerFileManager.CreateConnectInstructionsBannerPng(
                 System.IO.Path.Combine(Globals.EventBannersDir, "ConnectInstructions.png"),
