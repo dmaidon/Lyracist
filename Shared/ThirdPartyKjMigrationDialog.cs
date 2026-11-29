@@ -1,3 +1,4 @@
+// Edited on Nov 29, 2026 -> Fix OpenKJ schema, play-count totals, source dates, karaoke-only catalog, placeholder names, error reporting, background analyze/import
 // Created on Nov 29, 2026 @ 07:24:00 -> Shared WPF 3rd-Party KJ Software Migration Wizard Dialog & Importer for Lyracist, KSRotation, and LyracistDbEditor
 using System;
 using System.Collections.Generic;
@@ -6,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -204,59 +206,94 @@ namespace Lyracist.Shared
 
             KjMigrationPreview? currentPreview = null;
 
-            void RunAnalysis()
+            bool isBusy = false;
+
+            void SetBusy(bool busy)
             {
+                isBusy = busy;
+                foreach (var control in new UIElement[] { cbFormat, tbVenue, tbFilePath, btnBrowse, btnAnalyze, btnClose, optionsBorder })
+                {
+                    control.IsEnabled = !busy;
+                }
+                if (busy) btnImport.IsEnabled = false;
+                win.Cursor = busy ? System.Windows.Input.Cursors.Wait : null;
+            }
+
+            void DiscardPreview()
+            {
+                currentPreview = null;
+                btnImport.IsEnabled = false;
+            }
+
+            // A preview only applies to the file and format it was built from.
+            tbFilePath.TextChanged += (_, _) => DiscardPreview();
+            cbFormat.SelectionChanged += (_, _) => DiscardPreview();
+            win.Closing += (_, e) => e.Cancel = isBusy;
+
+            async Task RunAnalysisAsync()
+            {
+                if (isBusy) return;
+
                 string path = tbFilePath.Text.Trim();
                 if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
                 {
-                    MessageBox.Show("Please select an existing 3rd-party KJ file to analyze.", "File Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(win, "Please select an existing 3rd-party KJ file to analyze.", "File Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
+                var fmt = (KjMigrationSourceFormat)Math.Clamp(cbFormat.SelectedIndex, 0, 7);
+                DiscardPreview();
+                SetBusy(true);
+                lblSummary.Text = "⏳ Analyzing file...";
+
                 try
                 {
-                    var fmt = (KjMigrationSourceFormat)Math.Clamp(cbFormat.SelectedIndex, 0, 7);
-                    currentPreview = ThirdPartyKjMigrationImporter.AnalyzeFile(path, fmt);
-                    lblSummary.Text = currentPreview.SummaryText;
+                    var preview = await Task.Run(() => ThirdPartyKjMigrationImporter.AnalyzeFile(path, fmt));
+                    currentPreview = preview;
+                    lblSummary.Text = preview.SummaryText;
 
                     lbPreview.Items.Clear();
-                    foreach (string w in currentPreview.Warnings)
+                    foreach (string w in preview.Warnings)
                     {
                         lbPreview.Items.Add($"⚠️ {w}");
                     }
 
-                    foreach (var h in currentPreview.SingerHistoryRecords.Take(100))
+                    foreach (var h in preview.SingerHistoryRecords.Take(100))
                     {
                         string keyBadge = (!string.IsNullOrWhiteSpace(h.Key) && h.Key != "0") ? $" [Key: {h.Key}]" : string.Empty;
                         string countBadge = h.TimesPerformed > 1 ? $" ({h.TimesPerformed}x)" : string.Empty;
                         lbPreview.Items.Add($"🎤 {h.SingerName} — {h.SongTitle} ({h.Artist}){keyBadge}{countBadge}");
                     }
 
-                    foreach (var s in currentPreview.CatalogSongs.Take(100))
+                    foreach (var s in preview.CatalogSongs.Take(100))
                     {
                         lbPreview.Items.Add($"🎵 [{s.KaraokeType}] {s.Artist} — {s.Title}  ({s.FilePath})");
                     }
 
-                    if (lbPreview.Items.Count == 0)
+                    if (preview.SingerHistoryRecords.Count == 0 && preview.CatalogSongs.Count == 0)
                     {
-                        foreach (string s in currentPreview.DistinctSingers.Take(100))
+                        foreach (string s in preview.DistinctSingers.Take(100))
                         {
                             lbPreview.Items.Add($"👤 Singer: {s}");
                         }
                     }
-
-                    bool hasAny = currentPreview.DistinctSingers.Count > 0 ||
-                                  currentPreview.SingerHistoryRecords.Count > 0 ||
-                                  currentPreview.CatalogSongs.Count > 0;
-                    btnImport.IsEnabled = hasAny;
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"Failed to analyze file: {ex.Message}", "Analysis Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    lblSummary.Text = "Analysis failed.";
+                    MessageBox.Show(win, $"Failed to analyze file: {ex.Message}", "Analysis Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                finally
+                {
+                    SetBusy(false);
+                    btnImport.IsEnabled = currentPreview != null &&
+                                          (currentPreview.DistinctSingers.Count > 0 ||
+                                           currentPreview.SingerHistoryRecords.Count > 0 ||
+                                           currentPreview.CatalogSongs.Count > 0);
                 }
             }
 
-            btnBrowse.Click += (_, _) =>
+            btnBrowse.Click += async (_, _) =>
             {
                 var dlg = new OpenFileDialog
                 {
@@ -267,15 +304,16 @@ namespace Lyracist.Shared
                 if (dlg.ShowDialog(win) == true)
                 {
                     tbFilePath.Text = dlg.FileName;
-                    RunAnalysis();
+                    await RunAnalysisAsync();
                 }
             };
 
-            btnAnalyze.Click += (_, _) => RunAnalysis();
+            btnAnalyze.Click += async (_, _) => await RunAnalysisAsync();
 
-            btnImport.Click += (_, _) =>
+            btnImport.Click += async (_, _) =>
             {
-                if (currentPreview == null) return;
+                var preview = currentPreview;
+                if (preview == null || isBusy) return;
 
                 var options = new KjMigrationImportOptions
                 {
@@ -286,19 +324,40 @@ namespace Lyracist.Shared
                     DefaultVenueName = tbVenue.Text.Trim()
                 };
 
-                var importResult = ThirdPartyKjMigrationImporter.ExecuteImport(currentPreview, options);
-                lblSummary.Text = "✅ " + importResult.SummaryText;
+                SetBusy(true);
+                lblSummary.Text = "⏳ Importing... please wait.";
 
-                if (importResult.Errors.Count > 0)
+                try
                 {
+                    var importResult = await Task.Run(() => ThirdPartyKjMigrationImporter.ExecuteImport(preview, options));
+                    bool failed = importResult.Errors.Count > 0;
+                    lblSummary.Text = (failed ? "⚠️ " : "✅ ") + importResult.SummaryText;
+
                     foreach (string err in importResult.Errors)
                     {
                         lbPreview.Items.Insert(0, $"❌ {err}");
                     }
-                }
 
-                onImportCompleted?.Invoke();
-                MessageBox.Show(win, importResult.SummaryText, "3rd-Party KJ Migration Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+                    onImportCompleted?.Invoke();
+
+                    string message = failed
+                        ? importResult.SummaryText + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, importResult.Errors)
+                        : importResult.SummaryText;
+                    MessageBox.Show(win, message,
+                        failed ? "3rd-Party KJ Migration Finished With Errors" : "3rd-Party KJ Migration Complete",
+                        MessageBoxButton.OK,
+                        failed ? MessageBoxImage.Warning : MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    lblSummary.Text = "Import failed.";
+                    MessageBox.Show(win, $"Import failed: {ex.Message}", "Import Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                finally
+                {
+                    SetBusy(false);
+                    btnImport.IsEnabled = currentPreview != null;
+                }
             };
 
             btnRow.Children.Add(btnClose);
@@ -396,6 +455,12 @@ namespace Lyracist.Data.Services
         public string Venue { get; set; } = string.Empty;
         public DateTime? LastPerformedUtc { get; set; }
         public string SourceFilePath { get; set; } = string.Empty;
+
+        /// <summary>
+        /// True for saved-song or queue entries: they describe a song on a singer's list, not a performance,
+        /// so they never add to the play count.
+        /// </summary>
+        public bool IsSavedListEntry { get; set; }
     }
 
     public sealed class MigratedCatalogSongRecord
@@ -419,6 +484,7 @@ namespace Lyracist.Data.Services
         public List<MigratedSingerHistoryRecord> SingerHistoryRecords { get; set; } = [];
         public List<MigratedCatalogSongRecord> CatalogSongs { get; set; } = [];
         public List<string> Warnings { get; set; } = [];
+        public int SkippedNonKaraokeSongs { get; set; }
 
         public string SummaryText =>
             $"Detected: {DetectedFormatName} | Singers: {DistinctSingers.Count:N0} | History Songs: {SingerHistoryRecords.Count:N0} | Catalog Tracks: {CatalogSongs.Count:N0}";
@@ -455,7 +521,7 @@ namespace Lyracist.Data.Services
     /// </summary>
     public static class ThirdPartyKjMigrationImporter
     {
-        private static readonly string[] KaraokeArchiveExtensions = [".zip", ".cdg"];
+        private static readonly string[] KaraokeHints = ["karaoke", "instrumental", "singalong", "sing-along", "backing track"];
         private static readonly string[] VideoExtensions = [".mp4", ".mkv", ".avi", ".webm", ".mov", ".wmv", ".mpg", ".mpeg"];
         private static readonly string[] AudioExtensions = [".mp3", ".wav", ".flac", ".m4a", ".ogg", ".aac", ".wma"];
 
@@ -528,7 +594,8 @@ namespace Lyracist.Data.Services
                 var tables = GetSqliteTableNames(filePath);
                 if (tables.Any(t => t.Equals("regularsingers", StringComparison.OrdinalIgnoreCase) ||
                                     t.Equals("regularsongs", StringComparison.OrdinalIgnoreCase) ||
-                                    t.Equals("djsongs", StringComparison.OrdinalIgnoreCase)))
+                                    t.Equals("dbsongs", StringComparison.OrdinalIgnoreCase) ||
+                                    t.Equals("historysingers", StringComparison.OrdinalIgnoreCase)))
                 {
                     return KjMigrationSourceFormat.OpenKjSqlite;
                 }
@@ -650,133 +717,8 @@ namespace Lyracist.Data.Services
 
             var tables = new HashSet<string>(GetSqliteTableNames(filePath), StringComparer.OrdinalIgnoreCase);
 
-            // 1. OpenKJ Schema: regularsingers, regularsongs, djsongs, rotationsingers, queuesongs
-            if (tables.Contains("djsongs"))
-            {
-                try
-                {
-                    var cols = GetTableColumns(conn, "djsongs");
-                    string artistCol = FindColumn(cols, "artist") ?? "''";
-                    string titleCol = FindColumn(cols, "title") ?? "''";
-                    string pathCol = FindColumn(cols, "path", "filepath", "filename") ?? "''";
-                    string durCol = FindColumn(cols, "duration", "length") ?? "0";
-                    string discCol = FindColumn(cols, "discid", "songid_str", "brand") ?? "''";
-
-                    using var cmd = conn.CreateCommand();
-                    cmd.CommandText = $"SELECT {titleCol}, {artistCol}, {pathCol}, {durCol}, {discCol} FROM djsongs;";
-                    using var r = cmd.ExecuteReader();
-                    while (r.Read())
-                    {
-                        string title = r.IsDBNull(0) ? string.Empty : r.GetString(0).Trim();
-                        string artist = r.IsDBNull(1) ? string.Empty : r.GetString(1).Trim();
-                        string path = r.IsDBNull(2) ? string.Empty : r.GetString(2).Trim();
-                        double dur = 0;
-                        if (!r.IsDBNull(3))
-                        {
-                            double rawDur = Convert.ToDouble(r.GetValue(3), CultureInfo.InvariantCulture);
-                            // OpenKJ stores duration in milliseconds if > 10000
-                            dur = rawDur > 10000 ? rawDur / 1000.0 : rawDur;
-                        }
-                        string disc = r.IsDBNull(4) ? string.Empty : r.GetString(4).Trim();
-
-                        if (string.Equals(title, "DROP_ME", StringComparison.OrdinalIgnoreCase)) continue;
-                        AddCatalogSongCandidate(preview, title, artist, path, string.Empty, disc, dur);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    preview.Warnings.Add($"OpenKJ djsongs warning: {ex.Message}");
-                }
-            }
-
-            if (tables.Contains("regularsingers"))
-            {
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.CommandText = "SELECT Name FROM regularsingers WHERE Name IS NOT NULL AND TRIM(Name) != '';";
-                    using var r = cmd.ExecuteReader();
-                    while (r.Read())
-                    {
-                        string singer = NameFormatting.CleanSingerName(r.GetString(0));
-                        if (!string.IsNullOrWhiteSpace(singer))
-                        {
-                            preview.DistinctSingers.Add(NameFormatting.ProperCase(singer));
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    preview.Warnings.Add($"OpenKJ regularsingers warning: {ex.Message}");
-                }
-            }
-
-            if (tables.Contains("regularsingers") && tables.Contains("regularsongs") && tables.Contains("djsongs"))
-            {
-                try
-                {
-                    var regSongCols = GetTableColumns(conn, "regularsongs");
-                    string keyCol = FindColumn(regSongCols, "keychg", "key", "pitch") ?? "0";
-
-                    using var cmd = conn.CreateCommand();
-                    cmd.CommandText = $@"
-                        SELECT rs.Name, dj.title, dj.artist, rsg.{keyCol}, dj.path
-                        FROM regularsongs rsg
-                        INNER JOIN regularsingers rs ON rs.regid = rsg.regid
-                        INNER JOIN djsongs dj ON dj.songid = rsg.dbsongid;";
-                    using var r = cmd.ExecuteReader();
-                    while (r.Read())
-                    {
-                        string singer = r.IsDBNull(0) ? string.Empty : r.GetString(0);
-                        string title = r.IsDBNull(1) ? string.Empty : r.GetString(1);
-                        string artist = r.IsDBNull(2) ? string.Empty : r.GetString(2);
-                        string key = r.IsDBNull(3) ? "0" : FormatKeyValue(r.GetValue(3)?.ToString());
-                        string path = r.IsDBNull(4) ? string.Empty : r.GetString(4);
-
-                        AddHistoryCandidate(preview, singer, title, artist, key, 1, string.Empty, null, path);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    preview.Warnings.Add($"OpenKJ regularsongs join warning: {ex.Message}");
-                }
-            }
-
-            if (tables.Contains("rotationsingers") && tables.Contains("queuesongs") && tables.Contains("djsongs"))
-            {
-                try
-                {
-                    var qCols = GetTableColumns(conn, "queuesongs");
-                    string keyCol = FindColumn(qCols, "keychg", "key", "pitch") ?? "0";
-                    string singerIdCol = FindColumn(qCols, "qtsingerid", "singerid") ?? "singerid";
-                    string songIdCol = FindColumn(qCols, "song", "dbsongid", "songid") ?? "song";
-
-                    var rCols = GetTableColumns(conn, "rotationsingers");
-                    string rIdCol = FindColumn(rCols, "rotsingerid", "singerid", "id") ?? "rotsingerid";
-
-                    using var cmd = conn.CreateCommand();
-                    cmd.CommandText = $@"
-                        SELECT rot.Name, dj.title, dj.artist, q.{keyCol}, dj.path
-                        FROM queuesongs q
-                        INNER JOIN rotationsingers rot ON rot.{rIdCol} = q.{singerIdCol}
-                        INNER JOIN djsongs dj ON dj.songid = q.{songIdCol};";
-                    using var r = cmd.ExecuteReader();
-                    while (r.Read())
-                    {
-                        string singer = r.IsDBNull(0) ? string.Empty : r.GetString(0);
-                        string title = r.IsDBNull(1) ? string.Empty : r.GetString(1);
-                        string artist = r.IsDBNull(2) ? string.Empty : r.GetString(2);
-                        string key = r.IsDBNull(3) ? "0" : FormatKeyValue(r.GetValue(3)?.ToString());
-                        string path = r.IsDBNull(4) ? string.Empty : r.GetString(4);
-
-                        AddHistoryCandidate(preview, singer, title, artist, key, 1, string.Empty, null, path);
-                    }
-                }
-                catch
-                {
-                    // Optional active queue tables
-                }
-            }
+            // 1. OpenKJ Schema: dbSongs, regularSingers, regularSongs, rotationSingers, queueSongs, historySingers, historySongs
+            ParseOpenKjTables(conn, tables, preview);
 
             // 2. Siglos / CompuHost / Generic SQLite Tables (singers, history, singerhistory, songs, songlist)
             foreach (string historyTable in tables.Where(t =>
@@ -795,6 +737,7 @@ namespace Lyracist.Data.Services
                     string? countCol = FindColumn(cols, "timesperformed", "timessung", "playcount", "count");
                     string? venueCol = FindColumn(cols, "venue", "show", "location");
                     string? pathCol = FindColumn(cols, "filepath", "path", "filename", "link");
+                    string? dateCol = FindColumn(cols, "lastplay", "lastplayed", "lastsung", "lastperformed", "timestamp", "datesung", "datetime", "date");
 
                     if (singerCol != null && titleCol != null)
                     {
@@ -806,7 +749,8 @@ namespace Lyracist.Data.Services
                                    {(keyCol ?? "'0'")},
                                    {(countCol ?? "1")},
                                    {(venueCol ?? "''")},
-                                   {(pathCol ?? "''")}
+                                   {(pathCol ?? "''")},
+                                   {(dateCol ?? "''")}
                             FROM ""{historyTable}"";";
                         using var r = cmd.ExecuteReader();
                         while (r.Read())
@@ -823,7 +767,9 @@ namespace Lyracist.Data.Services
                             string venue = r.IsDBNull(5) ? string.Empty : r.GetValue(5)?.ToString() ?? string.Empty;
                             string path = r.IsDBNull(6) ? string.Empty : r.GetValue(6)?.ToString() ?? string.Empty;
 
-                            AddHistoryCandidate(preview, singer, title, artist, key, count, venue, null, path);
+                            DateTime? lastPlayed = r.IsDBNull(7) ? null : ParseSourceDate(r.GetValue(7)?.ToString());
+
+                            AddHistoryCandidate(preview, singer, title, artist, key, count, venue, lastPlayed, path);
                         }
                     }
                     else if (preferSiglos && tables.Contains("singers") && (tables.Contains("songs") || tables.Contains("songlist")))
@@ -844,7 +790,7 @@ namespace Lyracist.Data.Services
                         {
                             using var cmd = conn.CreateCommand();
                             cmd.CommandText = $@"
-                                SELECT s.{sNameCol}, sg.{sgTitleCol}, {(sgArtistCol != null ? $"sg.{sgArtistCol}" : "''")}, {(keyCol != null ? $"h.{keyCol}" : "'0'")}
+                                SELECT s.{sNameCol}, sg.{sgTitleCol}, {(sgArtistCol != null ? $"sg.{sgArtistCol}" : "''")}, {(keyCol != null ? $"h.{keyCol}" : "'0'")}, {(dateCol != null ? $"h.{dateCol}" : "''")}
                                 FROM ""{historyTable}"" h
                                 INNER JOIN ""singers"" s ON s.{sIdPk} = h.{singerIdFk}
                                 INNER JOIN ""{songTbl}"" sg ON sg.{sgIdPk} = h.{songIdFk};";
@@ -855,7 +801,8 @@ namespace Lyracist.Data.Services
                                 string title = r.IsDBNull(1) ? string.Empty : r.GetValue(1)?.ToString() ?? string.Empty;
                                 string artist = r.IsDBNull(2) ? string.Empty : r.GetValue(2)?.ToString() ?? string.Empty;
                                 string key = r.IsDBNull(3) ? "0" : FormatKeyValue(r.GetValue(3)?.ToString());
-                                AddHistoryCandidate(preview, singer, title, artist, key, 1, string.Empty, null, string.Empty);
+                                DateTime? lastPlayed = r.IsDBNull(4) ? null : ParseSourceDate(r.GetValue(4)?.ToString());
+                                AddHistoryCandidate(preview, singer, title, artist, key, 1, string.Empty, lastPlayed, string.Empty);
                             }
                         }
                     }
@@ -911,6 +858,137 @@ namespace Lyracist.Data.Services
                     preview.Warnings.Add($"SQLite song table '{songTable}' warning: {ex.Message}");
                 }
             }
+        }
+
+        private static void ParseOpenKjTables(SqliteConnection conn, HashSet<string> tables, KjMigrationPreview preview)
+        {
+            static string Text(SqliteDataReader r, int i) => r.IsDBNull(i) ? string.Empty : (r.GetValue(i)?.ToString() ?? string.Empty).Trim();
+            static string Select(string alias, string? column, string fallback) => column != null ? $"{alias}.{column}" : fallback;
+
+            void ReadRows(string label, string sql, Action<SqliteDataReader> onRow)
+            {
+                try
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = sql;
+                    using var r = cmd.ExecuteReader();
+                    while (r.Read())
+                    {
+                        onRow(r);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    preview.Warnings.Add($"OpenKJ {label} warning: {ex.Message}");
+                }
+            }
+
+            string? songPk = null;
+            List<string> songCols = [];
+            if (tables.Contains("dbsongs"))
+            {
+                songCols = GetTableColumns(conn, "dbsongs");
+                songPk = FindColumn(songCols, "songid", "id");
+
+                ReadRows("dbSongs",
+                    $"SELECT {Select("d", FindColumn(songCols, "title"), "''")}, {Select("d", FindColumn(songCols, "artist"), "''")}, " +
+                    $"{Select("d", FindColumn(songCols, "path", "filepath", "filename"), "''")}, {Select("d", FindColumn(songCols, "duration"), "0")}, " +
+                    $"{Select("d", FindColumn(songCols, "discid"), "''")} FROM dbsongs d;",
+                    r =>
+                    {
+                        string title = Text(r, 0);
+                        if (string.Equals(title, "DROP_ME", StringComparison.OrdinalIgnoreCase)) return;
+
+                        double.TryParse(Text(r, 3), NumberStyles.Any, CultureInfo.InvariantCulture, out double dur);
+                        // OpenKJ stores duration in milliseconds
+                        if (dur > 10000) dur /= 1000.0;
+                        AddCatalogSongCandidate(preview, title, Text(r, 1), Text(r, 2), string.Empty, Text(r, 4), dur);
+                    });
+            }
+
+            if (tables.Contains("regularsingers"))
+            {
+                ReadRows("regularSingers", "SELECT Name FROM regularsingers;", r => AddSingerCandidate(preview, Text(r, 0)));
+            }
+
+            // Saved songs and queue entries share a shape: singer table -> link table -> dbSongs.
+            void ReadSavedList(string label, string singerTable, string linkTable, string[] singerPkNames, string singerFkName, string songFkName)
+            {
+                if (songPk == null || !tables.Contains(singerTable) || !tables.Contains(linkTable)) return;
+
+                var linkCols = GetTableColumns(conn, linkTable);
+                string? singerPk = FindColumn(GetTableColumns(conn, singerTable), singerPkNames);
+                string? singerFk = FindColumn(linkCols, singerFkName);
+                string? songFk = FindColumn(linkCols, songFkName);
+                if (singerPk == null || singerFk == null || songFk == null)
+                {
+                    preview.Warnings.Add($"OpenKJ {label} has an unrecognized column layout and was not read.");
+                    return;
+                }
+
+                ReadRows(label,
+                    $"SELECT s.Name, {Select("d", FindColumn(songCols, "title"), "''")}, {Select("d", FindColumn(songCols, "artist"), "''")}, " +
+                    $"{Select("l", FindColumn(linkCols, "keychg"), "0")}, {Select("d", FindColumn(songCols, "path"), "''")} " +
+                    $"FROM {linkTable} l INNER JOIN {singerTable} s ON s.{singerPk} = l.{singerFk} " +
+                    $"INNER JOIN dbsongs d ON d.{songPk} = l.{songFk};",
+                    r => AddHistoryCandidate(preview, Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), 1, string.Empty, null, Text(r, 4), isSavedListEntry: true));
+            }
+
+            ReadSavedList("regularSongs", "regularsingers", "regularsongs", ["regsingerid", "id"], "regsingerid", "songid");
+            ReadSavedList("queueSongs", "rotationsingers", "queuesongs", ["singerid", "id"], "singer", "song");
+
+            if (tables.Contains("historysingers"))
+            {
+                ReadRows("historySingers", "SELECT name FROM historysingers;", r => AddSingerCandidate(preview, Text(r, 0)));
+
+                if (tables.Contains("historysongs"))
+                {
+                    var cols = GetTableColumns(conn, "historysongs");
+                    string? singerFk = FindColumn(cols, "historysinger");
+                    if (singerFk == null)
+                    {
+                        preview.Warnings.Add("OpenKJ historySongs has an unrecognized column layout and was not read.");
+                        return;
+                    }
+
+                    ReadRows("historySongs",
+                        $"SELECT s.name, {Select("h", FindColumn(cols, "title"), "''")}, {Select("h", FindColumn(cols, "artist"), "''")}, " +
+                        $"{Select("h", FindColumn(cols, "keychange"), "0")}, {Select("h", FindColumn(cols, "plays"), "1")}, " +
+                        $"{Select("h", FindColumn(cols, "lastplay"), "''")}, {Select("h", FindColumn(cols, "filepath"), "''")} " +
+                        $"FROM historysongs h INNER JOIN historysingers s ON s.id = h.{singerFk};",
+                        r =>
+                        {
+                            int plays = int.TryParse(Text(r, 4), out int p) && p > 0 ? p : 1;
+                            AddHistoryCandidate(preview, Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), plays, string.Empty, ParseSourceDate(Text(r, 5)), Text(r, 6));
+                        });
+                }
+            }
+        }
+
+        public static DateTime? ParseSourceDate(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            string text = raw.Trim();
+            DateTime parsed;
+
+            if (long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out long number))
+            {
+                // Unix time in seconds or milliseconds; other bare numbers are not dates.
+                if (number is >= 631_152_000 and < 100_000_000_000) parsed = DateTimeOffset.FromUnixTimeSeconds(number).UtcDateTime;
+                else if (number is >= 631_152_000_000 and < 100_000_000_000_000) parsed = DateTimeOffset.FromUnixTimeMilliseconds(number).UtcDateTime;
+                else return null;
+            }
+            else
+            {
+                const DateTimeStyles styles = DateTimeStyles.AssumeLocal | DateTimeStyles.AdjustToUniversal;
+                if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, styles, out parsed) &&
+                    !DateTime.TryParse(text, CultureInfo.CurrentCulture, styles, out parsed))
+                {
+                    return null;
+                }
+            }
+
+            return parsed.Year >= 1990 && parsed <= DateTime.UtcNow.AddDays(2) ? parsed : null;
         }
 
         private static List<string> GetTableColumns(SqliteConnection conn, string tableName)
@@ -1005,18 +1083,15 @@ namespace Lyracist.Data.Services
                             string venue = GetXmlValue(elem, "Venue", "Location");
                             string countStr = GetXmlValue(elem, "Count", "TimesSung", "TimesPerformed");
                             int count = int.TryParse(countStr, out int c) && c > 0 ? c : 1;
+                            DateTime? lastPlayed = ParseSourceDate(GetXmlValue(elem, "LastPlayed", "LastSung", "LastPerformed", "DateSung", "Date", "Timestamp"));
 
                             if (!string.IsNullOrWhiteSpace(singer) && !string.IsNullOrWhiteSpace(title))
                             {
-                                AddHistoryCandidate(preview, singer, title, artist, FormatKeyValue(key), count, venue, null, path);
+                                AddHistoryCandidate(preview, singer, title, artist, FormatKeyValue(key), count, venue, lastPlayed, path);
                             }
                             else if (!string.IsNullOrWhiteSpace(singer))
                             {
-                                string cleaned = NameFormatting.CleanSingerName(singer);
-                                if (!string.IsNullOrWhiteSpace(cleaned))
-                                {
-                                    preview.DistinctSingers.Add(NameFormatting.ProperCase(cleaned));
-                                }
+                                AddSingerCandidate(preview, singer);
                             }
                         }
                         else if (local.Equals("Song", StringComparison.OrdinalIgnoreCase) ||
@@ -1143,6 +1218,8 @@ namespace Lyracist.Data.Services
             int pathIdx = FindHeaderIndex(firstFields, "path", "filepath", "file_path", "filename", "file", "location_path");
             int genreIdx = FindHeaderIndex(firstFields, "genre", "category", "style");
 
+            int dateIdx = FindHeaderIndex(firstFields, "lastplayed", "lastplay", "lastsung", "lastperformed", "datesung", "datetime", "timestamp", "date");
+
             bool hasHeader = singerIdx >= 0 || titleIdx >= 0 || artistIdx >= 0 || pathIdx >= 0;
             int startRow = hasHeader ? 1 : 0;
 
@@ -1185,7 +1262,7 @@ namespace Lyracist.Data.Services
 
                 if (!string.IsNullOrWhiteSpace(singer) && !string.IsNullOrWhiteSpace(title))
                 {
-                    AddHistoryCandidate(preview, singer, title, artist, key, count, venue, null, path);
+                    AddHistoryCandidate(preview, singer, title, artist, key, count, venue, ParseSourceDate(GetCol(cols, dateIdx)), path);
                 }
 
                 if (!string.IsNullOrWhiteSpace(path) && (!string.IsNullOrWhiteSpace(title) || File.Exists(path)))
@@ -1229,7 +1306,8 @@ namespace Lyracist.Data.Services
 
                         if (!string.IsNullOrWhiteSpace(singer) && !string.IsNullOrWhiteSpace(title))
                         {
-                            AddHistoryCandidate(preview, singer, title, artist, key, count, venue, null, path);
+                            DateTime? lastPlayed = ParseSourceDate(GetJsonProp(item, "lastPlayed", "lastSung", "lastPerformed", "dateSung", "timestamp", "date"));
+                            AddHistoryCandidate(preview, singer, title, artist, key, count, venue, lastPlayed, path);
                         }
                         if (!string.IsNullOrWhiteSpace(path) || (string.IsNullOrWhiteSpace(singer) && !string.IsNullOrWhiteSpace(title)))
                         {
@@ -1382,11 +1460,11 @@ namespace Lyracist.Data.Services
             int timesPerformed,
             string venue,
             DateTime? timestampUtc,
-            string sourceFilePath)
+            string sourceFilePath,
+            bool isSavedListEntry = false)
         {
             string cleanSinger = NameFormatting.CleanSingerName(singerName);
-            if (string.IsNullOrWhiteSpace(cleanSinger) ||
-                string.Equals(cleanSinger, "New Singer", StringComparison.OrdinalIgnoreCase))
+            if (NameFormatting.IsReservedOrPlaceholderName(cleanSinger))
             {
                 return;
             }
@@ -1407,8 +1485,18 @@ namespace Lyracist.Data.Services
                 TimesPerformed = Math.Max(1, timesPerformed),
                 Venue = (venue ?? string.Empty).Trim(),
                 LastPerformedUtc = timestampUtc,
-                SourceFilePath = (sourceFilePath ?? string.Empty).Trim()
+                SourceFilePath = (sourceFilePath ?? string.Empty).Trim(),
+                IsSavedListEntry = isSavedListEntry
             });
+        }
+
+        private static void AddSingerCandidate(KjMigrationPreview preview, string singerName)
+        {
+            string cleaned = NameFormatting.CleanSingerName(singerName);
+            if (!NameFormatting.IsReservedOrPlaceholderName(cleaned))
+            {
+                preview.DistinctSingers.Add(NameFormatting.ProperCase(cleaned));
+            }
         }
 
         private static void AddCatalogSongCandidate(
@@ -1425,21 +1513,11 @@ namespace Lyracist.Data.Services
             if (string.IsNullOrWhiteSpace(cleanTitle) && string.IsNullOrWhiteSpace(cleanPath))
                 return;
 
-            string ext = Path.GetExtension(cleanPath).ToLowerInvariant();
-            bool isKaraoke = true;
-            string karaokeType = "ZIPCDG";
-
-            if (ext == ".zip")
+            string? karaokeType = ClassifyKaraokeMedia(cleanPath, genre ?? string.Empty, preview.DetectedFormat);
+            if (karaokeType == null)
             {
-                karaokeType = "ZIPCDG";
-            }
-            else if (ext == ".cdg" || (AudioExtensions.Contains(ext) && !string.IsNullOrWhiteSpace(cleanPath)))
-            {
-                karaokeType = "MP3G";
-            }
-            else if (VideoExtensions.Contains(ext))
-            {
-                karaokeType = "MP4";
+                preview.SkippedNonKaraokeSongs++;
+                return;
             }
 
             preview.CatalogSongs.Add(new MigratedCatalogSongRecord
@@ -1450,13 +1528,99 @@ namespace Lyracist.Data.Services
                 Genre = (genre ?? string.Empty).Trim(),
                 Tags = (tags ?? string.Empty).Trim(),
                 DurationSeconds = Math.Max(0, durationSeconds),
-                IsKaraoke = isKaraoke,
+                IsKaraoke = true,
                 KaraokeType = karaokeType
             });
         }
 
+        /// <summary>Returns the karaoke type for a catalog entry, or null when it is not a karaoke track.</summary>
+        private static string? ClassifyKaraokeMedia(string path, string genre, KjMigrationSourceFormat format)
+        {
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (ext == ".cdg") return "MP3G";
+            if (ext == ".zip") return "ZIPCDG";
+
+            // These applications only catalog karaoke libraries. DJ software, playlists and generic
+            // exports can hold a whole music collection, so their entries need evidence.
+            bool karaokeOnlySource = format is KjMigrationSourceFormat.OpenKjSqlite
+                or KjMigrationSourceFormat.SiglosSqlite
+                or KjMigrationSourceFormat.KarmaExport
+                or KjMigrationSourceFormat.CompuHostExport;
+            string hints = $"{path} {genre}";
+            bool saysKaraoke = KaraokeHints.Any(h => hints.Contains(h, StringComparison.OrdinalIgnoreCase));
+            bool presumedKaraoke = karaokeOnlySource || saysKaraoke;
+
+            if (VideoExtensions.Contains(ext))
+            {
+                return presumedKaraoke ? "MP4" : null;
+            }
+
+            if (AudioExtensions.Contains(ext))
+            {
+                if (File.Exists(Path.ChangeExtension(path, ".cdg"))) return "MP3G";
+                // The file is here and has no graphics beside it, so it is plain audio.
+                if (File.Exists(path)) return null;
+                return presumedKaraoke ? "MP3G" : null;
+            }
+
+            return presumedKaraoke ? "ZIPCDG" : null;
+        }
+
+        /// <summary>
+        /// Collapses repeated rows for one singer and song. Performance rows (one per play, or carrying a
+        /// play count) are added together; saved-list rows never add plays.
+        /// </summary>
+        private static List<MigratedSingerHistoryRecord> AggregateHistory(IEnumerable<MigratedSingerHistoryRecord> records)
+        {
+            static string LatestKey(IEnumerable<MigratedSingerHistoryRecord> source) =>
+                source.LastOrDefault(r => r.Key != "0")?.Key ?? "0";
+
+            var merged = new List<MigratedSingerHistoryRecord>();
+
+            foreach (var group in records.GroupBy(
+                r => $"{r.SingerName}\u001f{r.SongTitle}\u001f{r.Artist}",
+                StringComparer.OrdinalIgnoreCase))
+            {
+                // Oldest first, so the most recent key and file path win; undated rows keep file order.
+                var rows = group.OrderBy(r => r.LastPerformedUtc ?? DateTime.MinValue).ToList();
+                var plays = rows.Where(r => !r.IsSavedListEntry).ToList();
+
+                string key = LatestKey(plays);
+                if (key == "0") key = LatestKey(rows);
+
+                string venues = string.Empty;
+                foreach (var row in rows.Where(r => r.Venue.Length > 0))
+                {
+                    venues = DatabaseService.MergeVenueLists(venues, row.Venue);
+                }
+
+                var first = rows[0];
+                merged.Add(new MigratedSingerHistoryRecord
+                {
+                    SingerName = first.SingerName,
+                    SongTitle = first.SongTitle,
+                    Artist = first.Artist,
+                    Key = key,
+                    TimesPerformed = Math.Max(1, plays.Sum(r => r.TimesPerformed)),
+                    Venue = venues,
+                    LastPerformedUtc = rows.Max(r => r.LastPerformedUtc),
+                    SourceFilePath = rows.LastOrDefault(r => r.SourceFilePath.Length > 0)?.SourceFilePath ?? string.Empty,
+                    IsSavedListEntry = plays.Count == 0
+                });
+            }
+
+            return merged;
+        }
+
         private static void FinalizePreviewSingers(KjMigrationPreview preview)
         {
+            preview.SingerHistoryRecords = AggregateHistory(preview.SingerHistoryRecords);
+
+            if (preview.SkippedNonKaraokeSongs > 0)
+            {
+                preview.Warnings.Add($"{preview.SkippedNonKaraokeSongs:N0} entr(ies) with no sign of being karaoke tracks (plain music or video) were left out of the song catalog.");
+            }
+
             var distinct = new HashSet<string>(preview.DistinctSingers, StringComparer.OrdinalIgnoreCase);
             foreach (var rec in preview.SingerHistoryRecords)
             {
@@ -1493,6 +1657,7 @@ namespace Lyracist.Data.Services
             KjMigrationImportOptions options,
             KjMigrationImportResult result)
         {
+            bool committed = false;
             try
             {
                 LyracistDbContext.EnsureAndSyncDedicatedSingersDatabase();
@@ -1507,7 +1672,7 @@ namespace Lyracist.Data.Services
                 void UpsertSingerAccount(string singerName, string venue)
                 {
                     string cleaned = NameFormatting.CleanSingerName(singerName);
-                    if (string.IsNullOrWhiteSpace(cleaned)) return;
+                    if (NameFormatting.IsReservedOrPlaceholderName(cleaned)) return;
 
                     bool isMultiWord = NameFormatting.IsQualifyingDatabaseSingerName(cleaned, isDistinctSingleName: false);
                     if (!isMultiWord && !options.AllowSingleWordSingerNames)
@@ -1572,7 +1737,7 @@ namespace Lyracist.Data.Services
                 foreach (var rec in preview.SingerHistoryRecords)
                 {
                     string cleanedSinger = NameFormatting.CleanSingerName(rec.SingerName);
-                    if (string.IsNullOrWhiteSpace(cleanedSinger)) continue;
+                    if (NameFormatting.IsReservedOrPlaceholderName(cleanedSinger)) continue;
 
                     bool isMultiWord = NameFormatting.IsQualifyingDatabaseSingerName(cleanedSinger, isDistinctSingleName: false);
                     if (!isMultiWord && !options.AllowSingleWordSingerNames)
@@ -1588,7 +1753,7 @@ namespace Lyracist.Data.Services
                     using var checkHist = conn.CreateCommand();
                     checkHist.Transaction = tx;
                     checkHist.CommandText = @"
-                        SELECT SingerHistoryId, Artist, Venue, TimesPerformed, Key
+                        SELECT SingerHistoryId, Artist, Venue, TimesPerformed, Key, Timestamp
                         FROM SingerHistory
                         WHERE SingerName = $singer COLLATE NOCASE
                           AND SongTitle = $title COLLATE NOCASE
@@ -1605,6 +1770,7 @@ namespace Lyracist.Data.Services
                     string existingVenue = string.Empty;
                     int existingTimes = 1;
                     string existingKey = "0";
+                    string existingTimestamp = string.Empty;
 
                     using (var r = checkHist.ExecuteReader())
                     {
@@ -1615,6 +1781,7 @@ namespace Lyracist.Data.Services
                             existingVenue = r.IsDBNull(2) ? string.Empty : r.GetString(2);
                             existingTimes = r.IsDBNull(3) ? 1 : Math.Max(1, r.GetInt32(3));
                             existingKey = r.IsDBNull(4) ? "0" : r.GetString(4);
+                            existingTimestamp = r.IsDBNull(5) ? string.Empty : r.GetString(5);
                         }
                     }
 
@@ -1632,12 +1799,17 @@ namespace Lyracist.Data.Services
                             SET Artist = $artist,
                                 Key = $key,
                                 Venue = $venue,
-                                TimesPerformed = $times
+                                TimesPerformed = $times,
+                                Timestamp = $ts
                             WHERE SingerHistoryId = $id;";
                         updHist.Parameters.AddWithValue("$artist", resolvedArtist);
                         updHist.Parameters.AddWithValue("$key", resolvedKey);
                         updHist.Parameters.AddWithValue("$venue", mergedVenues);
                         updHist.Parameters.AddWithValue("$times", Math.Max(existingTimes, rec.TimesPerformed));
+                        // Only a newer date from the source may move the last-performed time.
+                        DateTime? stored = ParseSourceDate(existingTimestamp);
+                        bool sourceIsNewer = rec.LastPerformedUtc.HasValue && (!stored.HasValue || rec.LastPerformedUtc > stored);
+                        updHist.Parameters.AddWithValue("$ts", sourceIsNewer ? tsText : existingTimestamp);
                         updHist.Parameters.AddWithValue("$id", existingHistId.Value);
                         updHist.ExecuteNonQuery();
                         result.HistoryEntriesMerged++;
@@ -1676,12 +1848,20 @@ namespace Lyracist.Data.Services
                 }
 
                 tx.Commit();
+                committed = true;
                 result.SingersAddedOrUpdated = touchedSingers.Count;
 
                 LyracistDbContext.EnsureAndSyncDedicatedSingersDatabase();
             }
             catch (Exception ex)
             {
+                // The transaction rolled back, so nothing counted above was saved.
+                if (!committed)
+                {
+                    result.HistoryEntriesAdded = 0;
+                    result.HistoryEntriesMerged = 0;
+                    result.SingersAddedOrUpdated = 0;
+                }
                 result.Errors.Add($"Singer/history import error: {ex.Message}");
             }
         }

@@ -1,3 +1,4 @@
+// Edited on Nov 29, 2026 -> Use real OpenKJ table names; test play totals, catalog filtering, and database saves
 // Edited on Nov 29, 2026 @ 07:26:00 -> Add unit tests for ThirdPartyKjMigrationImporter (OpenKJ SQLite, PCDJ/VirtualDJ XML, Karma XML, Karafun M3U, and CSV/CompuHost)
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -9,6 +10,8 @@ using Lyracist.Services.Display;
 using Lyracist.Services.Media;
 using Lyracist.ViewModels;
 using Microsoft.Data.Sqlite;
+using Lyracist.Data;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 
 namespace Lyracist.Tests;
@@ -198,12 +201,20 @@ public class KaraokeStudioAndCrateTests
                 conn.Open();
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = @"
-                    CREATE TABLE regularsingers (regid INTEGER PRIMARY KEY, Name TEXT);
-                    CREATE TABLE djsongs (songid INTEGER PRIMARY KEY, artist TEXT, title TEXT, path TEXT, duration INTEGER, discid TEXT);
-                    CREATE TABLE regularsongs (regsongid INTEGER PRIMARY KEY, regid INTEGER, dbsongid INTEGER, keychg INTEGER);
-                    INSERT INTO regularsingers (regid, Name) VALUES (1, 'Sharon Roberts');
-                    INSERT INTO djsongs (songid, artist, title, path, duration, discid) VALUES (10, 'Journey', 'Don''t Stop Believin''', 'C:\Karaoke\SC8123-01.zip', 250000, 'SC8123');
-                    INSERT INTO regularsongs (regsongid, regid, dbsongid, keychg) VALUES (100, 1, 10, 2);
+                    CREATE TABLE dbSongs (songid INTEGER PRIMARY KEY, Artist, Title, DiscId, Duration INTEGER, path TEXT, filename TEXT);
+                    CREATE TABLE regularSingers (regsingerid INTEGER PRIMARY KEY, Name TEXT);
+                    CREATE TABLE regularSongs (regsongid INTEGER PRIMARY KEY, regsingerid INTEGER, songid INTEGER, keychg INTEGER, position INTEGER);
+                    CREATE TABLE rotationSingers (singerid INTEGER PRIMARY KEY, name TEXT);
+                    CREATE TABLE queueSongs (qsongid INTEGER PRIMARY KEY, singer INTEGER, song INTEGER, keychg INTEGER);
+                    CREATE TABLE historySingers (id INTEGER PRIMARY KEY, name TEXT);
+                    CREATE TABLE historySongs (id INTEGER PRIMARY KEY, historySinger INTEGER, filepath TEXT, artist TEXT, title TEXT, songid TEXT, keychange INTEGER, plays INTEGER, lastplay TIMESTAMP);
+                    INSERT INTO dbSongs VALUES (10, 'Journey', 'Don''t Stop Believin''', 'SC8123', 250000, 'C:\Karaoke\SC8123-01.zip', 'SC8123-01.zip');
+                    INSERT INTO regularSingers VALUES (1, 'Sharon Roberts');
+                    INSERT INTO regularSongs VALUES (100, 1, 10, 2, 0);
+                    INSERT INTO rotationSingers VALUES (5, 'Terry Walker');
+                    INSERT INTO queueSongs VALUES (200, 5, 10, -1);
+                    INSERT INTO historySingers VALUES (7, 'Sharon Roberts');
+                    INSERT INTO historySongs VALUES (300, 7, 'C:\Karaoke\SC8123-01.zip', 'Journey', 'Don''t Stop Believin''', 'SC8123', 3, 6, '2025-03-14T21:30:00');
                 ";
                 cmd.ExecuteNonQuery();
             }
@@ -211,10 +222,16 @@ public class KaraokeStudioAndCrateTests
             var preview = ThirdPartyKjMigrationImporter.AnalyzeFile(dbPath);
             Assert.Equal(KjMigrationSourceFormat.OpenKjSqlite, preview.DetectedFormat);
             Assert.Contains("Sharon Roberts", preview.DistinctSingers);
-            var hist = Assert.Single(preview.SingerHistoryRecords);
-            Assert.Equal("Sharon Roberts", hist.SingerName);
+            Assert.Empty(preview.Warnings);
+            Assert.Equal(2, preview.SingerHistoryRecords.Count);
+            var hist = Assert.Single(preview.SingerHistoryRecords, h => h.SingerName == "Sharon Roberts");
             Assert.Equal("Journey", hist.Artist);
-            Assert.Equal("+2", hist.Key);
+            Assert.Equal("+3", hist.Key);
+            Assert.Equal(6, hist.TimesPerformed);
+            Assert.Equal(2025, hist.LastPerformedUtc!.Value.Year);
+            var queued = Assert.Single(preview.SingerHistoryRecords, h => h.SingerName == "Terry Walker");
+            Assert.Equal("-1", queued.Key);
+            Assert.Equal(1, queued.TimesPerformed);
             var song = Assert.Single(preview.CatalogSongs);
             Assert.Equal(250.0, song.DurationSeconds, 1);
             Assert.Equal("ZIPCDG", song.KaraokeType);
@@ -282,6 +299,113 @@ public class KaraokeStudioAndCrateTests
         finally
         {
             try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void ThirdPartyKjMigrationImporter_AddsRepeatedRows_SkipsPlaceholders_AndLeavesOutPlainMusic()
+    {
+        string dir = Directory.CreateTempSubdirectory("kj_rules_test_").FullName;
+        try
+        {
+            string logPath = Path.Combine(dir, "log.csv");
+            File.WriteAllText(logPath,
+                "Singer,Title,Artist,Date\n" +
+                "Pat Morgan,Jolene,Dolly Parton,2024-01-05\n" +
+                "Pat Morgan,Jolene,Dolly Parton,2024-06-09\n" +
+                "pat morgan,jolene,dolly parton,2024-03-02\n" +
+                "New Singer,Jolene,Dolly Parton,2024-03-02");
+            var log = ThirdPartyKjMigrationImporter.AnalyzeFile(logPath, KjMigrationSourceFormat.GenericCsvTsvJson);
+            var entry = Assert.Single(log.SingerHistoryRecords);
+            Assert.Equal(3, entry.TimesPerformed);
+            Assert.Equal(6, entry.LastPerformedUtc!.Value.Month);
+            Assert.Equal("Pat Morgan", Assert.Single(log.DistinctSingers));
+
+            string lonelyAudio = Path.Combine(dir, "plain.mp3");
+            string pairedAudio = Path.Combine(dir, "paired.mp3");
+            File.WriteAllText(lonelyAudio, "x");
+            File.WriteAllText(pairedAudio, "x");
+            File.WriteAllText(Path.ChangeExtension(pairedAudio, ".cdg"), "x");
+            string vdjPath = Path.Combine(dir, "database.xml");
+            File.WriteAllText(vdjPath,
+                "<VirtualDJ_Database>" +
+                $"<Song FilePath=\"{lonelyAudio}\"><Tags Author=\"A\" Title=\"Plain\" /></Song>" +
+                $"<Song FilePath=\"{pairedAudio}\"><Tags Author=\"A\" Title=\"Paired\" /></Song>" +
+                "<Song FilePath=\"Q:\\Music\\video.mp4\"><Tags Author=\"A\" Title=\"Clip\" /></Song>" +
+                "</VirtualDJ_Database>");
+            var vdj = ThirdPartyKjMigrationImporter.AnalyzeFile(vdjPath);
+            Assert.Equal("MP3G", Assert.Single(vdj.CatalogSongs).KaraokeType);
+            Assert.Equal(2, vdj.SkippedNonKaraokeSongs);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void ThirdPartyKjMigrationImporter_SavesHistoryOnce_AndKeepsSourceDate()
+    {
+        using (var context = new LyracistDbContext())
+        {
+            context.Database.Migrate();
+        }
+
+        string singer = Lyracist.Shared.NameFormatting.ProperCase($"Migration Tester{Guid.NewGuid():N}");
+        string songPath = $@"Z:\Karaoke\{Guid.NewGuid():N}.zip";
+        var preview = new KjMigrationPreview
+        {
+            DistinctSingers = [singer, "New Singer"],
+            SingerHistoryRecords =
+            [
+                new() { SingerName = singer, SongTitle = "Saved Song", Artist = "Band", Key = "+2", TimesPerformed = 4,
+                        LastPerformedUtc = new DateTime(2024, 5, 1, 12, 0, 0, DateTimeKind.Utc) }
+            ],
+            CatalogSongs = [new() { Title = "Saved Song", Artist = "Band", FilePath = songPath }]
+        };
+        var options = new KjMigrationImportOptions { OnlyImportExistingSongFilesOnDisk = false };
+
+        try
+        {
+            var first = ThirdPartyKjMigrationImporter.ExecuteImport(preview, options);
+            var second = ThirdPartyKjMigrationImporter.ExecuteImport(preview, options);
+
+            Assert.Empty(first.Errors);
+            Assert.Empty(second.Errors);
+            Assert.Equal(1, first.SingersAddedOrUpdated);
+            Assert.Equal(1, first.HistoryEntriesAdded);
+            Assert.Equal(1, first.CatalogSongsAdded);
+            Assert.Equal(0, second.HistoryEntriesAdded);
+            Assert.Equal(1, second.HistoryEntriesMerged);
+            Assert.Equal(0, second.CatalogSongsAdded);
+
+            using var conn = new SqliteConnection(LyracistDbContext.GetSingersConnectionString());
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*), SUM(TimesPerformed), MAX(Timestamp), MAX(Key) FROM SingerHistory WHERE SingerName = $name COLLATE NOCASE;";
+            cmd.Parameters.AddWithValue("$name", singer);
+            using var reader = cmd.ExecuteReader();
+            Assert.True(reader.Read());
+            Assert.Equal(1, reader.GetInt32(0));
+            Assert.Equal(4, reader.GetInt32(1));
+            Assert.StartsWith("2024-05-01T12:00:00", reader.GetString(2));
+            Assert.Equal("+2", reader.GetString(3));
+        }
+        finally
+        {
+            using (var conn = new SqliteConnection(LyracistDbContext.GetSingersConnectionString()))
+            {
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "DELETE FROM SingerHistory WHERE SingerName = $name COLLATE NOCASE; DELETE FROM Singers WHERE Name = $name COLLATE NOCASE;";
+                cmd.Parameters.AddWithValue("$name", singer);
+                cmd.ExecuteNonQuery();
+            }
+
+            using var context = new LyracistDbContext();
+            context.Singers.RemoveRange(context.Singers.Where(s => s.Name == singer));
+            context.Songs.RemoveRange(context.Songs.Where(s => s.FilePath == songPath));
+            context.SaveChanges();
         }
     }
 

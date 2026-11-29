@@ -55,13 +55,15 @@ Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Libr
 0G. 3rd-Party KJ Software Migration Importer ('📥 Import 3rd-Party KJ...'):
    - Accessible from Lyracist (Users & Singers page header), KSRotation (Users tab header), and LyracistDbEditor (top header bar next to 'Backup DB').
    - Auto-detects and imports singer databases, per-singer song performance history (including key transposition changes and '# Sung' counts into 'Data/singers.db'), and karaoke song catalogs (into 'Data/lyracist.db' and FTS5 'SongSearch') from:
-     * OpenKJ ('openkj.sqlite' / '.db' — 'regularsingers', 'regularsongs', 'djsongs', 'rotationsingers', 'queuesongs')
+     * OpenKJ ('openkj.sqlite' / '.db' — 'regularsingers', 'regularsongs', 'dbSongs', 'rotationsingers', 'queuesongs', 'historySingers', 'historySongs')
      * Siglos Karaoke Professional ('siglos.db' / '.sqlite')
      * Karaosoft Karma ('.xml', '.karmadb', '.csv', '.txt')
      * CompuHost ('.csv', '.tsv', '.txt', '.sqlite')
      * PCDJ LYRX / DEX 3 / VirtualDJ ('database.xml')
      * Karafun ('.csv', '.m3u', '.m3u8')
      * Generic CSV / TSV / JSON singer history & catalog exports.
+   - Repeated per-performance rows are added together as play counts, last-played dates are kept when the source has them, and placeholder singer names are skipped.
+   - Plain music and video (for example from a DJ library) is left out of the karaoke catalog, and the preview shows how many entries were left out.
 
 KSRotation & Lyracist: Beat-Reactive SkSL Background Shaders (PCDJ LYRX Style) - (November 2026)
 

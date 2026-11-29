@@ -7430,7 +7430,7 @@ Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Libr
                                         "1. One-Click Migration Wizard:",
                                         "   - Click 'Import 3rd-Party KJ...' on the Users / Singers tab in Lyracist or KSRotation, or in the top header bar of LyracistDbEditor.",
                                         "2. Supported 3rd-Party KJ Formats (with Auto-Detection):",
-                                        "   - OpenKJ SQLite Database (openkj.sqlite / .db - regularsingers, regularsongs, djsongs, rotationsingers, queuesongs).",
+                                        "   - OpenKJ SQLite Database (openkj.sqlite / .db - regularsingers, regularsongs, dbSongs, rotationsingers, queuesongs).",
                                         "   - Siglos Karaoke Professional Database (siglos.db / .sqlite - singers, history, songs).",
                                         "   - Karaosoft Karma Exports (.xml, .karmadb, .csv, .txt).",
                                         "   - CompuHost Singer / History / Catalog Exports (.csv, .tsv, .txt, .sqlite).",
