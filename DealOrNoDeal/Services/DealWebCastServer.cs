@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:48:00 -> Dedicated HTTP Smart TV / BrowserCast / Chromecast web board server on configurable port (default 8088)
+// Edited on Dec 1, 2026 @ 11:22:00 -> Preserve proper/mixed-case contestant names (McLamb, DeaR) on Smart TV BrowserCast header
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -261,12 +261,14 @@ public sealed class DealWebCastServer : IDisposable
   .slot.elim { opacity: 0.2; background: #14121e !important; color: #6b7280 !important; text-decoration: line-through; border-color: #1f2937; box-shadow: none; }
   .center { display: flex; flex-direction: column; gap: 1.2vh; min-height: 0; }
   .cases { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5vw, 1fr)); gap: 1.1vh 0.9vw; align-content: center; padding: 0.5vh 0.5vw; }
-  .case { aspect-ratio: 1.28; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 12px; font-weight: 900; font-size: 3.1vh; position: relative; transition: transform 0.25s ease, opacity 0.25s ease; background: linear-gradient(160deg, #f3f4f6 0%, #cbd5e1 45%, #64748b 100%); color: #0f172a; border: 2px solid #e2e8f0; box-shadow: 0 6px 14px rgba(0,0,0,0.45); }
-  .case::before { content: ''; position: absolute; top: -8px; width: 38%; height: 8px; border: 3px solid #94a3b8; border-bottom: none; border-radius: 6px 6px 0 0; }
-  .case.mine { background: linear-gradient(160deg, #fef08a 0%, #f59e0b 65%, #b45309 100%); border-color: #fef08a; box-shadow: 0 0 24px rgba(245,158,11,0.65); color: #111827; }
-  .case.staged { transform: scale(1.12); background: linear-gradient(160deg, #fecaca, #ef4444); color: #fff; border-color: #fff; box-shadow: 0 0 36px rgba(239,68,68,0.85); }
-  .case.opened { opacity: 0.16; background: #181624; color: #4b5563; border-color: #27233a; box-shadow: none; }
-  .case-sub { font-size: 1.25vh; font-weight: 800; letter-spacing: 0.5px; margin-top: 2px; }
+  .case { aspect-ratio: 1.05; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 24px / 32px; font-weight: 900; font-size: 3.1vh; position: relative; transition: transform 0.25s ease, opacity 0.25s ease; background: linear-gradient(90deg, #451a03 0%, #92400e 24%, #c26a1b 50%, #85380c 76%, #3b1402 100%); color: #fef08a; border: 2px solid #d97706; box-shadow: 0 6px 14px rgba(0,0,0,0.55), inset 0 12px 0 -6px #1c1917, inset 0 -12px 0 -6px #1c1917; overflow: hidden; }
+  .case::before { content: ''; position: absolute; left: 0; right: 0; top: 18%; height: 7px; background: #1c1917; border-top: 1px solid #78716c; border-bottom: 1px solid #57534e; }
+  .case::after { content: ''; position: absolute; left: 0; right: 0; bottom: 18%; height: 7px; background: #1c1917; border-top: 1px solid #57534e; border-bottom: 1px solid #78716c; }
+  .case.mine { background: linear-gradient(90deg, #92400e 0%, #f59e0b 32%, #fef08a 50%, #d97706 72%, #78350f 100%); border-color: #fef9c3; box-shadow: 0 0 24px rgba(245,158,11,0.7); color: #fef08a; }
+  .case.staged { transform: scale(1.12); background: linear-gradient(90deg, #7f1d1d, #dc2626, #7f1d1d); color: #fff; border-color: #fef08a; box-shadow: 0 0 36px rgba(239,68,68,0.85); }
+  .case.opened { opacity: 0.2; background: #161217; color: #6b7280; border-color: #2a2029; box-shadow: none; }
+  .case-num { position: relative; z-index: 2; background: rgba(22,14,10,0.85); border: 1.5px solid #f59e0b; border-radius: 8px; padding: 0.3vh 0.9vw; text-align: center; }
+  .case-sub { font-size: 1.15vh; font-weight: 800; letter-spacing: 0.4px; margin-top: 2px; color: #fde047; }
   .my-case-bar { display: flex; justify-content: space-between; align-items: center; padding: 1.1vh 1.6vw; background: rgba(24,20,38,0.95); border: 1.5px solid #3f385c; border-radius: 12px; font-size: 2.1vh; font-weight: 800; }
   .overlay { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(7,6,12,0.92); backdrop-filter: blur(8px); z-index: 50; text-align: center; padding: 4vw; }
   .overlay.show { display: flex; }
@@ -278,6 +280,23 @@ public sealed class DealWebCastServer : IDisposable
   .pill-nodeal { padding: 1.8vh 4vw; border-radius: 14px; font-size: 3.8vh; font-weight: 900; background: linear-gradient(180deg, #ef4444, #991b1b); color: #fff; border: 2px solid #fca5a5; }
   .pulse { animation: pulse 1.1s infinite ease-in-out; }
   @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  .reveal-ov { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(6,4,13,0.92); z-index: 80; perspective: 1400px; }
+  .reveal-ov.show { display: flex; }
+  .bc-stage { position: relative; width: min(64vw, 760px); height: min(44vh, 380px); animation: bcZoom 0.44s cubic-bezier(.17,.89,.32,1.25) forwards; }
+  .bc-base { position: absolute; inset: 0; border-radius: 56px; background: linear-gradient(90deg, #3b1402, #92400e 24%, #b45309 50%, #78350f 76%, #2a0e02); border: 5px solid #f59e0b; box-shadow: 0 22px 60px rgba(0,0,0,0.85); padding: 20px; display: flex; align-items: center; justify-content: center; }
+  .bc-velvet { width: 100%; height: 100%; border-radius: 40px; background: radial-gradient(circle at 50% 45%, rgba(253,224,71,0.45), #0d0604 72%); border: 3px solid #451a03; display: flex; align-items: center; justify-content: center; }
+  .bc-card { padding: 2.2vh 3.5vw; border-radius: 16px; border: 4px solid #60a5fa; background: linear-gradient(145deg, #1d4ed8, #0f172a); text-align: center; opacity: 0; transform: translateY(70px) scale(0.6); animation: cardPop 0.45s cubic-bezier(.17,.89,.32,1.28) 0.70s forwards; }
+  .bc-card.high { border-color: #fde047; background: linear-gradient(145deg, #d97706, #7c2d12); }
+  .bc-amt { font-size: 9.5vh; font-weight: 900; color: #fef9c3; text-shadow: 0 4px 14px rgba(0,0,0,0.7); }
+  .bc-lbl { font-size: 2.8vh; font-weight: 700; color: #fff; margin-top: 4px; }
+  .bc-lid { position: absolute; inset: 0; border-radius: 56px; background: linear-gradient(90deg, #451a03 0%, #92400e 22%, #d97706 46%, #9a3412 76%, #3b1402 100%); border: 5px solid #f59e0b; display: flex; flex-direction: column; align-items: center; justify-content: center; transform-origin: top center; backface-visibility: hidden; animation: lidFlip 0.62s cubic-bezier(.55,.05,.35,1) 0.42s forwards; box-shadow: inset 0 28px 0 -10px #1c1917, inset 0 -28px 0 -10px #1c1917; }
+  .bc-lid-badge { background: rgba(17,19,32,0.92); border: 4px solid #f59e0b; border-radius: 16px; padding: 1.5vh 4vw; text-align: center; }
+  .bc-lid-num { font-size: 10vh; font-weight: 900; color: #fde047; line-height: 1; }
+  .bc-mood { margin-top: 3vh; padding: 1.2vh 3vw; border-radius: 999px; background: rgba(22,18,36,0.92); border: 3px solid #fde047; font-size: 3.1vh; font-weight: 900; color: #fef08a; opacity: 0; transform: scale(0.7); animation: moodPop 0.34s cubic-bezier(.17,.89,.32,1.25) 0.94s forwards; }
+  @keyframes bcZoom { from { transform: scale(0.32) translateY(45px); opacity: 0.4; } to { transform: scale(1) translateY(0); opacity: 1; } }
+  @keyframes lidFlip { from { transform: rotateX(0deg); } to { transform: rotateX(132deg); opacity: 0; } }
+  @keyframes cardPop { to { opacity: 1; transform: translateY(-16px) scale(1); } }
+  @keyframes moodPop { to { opacity: 1; transform: scale(1); } }
 </style>
 </head>
 <body>
@@ -300,7 +319,9 @@ public sealed class DealWebCastServer : IDisposable
   </div>
 </div>
 <div class="overlay" id="overlay"></div>
+<div class="reveal-ov" id="revealOverlay"></div>
 <script>
+let lastRevealSeq = -1;
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -311,8 +332,8 @@ async function poll() {
     const d = await r.json();
     document.getElementById('brandTitle').textContent = d.WelcomeTitle || 'DEAL OR NO DEAL';
     document.getElementById('statusBanner').textContent = d.StatusBanner || '';
-    document.getElementById('contestantLabel').textContent = d.ContestantName ? ('CONTESTANT: ' + d.ContestantName.toUpperCase()) : (d.VenueName || '');
-    document.getElementById('myCaseText').textContent = d.ContestantCaseNumber ? ('YOUR CASE: #' + d.ContestantCaseNumber) : 'SELECT YOUR CASE';
+    document.getElementById('contestantLabel').textContent = d.ContestantName ? ('CONTESTANT: ' + d.ContestantName) : (d.VenueName || '');
+    document.getElementById('myCaseText').textContent = d.ContestantCaseNumber ? ('YOUR BARREL: #' + d.ContestantCaseNumber) : 'SELECT YOUR BARREL';
     document.getElementById('lastRevealText').textContent = d.LastRevealBanner || '';
 
     const low = document.getElementById('lowCol');
@@ -323,8 +344,8 @@ async function poll() {
     const grid = document.getElementById('casesGrid');
     grid.innerHTML = (d.Cases || []).map(c => {
       const cls = c.IsStaged ? 'staged pulse' : c.IsContestantCase ? 'mine' : c.IsOpened ? 'opened' : '';
-      const sub = c.IsContestantCase ? 'YOUR CASE' : c.IsOpened ? esc(c.OpenedDisplay) : '';
-      return `<div class="case ${cls}"><div>${c.CaseNumber}</div>${sub ? `<div class="case-sub">${sub}</div>` : ''}</div>`;
+      const sub = c.IsContestantCase ? 'YOUR BARREL' : c.IsOpened ? esc(c.OpenedDisplay) : '';
+      return `<div class="case ${cls}"><div class="case-num"><div>${c.CaseNumber}</div>${sub ? `<div class="case-sub">${sub}</div>` : ''}</div></div>`;
     }).join('');
 
     const ov = document.getElementById('overlay');
@@ -339,11 +360,15 @@ async function poll() {
     } else if (d.EffectiveScene === 'BankerCalling') {
       ov.className = 'overlay show';
       ov.style.background = 'rgba(10,6,18,0.93)';
-      ov.innerHTML = `<div class="ov-badge pulse">INCOMING CALL</div><div class="ov-big pulse">📞 BANKER CALLING...</div><div class="ov-sub">${esc(d.ContestantName ? d.ContestantName + ', get ready for the Banker\'s offer!' : 'Get ready for the Banker\'s offer!')}</div>`;
+      ov.innerHTML = `${d.LastRevealBanner ? `<div class="ov-sub" style="color:#38bdf8;font-weight:900;margin-bottom:2vh;">${esc(d.LastRevealBanner)}</div>` : ''}<div class="ov-badge pulse">INCOMING CALL</div><div class="ov-big pulse">📞 BANKER CALLING...</div><div class="ov-sub">${esc(d.ContestantName ? d.ContestantName + ', get ready for the Banker\'s offer!' : 'Get ready for the Banker\'s offer!')}</div>`;
     } else if (d.EffectiveScene === 'BankerOffer') {
       ov.className = 'overlay show';
       ov.style.background = 'rgba(10,6,18,0.93)';
       ov.innerHTML = `<div class="ov-badge">THE BANKER OFFERS</div><div class="ov-big">${esc(d.FormattedBankerOffer)}</div><div class="ov-sub">${esc(d.BankerMessage || '')}</div><div class="ov-pills"><div class="pill-deal">DEAL</div><div class="pill-nodeal">NO DEAL</div></div>`;
+    } else if (d.EffectiveScene === 'ProveoutOffer') {
+      ov.className = 'overlay show';
+      ov.style.background = 'rgba(11,8,22,0.94)';
+      ov.innerHTML = `<div class="ov-badge" style="color:#c4b5fd;">PROVEOUT MODE</div><div class="ov-sub" style="color:#f59e0b;font-weight:900;">IF YOU HAD SAID 'NO DEAL', THEN YOUR OFFER WOULD HAVE BEEN</div><div class="ov-big">${esc(d.FormattedBankerOffer)}</div><div class="ov-sub">${esc(d.ProveoutDealTakenText || '')}</div><div class="ov-sub" style="margin-top:1.5vh;font-weight:900;color:${esc(d.ProveoutComparisonColor || '#fde047')};">${esc(d.ProveoutComparisonText || '')}</div>`;
     } else if (d.EffectiveScene === 'FinalResult') {
       ov.className = 'overlay show';
       ov.style.background = 'radial-gradient(circle at 50% 35%, #2e200a, #07060c 82%)';
@@ -351,6 +376,35 @@ async function poll() {
     } else {
       ov.className = 'overlay';
       ov.innerHTML = '';
+    }
+
+    const rov = document.getElementById('revealOverlay');
+    if (d.IsRevealAnimationVisible && d.EffectiveScene !== 'Blackout') {
+      if (d.RevealSequenceId !== lastRevealSeq) {
+        lastRevealSeq = d.RevealSequenceId;
+        const highCls = (d.RevealIsHighTier || d.RevealIsContestantCase) ? 'high' : '';
+        rov.innerHTML = `
+          <div class="bc-stage">
+            <div class="bc-base">
+              <div class="bc-velvet">
+                <div class="bc-card ${highCls}">
+                  <div class="bc-amt">${esc(d.RevealFormattedAmount)}</div>
+                  ${d.RevealCustomLabel ? `<div class="bc-lbl">${esc(d.RevealCustomLabel)}</div>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="bc-lid">
+              <div class="bc-lid-badge">
+                <div style="font-size:2vh;font-weight:900;color:#f59e0b;">BOURBON BARREL</div>
+                <div class="bc-lid-num">${d.RevealCaseNumber}</div>
+              </div>
+            </div>
+          </div>
+          <div class="bc-mood">${esc(d.RevealMoodText || '')}</div>`;
+      }
+      rov.className = 'reveal-ov show';
+    } else {
+      rov.className = 'reveal-ov';
     }
   } catch (e) {}
 }
@@ -374,9 +428,20 @@ public class AudienceBroadcastPayload
     public int? ContestantCaseNumber { get; set; }
     public string FormattedBankerOffer { get; set; } = string.Empty;
     public string BankerMessage { get; set; } = string.Empty;
+    public string ProveoutDealTakenText { get; set; } = string.Empty;
+    public string ProveoutComparisonText { get; set; } = string.Empty;
+    public string ProveoutComparisonColor { get; set; } = "#FDE047";
     public string ResultHeadline { get; set; } = string.Empty;
     public string FormattedFinalPayout { get; set; } = string.Empty;
     public string ResultSubtext { get; set; } = string.Empty;
+    public int RevealSequenceId { get; set; }
+    public bool IsRevealAnimationVisible { get; set; }
+    public int RevealCaseNumber { get; set; }
+    public string RevealFormattedAmount { get; set; } = string.Empty;
+    public string RevealCustomLabel { get; set; } = string.Empty;
+    public string RevealMoodText { get; set; } = string.Empty;
+    public bool RevealIsHighTier { get; set; }
+    public bool RevealIsContestantCase { get; set; }
     public List<BroadcastSlotDto> LowSlots { get; set; } = [];
     public List<BroadcastSlotDto> HighSlots { get; set; } = [];
     public List<BroadcastCaseDto> Cases { get; set; } = [];

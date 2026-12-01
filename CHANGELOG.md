@@ -1,9 +1,33 @@
-<!-- Edited on Nov 30, 2026 @ 23:14:00 -> Add solution-wide NuGet package updates (19 packages + QRCoder/Dapper alignment) to changelog -->
-Last Edit: Nov 30, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `DealOrNoDeal.Tests`)**: Full WPF + FluentUI (`WPF-UI`) live DJ game-show console with SQLite prize-board persistence (`Data/dealornodeal.db`), configurable dollar amounts & custom prize labels, lossless in-progress save/resume & completed game history with CSV export, Banker AI + DJ overrides, Host Peek, 2-step Suspense Reveal, full Undo stack, Proveout mode, synthesized SFX soundboard, multi-monitor projection with Monitor ID overlays, Chromecast discovery/casting, Miracast, and Smart TV BrowserCast (`:8088` HTML5/MJPEG + QR code); updated `KnockoutTrivia` (`TriviaDataService.cs`) to exclude `dealornodeal.db`; aligned `QRCoder` (`1.9.0`) & `Dapper` (`2.1.100`) and updated 19 `.NET 10`-compatible NuGet packages across `Lyracist.slnx`.
+<!-- Edited on Dec 1, 2026 @ 11:49:00 -> Update Last Edit summary for DealOrNoDeal Bourbon Barrels, animated reveals, Blackout toggle, Proveout offers, HelpView, and NameFormatting -->
+Last Edit: Dec 1, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `DealOrNoDeal.Tests`)**: Charred white-oak Bourbon Barrel visual theme & icon, 60fps ~4.1s animated barrel-opening reveal across `AudienceWindow` and Smart TV BrowserCast (`/board`), instant 1-click opening default + 2nd-click reveal in 2-Step Suspense mode, toggleable `Blackout ON` & highlighted TV Scene buttons, Proveout `"If you had said 'No Deal', then your offer would have been $XXX"` round offers (no Banker phone call), intelligent Contestant Name capitalization (`Shared/NameFormatting.cs` preserving `McLamb`, `DeaR`, `O'Neal`), and updated built-in `HelpView` & User Manual documentation.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-01
+
+### Added
+
+- **Bourbon Barrel Visual Theme (`DealOrNoDeal/Views/AudienceWindow.xaml`, `GameHostView.xaml`, `DealWebCastServer.cs`, `Assets/dond.ico`, `Assets/dond_128.png`)**:
+  - Replaced briefcases across the Audience Display, Host Console, Smart TV BrowserCast board, animated reveal overlay, and application icon with charred white-oak Bourbon Barrels featuring wood staves, blackened-iron hoops, amber bourbon interior glow, and distillery barrel crests (`BARREL #`, `YOUR BARREL`, `FINAL TWO BARRELS`).
+- **Animated 3D-Styled Briefcase Opening Sequence (`DealOrNoDeal/Views/AudienceWindow.xaml`, `AudienceWindow.xaml.cs`, `AudienceDisplayViewModel.cs`, `DealGameEngine.cs`, `DealSoundService.cs`, `DealWebCastServer.cs`, `GameHostView.xaml`)**:
+  - Opening any briefcase now plays a synchronized ~4.1-second broadcast animation across all connected Audience Display monitors AND the Smart TV / BrowserCast HTML5 board (`/board`): metallic aluminum briefcase zooms onto center stage with spotlight halo → twin golden latches pop open with synthesized metallic latch/whoosh SFX (`PlayCaseLatch`) → hinged lid swings upward → gleaming dollar value placard rises out of the velvet interior synchronized with Low/High/Top-Prize reveal audio → crowd reaction mood banner pops in and holds for ~2.4 seconds of clear readability → smoothly fades back to the board (and defers the Banker phone ring until after the reveal clears on round-ending cases).
+  - Uses explicit per-property `BeginAnimation(dp, null)` clock cleanup before each reveal (`AudienceWindow.xaml.cs`) so WPF `HoldEnd` clocks from Case #1 never cause Cases #2–#26 to flash away early.
+  - Added a live reveal banner with a **`⏭ Skip Animation`** button on the Host Console; clicking the next case, Undo, New Game, or Blackout cancels any active animation cleanly.
+- **Proveout Mode "What If?" Banker Offers (`DealOrNoDeal/Services/DealGameEngine.cs`, `AudienceDisplayViewModel.cs`, `AudienceWindow.xaml`, `GameHostView.xaml`, `GameHostViewModel.cs`, `DealWebCastServer.cs`)**:
+  - Proveout mode now follows the remaining round schedule and automatically reveals **what the Banker would have offered** (`GamePhase.ProveoutOffer`) after each proveout round (and on demand via **`💰 Show 'What If?' Offer`**), logging `"WHAT IF"` entries in Offer History.
+  - Displays a dedicated **"PROVEOUT MODE — IF YOU HAD SAID 'NO DEAL', THEN YOUR OFFER WOULD HAVE BEEN $XXX"** overlay on both `AudienceWindow` and the Smart TV WebCast board (with a clean offer chime and no Banker phone call) comparing the hypothetical offer directly against the accepted Deal, plus a live next-offer ticker and **`▶ Continue Proveout`** control on the Host Console.
+- **Intelligent Contestant Name Capitalization (`DealOrNoDeal.csproj`, `Shared/NameFormatting.cs`, `GameHostView`, `GameHostViewModel`, `AudienceDisplayViewModel`, `DealGameEngine`, `DealWebCastServer`)**:
+  - Linked `Shared/NameFormatting.cs` into `DealOrNoDeal` so contestant names automatically proper-case on blur/Enter/New Game/Save while preserving `Mc` prefixes (`McLamb`), intentional mixed-case capitalizations (`DeaR`), and apostrophe prefixes (`O'Neal`) across the Host Console, Audience Display, Victory Headline, Smart TV WebCast, and saved history.
+
+### Fixed
+
+- **Deal or No Deal Case Opening & 2-Step Suspense Mode (`DealOrNoDeal/Services/DealGameEngine.cs`, `GameHostView.xaml`, `GameHostViewModel.cs`, `AudienceWindow.xaml`, `DealWebCastServer.cs`)**:
+  - Defaulted `SuspenseRevealMode` to `false` (instant 1-click case opening) so picking a briefcase immediately opens and reveals it unless the host explicitly toggles **`🎭 2-Step Suspense`**.
+  - When **2-Step Suspense** is enabled, clicking the spotlighted briefcase a second time now opens/reveals it immediately (in addition to the **`💥 REVEAL CASE`** button), clicking a different unopened briefcase switches the spotlight cleanly, unchecking 2-Step Suspense auto-reveals any staged case, and staged tiles display **`CLICK TO REVEAL`**.
+  - Added the last opened case's revealed dollar amount (`LastRevealBanner`) to the **Banker Calling** overlay on both `AudienceWindow` and the Smart TV WebCast page so the final case of each round is always visible to the crowd before the Banker offer appears.
+  - Made the **`⬛ Blackout`** button (and manual TV scene override buttons) act as true toggles: clicking **`⬛ Blackout`** again restores the previous screen, clicking any active manual scene returns to `Auto`, and the active scene button highlights clearly (**`⬛ Blackout ON`** in red when active).
 
 ## [Unreleased] - 2026-11-30
 

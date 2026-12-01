@@ -1,4 +1,4 @@
-<!-- Created on Nov 30, 2026 @ 22:52:00 -> Broadcast-grade 16:9 Audience Display Window for secondary monitors, TVs, and wireless casting -->
+<!-- Edited on Dec 1, 2026 @ 10:22:00 -> Update Proveout offer overlay copy to direct "If you had said 'No Deal', then your offer would have been" phrasing -->
 <Window x:Class="DealOrNoDeal.Views.AudienceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -126,7 +126,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <!-- CENTER: BRIEFCASE STAGE -->
+                        <!-- CENTER: BOURBON BARREL STAGE -->
                         <Grid Grid.Column="1">
                             <ItemsControl ItemsSource="{Binding Cases}" VerticalAlignment="Center">
                                 <ItemsControl.ItemsPanel>
@@ -136,48 +136,34 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid Margin="9,12,9,8" Height="118">
-                                            <!-- Briefcase Handle -->
-                                            <Border Width="54" Height="14" CornerRadius="6,6,0,0" BorderThickness="3,3,3,0"
-                                                    VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,-9,0,0">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="BorderBrush" Value="#94A3B8" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsContestantCase}" Value="True">
-                                                                <Setter Property="BorderBrush" Value="#FDE047" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsOpened}" Value="True">
-                                                                <Setter Property="Opacity" Value="0.16" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                            </Border>
-
-                                            <!-- Briefcase Body -->
-                                            <Border CornerRadius="12" BorderThickness="2.5">
+                                        <Grid Margin="10,7" Height="132">
+                                            <!-- Curved Charred Oak Bourbon Barrel Body -->
+                                            <Border CornerRadius="24,24,24,24" BorderThickness="2.5" Padding="0">
                                                 <Border.Style>
                                                     <Style TargetType="Border">
                                                         <Setter Property="Background">
                                                             <Setter.Value>
-                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                    <GradientStop Color="#F8FAFC" Offset="0" />
-                                                                    <GradientStop Color="#CBD5E1" Offset="0.52" />
-                                                                    <GradientStop Color="#64748B" Offset="1" />
+                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                                    <GradientStop Color="#451A03" Offset="0" />
+                                                                    <GradientStop Color="#92400E" Offset="0.24" />
+                                                                    <GradientStop Color="#C26A1B" Offset="0.48" />
+                                                                    <GradientStop Color="#85380C" Offset="0.76" />
+                                                                    <GradientStop Color="#3B1402" Offset="1" />
                                                                 </LinearGradientBrush>
                                                             </Setter.Value>
                                                         </Setter>
-                                                        <Setter Property="BorderBrush" Value="#E2E8F0" />
+                                                        <Setter Property="BorderBrush" Value="#D97706" />
                                                         <Setter Property="Opacity" Value="1.0" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsContestantCase}" Value="True">
                                                                 <Setter Property="Background">
                                                                     <Setter.Value>
-                                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                            <GradientStop Color="#FEF08A" Offset="0" />
-                                                                            <GradientStop Color="#F59E0B" Offset="0.6" />
-                                                                            <GradientStop Color="#B45309" Offset="1" />
+                                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                                            <GradientStop Color="#92400E" Offset="0" />
+                                                                            <GradientStop Color="#F59E0B" Offset="0.30" />
+                                                                            <GradientStop Color="#FEF08A" Offset="0.50" />
+                                                                            <GradientStop Color="#D97706" Offset="0.74" />
+                                                                            <GradientStop Color="#78350F" Offset="1" />
                                                                         </LinearGradientBrush>
                                                                     </Setter.Value>
                                                                 </Setter>
@@ -186,49 +172,70 @@
                                                             <DataTrigger Binding="{Binding IsStagedForReveal}" Value="True">
                                                                 <Setter Property="Background">
                                                                     <Setter.Value>
-                                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                            <GradientStop Color="#FCA5A5" Offset="0" />
-                                                                            <GradientStop Color="#DC2626" Offset="0.6" />
+                                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                                            <GradientStop Color="#7F1D1D" Offset="0" />
+                                                                            <GradientStop Color="#DC2626" Offset="0.48" />
                                                                             <GradientStop Color="#7F1D1D" Offset="1" />
                                                                         </LinearGradientBrush>
                                                                     </Setter.Value>
                                                                 </Setter>
-                                                                <Setter Property="BorderBrush" Value="#FFFFFF" />
+                                                                <Setter Property="BorderBrush" Value="#FEF08A" />
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding IsOpened}" Value="True">
-                                                                <Setter Property="Background" Value="#141220" />
-                                                                <Setter Property="BorderBrush" Value="#262238" />
-                                                                <Setter Property="Opacity" Value="0.22" />
+                                                                <Setter Property="Background" Value="#141016" />
+                                                                <Setter Property="BorderBrush" Value="#2A2029" />
+                                                                <Setter Property="Opacity" Value="0.26" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Border.Style>
 
-                                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                    <TextBlock Text="{Binding CaseNumber}" FontSize="42" FontWeight="Black" HorizontalAlignment="Center">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="Foreground" Value="#0F172A" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsStagedForReveal}" Value="True">
-                                                                        <Setter Property="Foreground" Value="White" />
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding IsOpened}" Value="True">
-                                                                        <Setter Property="Foreground" Value="#6B7280" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
+                                                <Grid ClipToBounds="True">
+                                                    <!-- Vertical Oak Stave Seams -->
+                                                    <UniformGrid Columns="5" IsHitTestVisible="False" Opacity="0.32">
+                                                        <Border BorderBrush="#260D02" BorderThickness="0,0,1.5,0" />
+                                                        <Border BorderBrush="#260D02" BorderThickness="0,0,1.5,0" />
+                                                        <Border BorderBrush="#260D02" BorderThickness="0,0,1.5,0" />
+                                                        <Border BorderBrush="#260D02" BorderThickness="0,0,1.5,0" />
+                                                        <Border />
+                                                    </UniformGrid>
 
-                                                    <!-- YOUR CASE Badge -->
-                                                    <TextBlock Text="YOUR CASE" FontSize="12" FontWeight="Black" Foreground="#111827" HorizontalAlignment="Center"
-                                                               Visibility="{Binding IsContestantCase, Converter={StaticResource BoolToVis}}" />
+                                                    <!-- Blackened Iron Barrel Hoops (Top & Bottom) -->
+                                                    <Border Height="11" VerticalAlignment="Top" Margin="0,12,0,0" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,1,0,1" />
+                                                    <Border Height="9" VerticalAlignment="Top" Margin="0,29,0,0" Background="#1C1917" BorderBrush="#57534E" BorderThickness="0,1,0,1" />
+                                                    <Border Height="9" VerticalAlignment="Bottom" Margin="0,0,0,29" Background="#1C1917" BorderBrush="#57534E" BorderThickness="0,1,0,1" />
+                                                    <Border Height="11" VerticalAlignment="Bottom" Margin="0,0,0,12" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,1,0,1" />
 
-                                                    <!-- OPENED VALUE -->
-                                                    <TextBlock Text="{Binding FormattedValue}" FontSize="14" FontWeight="Bold" Foreground="#9CA3AF" HorizontalAlignment="Center"
-                                                               Visibility="{Binding IsOpened, Converter={StaticResource BoolToVis}}" />
-                                                </StackPanel>
+                                                    <!-- Center Distillery Number Crest -->
+                                                    <Border HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="10" Padding="14,3"
+                                                            Background="#D9160E0A" BorderBrush="#F59E0B" BorderThickness="1.5">
+                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                            <TextBlock Text="{Binding CaseNumber}" FontSize="38" FontWeight="Black" HorizontalAlignment="Center">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="#FEF08A" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsStagedForReveal}" Value="True">
+                                                                                <Setter Property="Foreground" Value="White" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding IsOpened}" Value="True">
+                                                                                <Setter Property="Foreground" Value="#6B7280" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+
+                                                            <!-- YOUR BARREL Badge -->
+                                                            <TextBlock Text="YOUR BARREL" FontSize="11" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center"
+                                                                       Visibility="{Binding IsContestantCase, Converter={StaticResource BoolToVis}}" />
+
+                                                            <!-- OPENED VALUE -->
+                                                            <TextBlock Text="{Binding FormattedValue}" FontSize="13" FontWeight="Bold" Foreground="#9CA3AF" HorizontalAlignment="Center"
+                                                                       Visibility="{Binding IsOpened, Converter={StaticResource BoolToVis}}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Grid>
                                             </Border>
                                         </Grid>
                                     </DataTemplate>
@@ -247,15 +254,15 @@
                                     Background="#F0161124" BorderBrush="#F59E0B" BorderThickness="3" CornerRadius="20"
                                     Padding="46,28" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="FINAL TWO CASES" FontSize="24" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" />
-                                    <TextBlock Text="KEEP YOUR CASE OR SWAP?" FontSize="44" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" Margin="0,8,0,14" />
+                                    <TextBlock Text="FINAL TWO BARRELS" FontSize="24" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" />
+                                    <TextBlock Text="KEEP YOUR BARREL OR SWAP?" FontSize="44" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" Margin="0,8,0,14" />
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                         <Border Background="#B45309" CornerRadius="12" Padding="26,12" Margin="0,0,18,0">
-                                            <TextBlock Text="{Binding ContestantCaseNumber, StringFormat='YOUR CASE #{0}'}" FontSize="26" FontWeight="Black" Foreground="White" />
+                                            <TextBlock Text="{Binding ContestantCaseNumber, StringFormat='YOUR BARREL #{0}'}" FontSize="26" FontWeight="Black" Foreground="White" />
                                         </Border>
                                         <TextBlock Text="VS" FontSize="28" FontWeight="Black" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,18,0" />
                                         <Border Background="#1D4ED8" CornerRadius="12" Padding="26,12">
-                                            <TextBlock Text="{Binding FinalOtherCaseNumber, StringFormat='BOARD CASE #{0}'}" FontSize="26" FontWeight="Black" Foreground="White" />
+                                            <TextBlock Text="{Binding FinalOtherCaseNumber, StringFormat='BOARD BARREL #{0}'}" FontSize="26" FontWeight="Black" Foreground="White" />
                                         </Border>
                                     </StackPanel>
                                 </StackPanel>
@@ -327,7 +334,7 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="CONTESTANT'S CASE:" FontSize="20" FontWeight="Bold" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <TextBlock Text="CONTESTANT'S BARREL:" FontSize="20" FontWeight="Bold" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,12,0" />
                                 <Border Background="#F59E0B" CornerRadius="8" Padding="16,4">
                                     <TextBlock Text="{Binding ContestantCaseNumber, TargetNullValue='—', StringFormat='#{0}'}" FontSize="24" FontWeight="Black" Foreground="#111827" />
                                 </Border>
@@ -362,6 +369,8 @@
                 <!-- OVERLAY 2: BANKER CALLING -->
                 <Grid Visibility="{Binding IsBankerCallingVisible, Converter={StaticResource BoolToVis}}" Background="#EB0A0712">
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding LastRevealBanner}" FontSize="36" FontWeight="Black" Foreground="#38BDF8"
+                                   HorizontalAlignment="Center" Margin="0,0,0,22" />
                         <Border Background="#7F1D1D" BorderBrush="#F87171" BorderThickness="2" CornerRadius="999" Padding="34,10" HorizontalAlignment="Center" Margin="0,0,0,26">
                             <TextBlock Text="INCOMING CALL" FontSize="28" FontWeight="Black" Foreground="#FEF08A" />
                         </Border>
@@ -390,6 +399,26 @@
                     </StackPanel>
                 </Grid>
 
+                <!-- OVERLAY 3.5: PROVEOUT "WHAT IF?" OFFER (NO BANKER CALL) -->
+                <Grid Visibility="{Binding IsProveoutOfferVisible, Converter={StaticResource BoolToVis}}" Background="#F00B0816">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="1540">
+                        <Border Background="#4C1D95" BorderBrush="#A78BFA" BorderThickness="2" CornerRadius="999" Padding="38,10" HorizontalAlignment="Center" Margin="0,0,0,22">
+                            <TextBlock Text="🎬 PROVEOUT MODE" FontSize="26" FontWeight="Black" Foreground="#EDE9FE" />
+                        </Border>
+                        <TextBlock Text="IF YOU HAD SAID 'NO DEAL', THEN YOUR OFFER WOULD HAVE BEEN" FontSize="36" FontWeight="Black" Foreground="#F59E0B"
+                                   TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,20" />
+                        <Border Background="#1B152C" BorderBrush="#A78BFA" BorderThickness="4" CornerRadius="26" Padding="88,26" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding FormattedBankerOffer}" FontSize="126" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="{Binding ProveoutDealTakenText}" FontSize="34" FontWeight="Bold" Foreground="#E5E7EB"
+                                   HorizontalAlignment="Center" Margin="0,28,0,10" />
+                        <Border Background="#CC161224" BorderBrush="{Binding ProveoutComparisonColor}" BorderThickness="3" CornerRadius="16" Padding="42,14" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding ProveoutComparisonText}" FontSize="34" FontWeight="Black"
+                                       Foreground="{Binding ProveoutComparisonColor}" TextWrapping="Wrap" TextAlignment="Center" />
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
                 <!-- OVERLAY 4: FINAL RESULT / CELEBRATION -->
                 <Grid Visibility="{Binding IsFinalResultVisible, Converter={StaticResource BoolToVis}}">
                     <Grid.Background>
@@ -407,6 +436,234 @@
                         <TextBlock Text="{Binding ResultSubtext}" FontSize="34" FontWeight="SemiBold" Foreground="#F3F4F6" TextWrapping="Wrap"
                                    TextAlignment="Center" HorizontalAlignment="Center" />
                     </StackPanel>
+                </Grid>
+
+                <!-- OVERLAY 4.5: ANIMATED BOURBON BARREL OPENING SEQUENCE -->
+                <Grid x:Name="CaseRevealOverlay"
+                      Visibility="{Binding IsRevealAnimationVisible, Converter={StaticResource BoolToVis}}"
+                      Background="#EB090504">
+                    <Grid.OpacityMask>
+                        <SolidColorBrush Color="White" />
+                    </Grid.OpacityMask>
+
+                    <!-- Expanding Amber Bourbon Studio Spotlight Halo -->
+                    <Ellipse x:Name="SpotlightHalo" Width="1420" Height="940" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             RenderTransformOrigin="0.5,0.5" Opacity="0">
+                        <Ellipse.RenderTransform>
+                            <ScaleTransform x:Name="HaloScale" ScaleX="0.35" ScaleY="0.35" />
+                        </Ellipse.RenderTransform>
+                        <Ellipse.Fill>
+                            <RadialGradientBrush Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+                                <GradientStop Color="#BBF59E0B" Offset="0" />
+                                <GradientStop Color="#44B45309" Offset="0.55" />
+                                <GradientStop Color="#00000000" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+
+                    <!-- Centered Animated Charred White-Oak Bourbon Barrel Assembly -->
+                    <Grid x:Name="BriefcaseAssembly" Width="920" Height="820" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="BriefcaseScale" ScaleX="0.35" ScaleY="0.35" />
+                                <TranslateTransform x:Name="BriefcaseTranslate" Y="40" />
+                            </TransformGroup>
+                        </Grid.RenderTransform>
+
+                        <!-- Open Charred Oak Barrel Head (hinged at bottom edge, swings upward once lid pops open) -->
+                        <Border x:Name="OpenLidInner" Width="760" Height="235" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,34,0,0"
+                                CornerRadius="85,85,10,10" BorderBrush="#D97706" BorderThickness="5" RenderTransformOrigin="0.5,1" Opacity="0">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="OpenLidScale" ScaleX="1" ScaleY="0.02" />
+                            </Border.RenderTransform>
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#2B1105" Offset="0" />
+                                    <GradientStop Color="#5C260B" Offset="0.48" />
+                                    <GradientStop Color="#240D04" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Border Margin="18" CornerRadius="68,68,8,8" BorderBrush="#92400E" BorderThickness="2.5" Background="#160904">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="SINGLE BARREL RESERVE  •  CHARRED WHITE OAK" FontSize="17" FontWeight="Bold" Foreground="#D97706" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{Binding RevealCaseNumber, StringFormat='BARREL #{0}'}" FontSize="52" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- Charred Oak Barrel Body & Glowing Bourbon Interior -->
+                        <Grid Width="820" Height="450" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,264,0,0">
+                            <!-- Curved Charred Oak Outer Cask -->
+                            <Border CornerRadius="68,68,78,78" BorderBrush="#F59E0B" BorderThickness="5">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#3B1402" Offset="0" />
+                                        <GradientStop Color="#7C2D12" Offset="0.22" />
+                                        <GradientStop Color="#B45309" Offset="0.50" />
+                                        <GradientStop Color="#78350F" Offset="0.78" />
+                                        <GradientStop Color="#2A0E02" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border.Effect>
+                                    <DropShadowEffect Color="Black" BlurRadius="48" ShadowDepth="16" Opacity="0.82" />
+                                </Border.Effect>
+
+                                <!-- Deep Charred Oak Interior Cavity -->
+                                <Border Margin="24" CornerRadius="52,52,60,60" Background="#0D0604" BorderBrush="#451A03" BorderThickness="4">
+                                    <Grid ClipToBounds="False">
+                                        <!-- Warm Amber Bourbon Interior Light Beam -->
+                                        <Border x:Name="InteriorGlow" CornerRadius="48" Opacity="0">
+                                            <Border.Background>
+                                                <RadialGradientBrush Center="0.5,0.45" RadiusX="0.68" RadiusY="0.68">
+                                                    <GradientStop Color="#DDFDE047" Offset="0" />
+                                                    <GradientStop Color="#77D97706" Offset="0.52" />
+                                                    <GradientStop Color="#00000000" Offset="1" />
+                                                </RadialGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+
+                                        <!-- Rising Dollar Value Placard -->
+                                        <Border x:Name="RevealCard" Width="710" MinHeight="240" CornerRadius="18" Padding="32,20"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                BorderThickness="4" RenderTransformOrigin="0.5,0.5" Opacity="0">
+                                            <Border.RenderTransform>
+                                                <TransformGroup>
+                                                    <ScaleTransform x:Name="RevealCardScale" ScaleX="0.6" ScaleY="0.6" />
+                                                    <TranslateTransform x:Name="RevealCardTranslate" Y="90" />
+                                                </TransformGroup>
+                                            </Border.RenderTransform>
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background">
+                                                        <Setter.Value>
+                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                <GradientStop Color="#1D4ED8" Offset="0" />
+                                                                <GradientStop Color="#0F172A" Offset="1" />
+                                                            </LinearGradientBrush>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Setter Property="BorderBrush" Value="#60A5FA" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding RevealIsHighTier}" Value="True">
+                                                            <Setter Property="Background">
+                                                                <Setter.Value>
+                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                        <GradientStop Color="#D97706" Offset="0" />
+                                                                        <GradientStop Color="#7C2D12" Offset="1" />
+                                                                    </LinearGradientBrush>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Setter Property="BorderBrush" Value="#FDE047" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding RevealIsContestantCase}" Value="True">
+                                                            <Setter Property="Background">
+                                                                <Setter.Value>
+                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                        <GradientStop Color="#F59E0B" Offset="0" />
+                                                                        <GradientStop Color="#78350F" Offset="1" />
+                                                                    </LinearGradientBrush>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Setter Property="BorderBrush" Value="#FEF9C3" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <Border.Effect>
+                                                <DropShadowEffect Color="Black" BlurRadius="32" ShadowDepth="8" Opacity="0.7" />
+                                            </Border.Effect>
+
+                                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <TextBlock Text="{Binding RevealFormattedAmount}" FontSize="126" FontWeight="Black" Foreground="#FEF9C3"
+                                                           HorizontalAlignment="Center" TextAlignment="Center">
+                                                    <TextBlock.Effect>
+                                                        <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="4" Opacity="0.75" />
+                                                    </TextBlock.Effect>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding RevealCustomLabel}" FontSize="34" FontWeight="Bold" Foreground="White"
+                                                           HorizontalAlignment="Center" Margin="0,4,0,0"
+                                                           Visibility="{Binding RevealHasCustomLabel, Converter={StaticResource BoolToVis}}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </Border>
+
+                            <!-- Front Closed Oak Bourbon Barrel Face (hinged at top edge, flips upward to open!) -->
+                            <Grid x:Name="ClosedLidFront" RenderTransformOrigin="0.5,0">
+                                <Grid.RenderTransform>
+                                    <ScaleTransform x:Name="ClosedLidScale" ScaleX="1" ScaleY="1" />
+                                </Grid.RenderTransform>
+
+                                <!-- Curved Toasted Oak Stave Barrel Front -->
+                                <Border CornerRadius="68,68,78,78" BorderBrush="#F59E0B" BorderThickness="5" ClipToBounds="True">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#451A03" Offset="0" />
+                                            <GradientStop Color="#92400E" Offset="0.22" />
+                                            <GradientStop Color="#D97706" Offset="0.46" />
+                                            <GradientStop Color="#9A3412" Offset="0.76" />
+                                            <GradientStop Color="#3B1402" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+
+                                    <Grid>
+                                        <!-- Vertical Oak Barrel Staves -->
+                                        <UniformGrid Columns="7" Opacity="0.42">
+                                            <Border BorderBrush="#260D02" BorderThickness="0,0,3,0" />
+                                            <Border BorderBrush="#260D02" BorderThickness="0,0,3,0" />
+                                            <Border BorderBrush="#260D02" BorderThickness="0,0,3,0" />
+                                            <Border BorderBrush="#260D02" BorderThickness="0,0,3,0" />
+                                            <Border BorderBrush="#260D02" BorderThickness="0,0,3,0" />
+                                            <Border BorderBrush="#260D02" BorderThickness="0,0,3,0" />
+                                            <Border />
+                                        </UniformGrid>
+
+                                        <!-- 4 Riveted Blackened-Iron Barrel Hoops -->
+                                        <Border Height="28" VerticalAlignment="Top" Margin="0,34,0,0" Background="#1C1917" BorderBrush="#A8A29E" BorderThickness="0,2,0,2" />
+                                        <Border Height="24" VerticalAlignment="Top" Margin="0,84,0,0" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,1.5,0,1.5" />
+                                        <Border Height="24" VerticalAlignment="Bottom" Margin="0,0,0,84" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,1.5,0,1.5" />
+                                        <Border Height="28" VerticalAlignment="Bottom" Margin="0,0,0,34" Background="#1C1917" BorderBrush="#A8A29E" BorderThickness="0,2,0,2" />
+
+                                        <!-- Twin Copper/Brass Iron Hoop Clasps that Pop Open -->
+                                        <Border x:Name="LeftLatch" Width="64" Height="36" CornerRadius="8" Background="#D97706" BorderBrush="#FEF08A" BorderThickness="2.5"
+                                                HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="140,0,0,28">
+                                            <Border.RenderTransform>
+                                                <TranslateTransform x:Name="LeftLatchTranslate" Y="0" />
+                                            </Border.RenderTransform>
+                                        </Border>
+                                        <Border x:Name="RightLatch" Width="64" Height="36" CornerRadius="8" Background="#D97706" BorderBrush="#FEF08A" BorderThickness="2.5"
+                                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,140,28">
+                                            <Border.RenderTransform>
+                                                <TranslateTransform x:Name="RightLatchTranslate" Y="0" />
+                                            </Border.RenderTransform>
+                                        </Border>
+
+                                        <!-- Center Branded Distillery Medallion -->
+                                        <Border Background="#EB150B06" BorderBrush="#FDE047" BorderThickness="4" CornerRadius="26"
+                                                Padding="64,16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="BOURBON BARREL" FontSize="22" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" />
+                                                <TextBlock Text="{Binding RevealCaseNumber}" FontSize="126" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" Margin="0,-10,0,-6" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Grid>
+
+                        <!-- Bottom Crowd Reaction Mood Banner -->
+                        <Border x:Name="MoodBanner" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,12"
+                                Background="#E61A1008" BorderBrush="#FDE047" BorderThickness="3" CornerRadius="999" Padding="46,14"
+                                RenderTransformOrigin="0.5,0.5" Opacity="0">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="MoodBannerScale" ScaleX="0.7" ScaleY="0.7" />
+                            </Border.RenderTransform>
+                            <TextBlock Text="{Binding RevealMoodText}" FontSize="36" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" />
+                        </Border>
+                    </Grid>
                 </Grid>
 
                 <!-- OVERLAY 5: BLACKOUT / PAUSE -->

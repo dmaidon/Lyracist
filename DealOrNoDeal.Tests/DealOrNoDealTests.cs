@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 23:36:00 -> Comprehensive unit tests for SQLite persistence, Banker AI, game flow, undo stack, proveout, and lossless save/resume
+// Edited on Dec 1, 2026 @ 11:22:00 -> Add unit test verifying contestant name capitalization and preservation of McLamb, DeaR, and O'Neal
 using System.IO;
 using System.Linq;
 using DealOrNoDeal.Models;
@@ -247,6 +247,162 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.True(engine.ContestantCase!.IsOpened);
 
         string cheatSheet = engine.GenerateCaseCheatSheet();
-        Assert.Contains("Case # 3", cheatSheet);
+        Assert.Contains("Barrel # 3", cheatSheet);
+    }
+
+    [Fact]
+    public void GameEngine_SuspenseMode_SecondClickOnStagedCaseOpensIt_AndOtherCaseSwitchesSpotlight()
+    {
+        var preset = PrizeBoardPreset.CreateBuiltInPresets().First(p => p.CaseCount == 16);
+        var engine = new DealGameEngine();
+        engine.StartNewGame(preset, "Sam", "Guest DJ", "Pub");
+        Assert.True(engine.SelectContestantCase(1));
+
+        // 1st click on Case #13 stages it
+        Assert.True(engine.InteractWithCase(13, suspenseMode: true));
+        Assert.Equal(GamePhase.CaseStaged, engine.Phase);
+        Assert.Equal(13, engine.StagedCaseNumber);
+        Assert.False(engine.Cases.First(c => c.CaseNumber == 13).IsOpened);
+
+        // Clicking another case (#7) moves spotlight to #7 instead of getting stuck
+        Assert.True(engine.InteractWithCase(7, suspenseMode: true));
+        Assert.Equal(GamePhase.CaseStaged, engine.Phase);
+        Assert.Equal(7, engine.StagedCaseNumber);
+
+        // Clicking #13 again stages #13, then clicking #13 a second time opens it immediately
+        Assert.True(engine.InteractWithCase(13, suspenseMode: true));
+        Assert.True(engine.InteractWithCase(13, suspenseMode: true));
+        Assert.True(engine.Cases.First(c => c.CaseNumber == 13).IsOpened);
+        Assert.Equal(13, engine.LastRevealedCaseNumber);
+        Assert.NotEqual(GamePhase.CaseStaged, engine.Phase);
+    }
+
+    [Fact]
+    public void GameHostViewModel_BlackoutAndSceneButtons_ToggleOffOnSecondClick()
+    {
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+        var engine = new DealGameEngine();
+        var audienceVm = new AudienceDisplayViewModel();
+        using var sound = new DealSoundService { IsEnabled = false };
+
+        var vm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+
+        // Clicking Blackout turns blackout ON
+        vm.SetSceneModeCommand.Execute("Blackout");
+        Assert.Equal(AudienceSceneMode.Blackout, vm.SelectedSceneOverride);
+        Assert.True(vm.IsSceneBlackout);
+        Assert.True(audienceVm.IsBlackoutVisible);
+
+        // Clicking Blackout a second time restores previous scene (Auto)
+        vm.SetSceneModeCommand.Execute("Blackout");
+        Assert.Equal(AudienceSceneMode.Auto, vm.SelectedSceneOverride);
+        Assert.False(vm.IsSceneBlackout);
+        Assert.False(audienceVm.IsBlackoutVisible);
+
+        // Clicking Title turns Title ON, Blackout turns Blackout ON, Blackout again restores Title, Title again returns to Auto
+        vm.SetSceneModeCommand.Execute("TitleScreen");
+        Assert.Equal(AudienceSceneMode.TitleScreen, vm.SelectedSceneOverride);
+        vm.SetSceneModeCommand.Execute("Blackout");
+        Assert.Equal(AudienceSceneMode.Blackout, vm.SelectedSceneOverride);
+        vm.SetSceneModeCommand.Execute("Blackout");
+        Assert.Equal(AudienceSceneMode.TitleScreen, vm.SelectedSceneOverride);
+        vm.SetSceneModeCommand.Execute("TitleScreen");
+        Assert.Equal(AudienceSceneMode.Auto, vm.SelectedSceneOverride);
+    }
+
+    [Fact]
+    public void GameEngine_OpeningCase_TriggersAnimatedRevealPayloadAndCanBeSkipped()
+    {
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+        var engine = new DealGameEngine();
+        var audienceVm = new AudienceDisplayViewModel();
+        using var sound = new DealSoundService { IsEnabled = false };
+
+        var vm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+        vm.StartNewGame();
+        Assert.True(engine.SelectContestantCase(1));
+
+        int beforeSeq = audienceVm.RevealSequenceId;
+        Assert.True(engine.InteractWithCase(13, suspenseMode: false));
+
+        Assert.True(audienceVm.IsRevealAnimationVisible);
+        Assert.Equal(beforeSeq + 1, audienceVm.RevealSequenceId);
+        Assert.Equal(13, audienceVm.RevealCaseNumber);
+        Assert.False(string.IsNullOrWhiteSpace(audienceVm.RevealFormattedAmount));
+        Assert.False(string.IsNullOrWhiteSpace(audienceVm.RevealMoodText));
+
+        var payload = audienceVm.ToBroadcastPayload();
+        Assert.True(payload.IsRevealAnimationVisible);
+        Assert.Equal(13, payload.RevealCaseNumber);
+
+        vm.SkipRevealAnimationCommand.Execute(null);
+        Assert.False(audienceVm.IsRevealAnimationVisible);
+    }
+
+    [Fact]
+    public void GameEngine_ProveoutMode_ShowsWhatIfBankerOffersBetweenRoundsAndComparesAgainstDeal()
+    {
+        var preset = PrizeBoardPreset.CreateBuiltInPresets().First(p => p.CaseCount == 16);
+        var engine = new DealGameEngine();
+        engine.StartNewGame(preset, "Taylor", "Guest DJ", "Lounge");
+        Assert.True(engine.SelectContestantCase(4));
+
+        // Take an early Deal for $120
+        Assert.True(engine.TriggerBankerCallNow());
+        Assert.True(engine.PresentBankerOffer(120m));
+        Assert.True(engine.AcceptDeal());
+        Assert.Equal(120m, engine.AcceptedDealAmount);
+
+        // Start Proveout and open all cases in the proveout round until a "What If?" Banker Offer triggers
+        Assert.True(engine.StartProveout());
+        Assert.Equal(GamePhase.Proveout, engine.Phase);
+
+        int picksNeeded = engine.CasesRemainingToOpenThisRound;
+        Assert.True(picksNeeded > 0);
+
+        for (int i = 0; i < picksNeeded; i++)
+        {
+            var next = engine.Cases.First(c => !c.IsOpened && !c.IsContestantCase);
+            Assert.True(engine.InteractWithCase(next.CaseNumber, suspenseMode: false));
+        }
+
+        Assert.Equal(GamePhase.ProveoutOffer, engine.Phase);
+        Assert.True(engine.CurrentBankerOffer.HasValue && engine.CurrentBankerOffer.Value > 0m);
+        Assert.Contains(engine.OfferHistory, o => o.Decision == "WHAT IF");
+
+        var audienceVm = new AudienceDisplayViewModel();
+        audienceVm.SyncFromEngine(engine, new DealSettings(), AudienceSceneMode.Auto);
+        Assert.True(audienceVm.IsProveoutOfferVisible);
+        Assert.Contains("$120", audienceVm.ProveoutDealTakenText);
+        Assert.False(string.IsNullOrWhiteSpace(audienceVm.ProveoutComparisonText));
+
+        // Continue proveout cleanly
+        Assert.True(engine.ContinueProveout());
+        Assert.Equal(GamePhase.Proveout, engine.Phase);
+    }
+
+    [Theory]
+    [InlineData("john mclamb", "John McLamb")]
+    [InlineData("mclamb", "McLamb")]
+    [InlineData("DeaR", "DeaR")]
+    [InlineData("deaR", "DeaR")]
+    [InlineData("sarah o'neal", "Sarah O'Neal")]
+    [InlineData("DENNIS MAIDON", "Dennis Maidon")]
+    public void ContestantName_CapitalizesProperlyAndPreservesMixedCaseAndPrefixes(string input, string expected)
+    {
+        var preset = PrizeBoardPreset.CreateBuiltInPresets().First(p => p.CaseCount == 16);
+        var engine = new DealGameEngine();
+        engine.StartNewGame(preset, input, "Guest DJ", "Pub");
+
+        Assert.Equal(expected, engine.ContestantName);
+
+        var audienceVm = new AudienceDisplayViewModel();
+        audienceVm.SyncFromEngine(engine, new DealSettings(), AudienceSceneMode.Auto);
+        Assert.Equal(expected, audienceVm.ContestantName);
+        Assert.Contains(expected, audienceVm.ResultHeadline);
     }
 }

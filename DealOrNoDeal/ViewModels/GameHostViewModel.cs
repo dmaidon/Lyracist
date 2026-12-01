@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:58:00 -> Host Console ViewModel controlling live gameplay, suspense reveals, Banker overrides, soundboard, and auto-saving
+// Edited on Dec 1, 2026 @ 11:21:00 -> Format contestant name with shared NameFormatting.ProperCase on blur/Enter/New Game/Save
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DealOrNoDeal.Models;
 using DealOrNoDeal.Services;
+using Lyracist.Shared;
 
 namespace DealOrNoDeal.ViewModels;
 
@@ -18,6 +19,9 @@ public partial class GameHostViewModel : ObservableObject
     private readonly Action<string> _notify;
     private readonly Action _onHistoryChanged;
     private DealSettings _settings;
+    private AudienceSceneMode _sceneBeforeBlackout = AudienceSceneMode.Auto;
+
+    public AudienceDisplayViewModel AudienceVm => _audienceVm;
 
     public ObservableCollection<PrizeBoardPreset> AvailablePresets { get; } = [];
     public ObservableCollection<PrizeSlot> LowSlots { get; } = [];
@@ -39,10 +43,25 @@ public partial class GameHostViewModel : ObservableObject
     private bool _hostPeekEnabled;
 
     [ObservableProperty]
-    private bool _suspenseModeEnabled = true;
+    private bool _suspenseModeEnabled;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSceneAuto))]
+    [NotifyPropertyChangedFor(nameof(IsSceneTitle))]
+    [NotifyPropertyChangedFor(nameof(IsSceneBoard))]
+    [NotifyPropertyChangedFor(nameof(IsSceneRinging))]
+    [NotifyPropertyChangedFor(nameof(IsSceneOffer))]
+    [NotifyPropertyChangedFor(nameof(IsSceneResult))]
+    [NotifyPropertyChangedFor(nameof(IsSceneBlackout))]
     private AudienceSceneMode _selectedSceneOverride = AudienceSceneMode.Auto;
+
+    public bool IsSceneAuto => SelectedSceneOverride == AudienceSceneMode.Auto;
+    public bool IsSceneTitle => SelectedSceneOverride == AudienceSceneMode.TitleScreen;
+    public bool IsSceneBoard => SelectedSceneOverride == AudienceSceneMode.GameBoard;
+    public bool IsSceneRinging => SelectedSceneOverride == AudienceSceneMode.BankerCalling;
+    public bool IsSceneOffer => SelectedSceneOverride == AudienceSceneMode.BankerOffer;
+    public bool IsSceneResult => SelectedSceneOverride == AudienceSceneMode.FinalResult;
+    public bool IsSceneBlackout => SelectedSceneOverride == AudienceSceneMode.Blackout;
 
     [ObservableProperty]
     private string _phaseBanner = "Configure a preset and click New Game to begin.";
@@ -105,6 +124,18 @@ public partial class GameHostViewModel : ObservableObject
     private bool _canStartProveout;
 
     [ObservableProperty]
+    private bool _isProveoutActive;
+
+    [ObservableProperty]
+    private bool _isProveoutOfferActive;
+
+    [ObservableProperty]
+    private bool _canShowProveoutOfferNow;
+
+    [ObservableProperty]
+    private string _proveoutBannerSummary = string.Empty;
+
+    [ObservableProperty]
     private bool _canRevealContestantCase;
 
     [ObservableProperty]
@@ -154,6 +185,7 @@ public partial class GameHostViewModel : ObservableObject
         _showExpectedValue = settings.ShowExpectedValueToHost;
 
         _engine.StateChanged += (_, _) => RefreshFromEngine();
+        _engine.CaseOpened += (_, args) => _audienceVm.StartCaseReveal(args, _sound);
 
         ReloadPresets();
         RefreshFromEngine();
@@ -204,18 +236,38 @@ public partial class GameHostViewModel : ObservableObject
     {
         _settings.SuspenseRevealMode = value;
         _db.SaveSettings(_settings);
+        if (!value && _engine.Phase == GamePhase.CaseStaged)
+        {
+            if (_engine.RevealStagedCase())
+            {
+                AutoSaveIfEnabled();
+            }
+        }
     }
 
     partial void OnSelectedSceneOverrideChanged(AudienceSceneMode value)
     {
+        if (value == AudienceSceneMode.Blackout)
+        {
+            _audienceVm.CancelCaseReveal();
+        }
         _audienceVm.SyncFromEngine(_engine, _settings, value);
         _notify($"Audience display scene set to: {value}");
     }
 
     partial void OnContestantNameChanged(string value)
     {
-        _engine.ContestantName = value;
+        _engine.ContestantName = NameFormatting.ProperCase(value?.Trim() ?? string.Empty);
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride);
+    }
+
+    public void NormalizeContestantName()
+    {
+        string formatted = NameFormatting.ProperCase(ContestantName?.Trim() ?? string.Empty);
+        if (!string.Equals(ContestantName, formatted, StringComparison.Ordinal))
+        {
+            ContestantName = formatted;
+        }
     }
 
     partial void OnGameNotesChanged(string value)
@@ -236,6 +288,8 @@ public partial class GameHostViewModel : ObservableObject
         _settings.ActivePresetId = preset.Id;
         _db.SaveSettings(_settings);
 
+        NormalizeContestantName();
+        _audienceVm.CancelCaseReveal();
         SelectedSceneOverride = AudienceSceneMode.Auto;
         _engine.StartNewGame(
             preset,
@@ -295,6 +349,12 @@ public partial class GameHostViewModel : ObservableObject
     private void CancelStagedCase()
     {
         _engine.CancelStagedCase();
+    }
+
+    [RelayCommand]
+    private void SkipRevealAnimation()
+    {
+        _audienceVm.CancelCaseReveal();
     }
 
     [RelayCommand]
@@ -391,7 +451,26 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.StartProveout())
         {
             SelectedSceneOverride = AudienceSceneMode.Auto;
-            _notify("Proveout Mode active — open remaining cases to reveal what would have happened!");
+            _notify("Proveout Mode active — open cases to see what the Banker would have offered!");
+        }
+    }
+
+    [RelayCommand]
+    private void ShowProveoutOfferNow()
+    {
+        decimal? overrideAmt = TryParseDecimal(CustomOfferInput);
+        if (_engine.ShowProveoutOfferNow(overrideAmt, BankerMessageInput))
+        {
+            _notify($"Proveout 'What If?' Offer shown: {CurrencyFormatter.Format(_engine.CurrentBankerOffer ?? 0m, _engine.CurrencySymbol)}");
+        }
+    }
+
+    [RelayCommand]
+    private void ContinueProveout()
+    {
+        if (_engine.ContinueProveout())
+        {
+            _notify($"Continuing Proveout (Round {_engine.CurrentRound}) — open {_engine.CasesRemainingToOpenThisRound} {(_engine.CasesRemainingToOpenThisRound == 1 ? "case" : "cases")}.");
         }
     }
 
@@ -427,6 +506,7 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void UndoLastAction()
     {
+        _audienceVm.CancelCaseReveal();
         if (_engine.Undo())
         {
             _notify("Undid last action.");
@@ -443,6 +523,7 @@ public partial class GameHostViewModel : ObservableObject
             return;
         }
 
+        NormalizeContestantName();
         _engine.ContestantName = ContestantName;
         _engine.Notes = GameNotes;
         var record = _engine.BuildSavedGameRecord();
@@ -476,10 +557,32 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void SetSceneMode(string? modeName)
     {
-        if (Enum.TryParse<AudienceSceneMode>(modeName, out var mode))
+        if (!Enum.TryParse<AudienceSceneMode>(modeName, out var mode))
         {
-            SelectedSceneOverride = mode;
+            return;
         }
+
+        if (mode == AudienceSceneMode.Blackout)
+        {
+            if (SelectedSceneOverride == AudienceSceneMode.Blackout)
+            {
+                SelectedSceneOverride = _sceneBeforeBlackout;
+            }
+            else
+            {
+                _sceneBeforeBlackout = SelectedSceneOverride;
+                SelectedSceneOverride = AudienceSceneMode.Blackout;
+            }
+            return;
+        }
+
+        if (mode != AudienceSceneMode.Auto && SelectedSceneOverride == mode)
+        {
+            SelectedSceneOverride = AudienceSceneMode.Auto;
+            return;
+        }
+
+        SelectedSceneOverride = mode;
     }
 
     // Quick DJ Soundboard triggers
@@ -527,14 +630,17 @@ public partial class GameHostViewModel : ObservableObject
         CaseGridColumns = _audienceVm.CaseGridColumns;
         IsGameActive = _engine.Phase != GamePhase.Ready;
         IsCaseStaged = _engine.Phase == GamePhase.CaseStaged;
-        StagedCaseLabel = _engine.StagedCaseNumber.HasValue ? $"CASE #{_engine.StagedCaseNumber}" : string.Empty;
+        StagedCaseLabel = _engine.StagedCaseNumber.HasValue ? $"BARREL #{_engine.StagedCaseNumber}" : string.Empty;
         IsBankerCalling = _engine.Phase == GamePhase.BankerCalling;
         IsBankerOfferActive = _engine.Phase == GamePhase.BankerOffer;
         IsFinalTwoPhase = _engine.Phase == GamePhase.FinalTwoDecision;
         CanUndo = _engine.CanUndo;
         CanTriggerBankerNow = _engine.Phase is GamePhase.OpenCases or GamePhase.CaseStaged or GamePhase.FinalTwoDecision;
         CanStartProveout = _engine.Phase == GamePhase.GameOver && _engine.Outcome == GameOutcome.DealAccepted && _engine.UnopenedCasesCount > 0;
-        CanRevealContestantCase = _engine.Phase is GamePhase.GameOver or GamePhase.Proveout
+        IsProveoutActive = _engine.Phase is GamePhase.Proveout or GamePhase.ProveoutOffer;
+        IsProveoutOfferActive = _engine.Phase == GamePhase.ProveoutOffer;
+        CanShowProveoutOfferNow = IsProveoutActive && _engine.UnopenedCasesCount >= 2;
+        CanRevealContestantCase = _engine.Phase is GamePhase.GameOver or GamePhase.Proveout or GamePhase.ProveoutOffer
                                   && _engine.ContestantCase != null
                                   && !_engine.ContestantCase.IsOpened;
         CanManualSwapBeforeStart = _engine.Phase == GamePhase.SelectContestantCase && _engine.OpenedCasesCount == 0;
@@ -545,17 +651,17 @@ public partial class GameHostViewModel : ObservableObject
 
         if (_engine.ContestantCaseNumber.HasValue)
         {
-            KeepCaseButtonText = $"💼 KEEP CASE #{_engine.ContestantCaseNumber}";
+            KeepCaseButtonText = $"🥃 KEEP BARREL #{_engine.ContestantCaseNumber}";
         }
         if (_engine.FinalOtherCase != null)
         {
-            SwapCaseButtonText = $"🔄 SWAP TO CASE #{_engine.FinalOtherCase.CaseNumber}";
+            SwapCaseButtonText = $"🔄 SWAP TO BARREL #{_engine.FinalOtherCase.CaseNumber}";
         }
 
         PhaseBanner = _audienceVm.StatusBanner;
         RoundInfo = _engine.Phase == GamePhase.Ready
             ? "No active game"
-            : $"Round {_engine.CurrentRound} • {_engine.UnopenedCasesCount}/{_engine.Cases.Count} cases unopened";
+            : $"Round {_engine.CurrentRound} • {_engine.UnopenedCasesCount}/{_engine.Cases.Count} barrels unopened";
 
         var remainingAmounts = _engine.Cases.Where(c => !c.IsOpened).Select(c => c.Amount).ToList();
         ExpectedValueText = CurrencyFormatter.Format(_engine.CurrentExpectedValue, _engine.CurrencySymbol);
@@ -566,8 +672,8 @@ public partial class GameHostViewModel : ObservableObject
             ? CurrencyFormatter.Format(remainingAmounts.Min(), _engine.CurrencySymbol)
             : "—";
 
-        // Always keep live Banker suggestion fresh for DJ reference
-        if (remainingAmounts.Count > 0 && _engine.Phase is GamePhase.OpenCases or GamePhase.SelectContestantCase or GamePhase.CaseStaged)
+        // Always keep live Banker suggestion fresh for DJ reference (including Proveout!)
+        if (remainingAmounts.Count > 0 && _engine.Phase is GamePhase.OpenCases or GamePhase.SelectContestantCase or GamePhase.CaseStaged or GamePhase.Proveout)
         {
             var preview = BankerEngine.CalculateOffer(
                 remainingAmounts,
@@ -583,7 +689,7 @@ public partial class GameHostViewModel : ObservableObject
         else if (_engine.SuggestedBankerOffer.HasValue)
         {
             SuggestedOfferText = CurrencyFormatter.Format(_engine.SuggestedBankerOffer.Value, _engine.CurrencySymbol);
-            if (_engine.Phase == GamePhase.BankerCalling)
+            if (_engine.Phase is GamePhase.BankerCalling or GamePhase.ProveoutOffer)
             {
                 CustomOfferInput = (_engine.CurrentBankerOffer ?? _engine.SuggestedBankerOffer.Value).ToString(CultureInfo.InvariantCulture);
                 BankerMessageInput = _engine.CurrentBankerMessage;
@@ -593,6 +699,20 @@ public partial class GameHostViewModel : ObservableObject
         ActiveOfferDisplay = _engine.CurrentBankerOffer.HasValue
             ? CurrencyFormatter.Format(_engine.CurrentBankerOffer.Value, _engine.CurrencySymbol)
             : SuggestedOfferText;
+
+        if (IsProveoutActive)
+        {
+            string dealTaken = _engine.AcceptedDealAmount.HasValue
+                ? CurrencyFormatter.Format(_engine.AcceptedDealAmount.Value, _engine.CurrencySymbol)
+                : "—";
+            ProveoutBannerSummary = IsProveoutOfferActive
+                ? $"PROVEOUT OFFER SHOWN: {ActiveOfferDisplay}  •  DEAL TAKEN: {dealTaken}"
+                : $"PROVEOUT MODE  •  DEAL TAKEN: {dealTaken}  •  NEXT 'WHAT IF?' OFFER: {SuggestedOfferText}";
+        }
+        else
+        {
+            ProveoutBannerSummary = string.Empty;
+        }
     }
 
     private static decimal? TryParseDecimal(string? raw)

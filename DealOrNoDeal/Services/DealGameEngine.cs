@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:45:00 -> Core Deal or No Deal game state machine with full undo stack, suspense staging, banker overrides, proveout, and lossless save/resume
+// Edited on Dec 1, 2026 @ 11:21:00 -> Apply shared NameFormatting.ProperCase to ContestantName (preserving McLamb, DeaR, O'Neal)
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -6,8 +6,20 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DealOrNoDeal.Models;
+using Lyracist.Shared;
 
 namespace DealOrNoDeal.Services;
+
+public sealed record CaseRevealEventArgs(
+    int CaseNumber,
+    decimal Amount,
+    string CustomLabel,
+    string CurrencySymbol,
+    PrizeTier Tier,
+    bool IsTopPrize,
+    bool IsContestantCase,
+    bool TriggeredBankerCall,
+    bool TriggeredProveoutOffer = false);
 
 public sealed class DealGameEngine
 {
@@ -22,6 +34,7 @@ public sealed class DealGameEngine
     private readonly IDealSoundService? _sound;
 
     public event EventHandler? StateChanged;
+    public event EventHandler<CaseRevealEventArgs>? CaseOpened;
 
     public long? SavedGameId { get; set; }
     public long? PresetId { get; private set; }
@@ -92,7 +105,7 @@ public sealed class DealGameEngine
         PresetId = preset.Id > 0 ? preset.Id : null;
         PresetName = preset.Name;
         CurrencySymbol = string.IsNullOrWhiteSpace(preset.CurrencySymbol) ? "$" : preset.CurrencySymbol.Trim();
-        ContestantName = contestantName?.Trim() ?? string.Empty;
+        ContestantName = NameFormatting.ProperCase(contestantName?.Trim() ?? string.Empty);
         HostName = string.IsNullOrWhiteSpace(hostName) ? "Guest DJ" : hostName.Trim();
         VenueName = venueName?.Trim() ?? string.Empty;
         Notes = string.Empty;
@@ -224,6 +237,37 @@ public sealed class DealGameEngine
             return SelectContestantCase(caseNumber);
         }
 
+        if (Phase == GamePhase.CaseStaged)
+        {
+            if (StagedCaseNumber == caseNumber)
+            {
+                return RevealStagedCase();
+            }
+
+            var otherTarget = Cases.FirstOrDefault(c => c.CaseNumber == caseNumber);
+            if (otherTarget == null || otherTarget.IsOpened || otherTarget.IsContestantCase)
+            {
+                return false;
+            }
+
+            if (suspenseMode)
+            {
+                PushUndo();
+                StagedCaseNumber = caseNumber;
+                _sound?.PlaySuspenseDrumroll();
+                OnStateChanged();
+                return true;
+            }
+
+            return OpenCaseImmediate(otherTarget);
+        }
+
+        if (Phase == GamePhase.ProveoutOffer)
+        {
+            // Allow host to seamlessly click the next briefcase without having to click Continue first
+            ContinueProveout();
+        }
+
         if (Phase is not (GamePhase.OpenCases or GamePhase.Proveout))
         {
             return false;
@@ -285,17 +329,22 @@ public sealed class DealGameEngine
         RecalculateExpectedValue();
 
         bool isTopPrize = target.Amount >= BoardTopPrize && BoardTopPrize > 0;
-        if (isTopPrize)
+        bool deferSoundsToAnimator = CaseOpened != null;
+
+        if (!deferSoundsToAnimator)
         {
-            _sound?.PlayTopPrizeEliminated();
-        }
-        else if (target.Tier == PrizeTier.High)
-        {
-            _sound?.PlayHighReveal();
-        }
-        else
-        {
-            _sound?.PlayLowReveal();
+            if (isTopPrize)
+            {
+                _sound?.PlayTopPrizeEliminated();
+            }
+            else if (target.Tier == PrizeTier.High)
+            {
+                _sound?.PlayHighReveal();
+            }
+            else
+            {
+                _sound?.PlayLowReveal();
+            }
         }
 
         string formatted = CurrencyFormatter.FormatWithLabel(target.Amount, target.CustomLabel, CurrencySymbol);
@@ -304,30 +353,69 @@ public sealed class DealGameEngine
 
         if (Phase == GamePhase.Proveout)
         {
+            CasesRemainingToOpenThisRound = Math.Max(0, CasesRemainingToOpenThisRound - 1);
+            bool triggeredProveoutOffer = false;
+
             if (UnopenedCasesCount == 0)
             {
                 Phase = GamePhase.GameOver;
                 AddEvent("PROVEOUT_COMPLETE", "All remaining cases revealed in Proveout mode.");
             }
+            else if (UnopenedCasesCount == 1)
+            {
+                // Only the contestant's personal case remains — ready to reveal!
+                CasesRemainingToOpenThisRound = 1;
+            }
+            else if (CasesRemainingToOpenThisRound == 0 || UnopenedCasesCount == 2)
+            {
+                PrepareBankerOfferCalculation();
+                decimal whatIfOffer = CurrentBankerOffer ?? 0m;
+                Phase = GamePhase.ProveoutOffer;
+                triggeredProveoutOffer = true;
+
+                OfferHistory.Add(new BankerOfferRecord
+                {
+                    RoundNumber = CurrentRound,
+                    CasesRemaining = UnopenedCasesCount,
+                    SuggestedAmount = SuggestedBankerOffer ?? whatIfOffer,
+                    ActualAmount = whatIfOffer,
+                    ExpectedValue = CurrentExpectedValue,
+                    BankerMessage = CurrentBankerMessage,
+                    Decision = "WHAT IF",
+                    TimestampUtc = DateTime.UtcNow
+                });
+
+                if (!deferSoundsToAnimator) _sound?.PlayOfferReveal();
+                AddEvent("PROVEOUT_OFFER", $"Proveout Round {CurrentRound}: If you had said 'No Deal', your offer would have been {CurrencyFormatter.Format(whatIfOffer, CurrencySymbol)}.", whatIfOffer);
+            }
+
             OnStateChanged();
+            CaseOpened?.Invoke(this, new CaseRevealEventArgs(
+                target.CaseNumber, target.Amount, target.CustomLabel, CurrencySymbol,
+                target.Tier, isTopPrize, target.IsContestantCase,
+                TriggeredBankerCall: false,
+                TriggeredProveoutOffer: triggeredProveoutOffer));
             return true;
         }
 
         CasesRemainingToOpenThisRound = Math.Max(0, CasesRemainingToOpenThisRound - 1);
 
+        bool triggeredBanker = false;
         int remainingUnopened = UnopenedCasesCount;
         if (remainingUnopened <= 2)
         {
             PrepareBankerOfferCalculation();
             Phase = GamePhase.BankerCalling;
-            _sound?.PlayBankerRing();
+            triggeredBanker = true;
+            if (!deferSoundsToAnimator) _sound?.PlayBankerRing();
             AddEvent("BANKER_RING", "Final 2 cases remain — The Banker is calling with a final offer!");
         }
         else if (CasesRemainingToOpenThisRound == 0)
         {
             PrepareBankerOfferCalculation();
             Phase = GamePhase.BankerCalling;
-            _sound?.PlayBankerRing();
+            triggeredBanker = true;
+            if (!deferSoundsToAnimator) _sound?.PlayBankerRing();
             AddEvent("BANKER_RING", $"End of Round {CurrentRound} — The Banker is calling!");
         }
         else
@@ -336,6 +424,9 @@ public sealed class DealGameEngine
         }
 
         OnStateChanged();
+        CaseOpened?.Invoke(this, new CaseRevealEventArgs(
+            target.CaseNumber, target.Amount, target.CustomLabel, CurrencySymbol,
+            target.Tier, isTopPrize, target.IsContestantCase, triggeredBanker));
         return true;
     }
 
@@ -507,8 +598,81 @@ public sealed class DealGameEngine
         }
 
         PushUndo();
+        CurrentRound++;
+        CasesRemainingToOpenThisRound = UnopenedCasesCount <= 2 ? 1 : GetPicksForRound(CurrentRound);
         Phase = GamePhase.Proveout;
-        AddEvent("PROVEOUT_START", "Started Proveout mode — opening remaining cases to see what would have happened.");
+        PrepareBankerOfferCalculation();
+        AddEvent("PROVEOUT_START", "Started Proveout mode — opening remaining cases to see what the Banker would have offered.");
+        OnStateChanged();
+        return true;
+    }
+
+    public bool ShowProveoutOfferNow(decimal? customOfferAmount = null, string? customMessage = null)
+    {
+        if (Phase is not (GamePhase.Proveout or GamePhase.ProveoutOffer) || UnopenedCasesCount < 2)
+        {
+            return false;
+        }
+
+        PushUndo();
+        PrepareBankerOfferCalculation();
+
+        decimal actualOffer = customOfferAmount.HasValue
+            ? Math.Max(0m, customOfferAmount.Value)
+            : SuggestedBankerOffer ?? 0m;
+
+        string message = !string.IsNullOrWhiteSpace(customMessage)
+            ? customMessage.Trim()
+            : CurrentBankerMessage;
+
+        CurrentBankerOffer = actualOffer;
+        CurrentBankerMessage = message;
+        Phase = GamePhase.ProveoutOffer;
+
+        var existingRoundWhatIf = OfferHistory.LastOrDefault(o => o.Decision == "WHAT IF" && o.RoundNumber == CurrentRound && o.CasesRemaining == UnopenedCasesCount);
+        if (existingRoundWhatIf != null)
+        {
+            existingRoundWhatIf.ActualAmount = actualOffer;
+            existingRoundWhatIf.BankerMessage = message;
+            existingRoundWhatIf.TimestampUtc = DateTime.UtcNow;
+        }
+        else
+        {
+            OfferHistory.Add(new BankerOfferRecord
+            {
+                RoundNumber = CurrentRound,
+                CasesRemaining = UnopenedCasesCount,
+                SuggestedAmount = SuggestedBankerOffer ?? actualOffer,
+                ActualAmount = actualOffer,
+                ExpectedValue = CurrentExpectedValue,
+                BankerMessage = message,
+                Decision = "WHAT IF",
+                TimestampUtc = DateTime.UtcNow
+            });
+        }
+
+        _sound?.PlayOfferReveal();
+        AddEvent("PROVEOUT_OFFER", $"Proveout: Banker WOULD HAVE offered {CurrencyFormatter.Format(actualOffer, CurrencySymbol)}.", actualOffer);
+        OnStateChanged();
+        return true;
+    }
+
+    public bool ContinueProveout()
+    {
+        if (Phase != GamePhase.ProveoutOffer) return false;
+
+        PushUndo();
+        if (UnopenedCasesCount <= 2)
+        {
+            // Open the last remaining board case (or contestant case) to finish the proveout
+            CasesRemainingToOpenThisRound = 1;
+        }
+        else
+        {
+            CurrentRound++;
+            CasesRemainingToOpenThisRound = GetPicksForRound(CurrentRound);
+        }
+        Phase = GamePhase.Proveout;
         OnStateChanged();
         return true;
     }
@@ -517,15 +681,25 @@ public sealed class DealGameEngine
     {
         var myCase = ContestantCase;
         if (myCase == null || myCase.IsOpened) return false;
-        if (Phase is not (GamePhase.GameOver or GamePhase.Proveout)) return false;
+        if (Phase is not (GamePhase.GameOver or GamePhase.Proveout or GamePhase.ProveoutOffer)) return false;
 
         PushUndo();
         myCase.IsOpened = true;
         LastRevealedCaseNumber = myCase.CaseNumber;
         LastRevealedAmount = myCase.Amount;
-        _sound?.PlayGrandWinner();
+        if (UnopenedCasesCount == 0 || Phase == GamePhase.ProveoutOffer)
+        {
+            Phase = GamePhase.GameOver;
+        }
+        if (CaseOpened == null)
+        {
+            _sound?.PlayGrandWinner();
+        }
         AddEvent("CONTESTANT_CASE_REVEAL", $"Contestant's Case #{myCase.CaseNumber} held {CurrencyFormatter.FormatWithLabel(myCase.Amount, myCase.CustomLabel, CurrencySymbol)}!", myCase.Amount);
         OnStateChanged();
+        CaseOpened?.Invoke(this, new CaseRevealEventArgs(
+            myCase.CaseNumber, myCase.Amount, myCase.CustomLabel, CurrencySymbol,
+            myCase.Tier, IsTopPrize: false, IsContestantCase: true, TriggeredBankerCall: false));
         return true;
     }
 
@@ -633,6 +807,7 @@ public sealed class DealGameEngine
 
     public SavedGameRecord BuildSavedGameRecord(string? customTitle = null)
     {
+        ContestantName = NameFormatting.ProperCase(ContestantName?.Trim() ?? string.Empty);
         var snap = CreateSnapshot();
         string snapJson = JsonSerializer.Serialize(snap, JsonOptions);
         string contestant = string.IsNullOrWhiteSpace(ContestantName) ? "Contestant" : ContestantName.Trim();
@@ -680,14 +855,14 @@ public sealed class DealGameEngine
     public string GenerateCaseCheatSheet()
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"DEAL OR NO DEAL — HOST CASE PACKING SHEET ({PresetName})");
+        sb.AppendLine($"DEAL OR NO DEAL — HOST BARREL PACKING SHEET ({PresetName})");
         sb.AppendLine($"Contestant: {(string.IsNullOrWhiteSpace(ContestantName) ? "TBD" : ContestantName)} | Generated: {DateTime.Now:g}");
         sb.AppendLine(new string('-', 56));
         foreach (var c in Cases.OrderBy(x => x.CaseNumber))
         {
             string val = CurrencyFormatter.FormatWithLabel(c.Amount, c.CustomLabel, CurrencySymbol);
-            string marker = c.IsContestantCase ? " [CONTESTANT CASE]" : c.IsOpened ? " [OPENED]" : "";
-            sb.AppendLine($"Case #{c.CaseNumber,2}:  {val,-24}{marker}");
+            string marker = c.IsContestantCase ? " [CONTESTANT BARREL]" : c.IsOpened ? " [OPENED]" : "";
+            sb.AppendLine($"Barrel #{c.CaseNumber,2}:  {val,-24}{marker}");
         }
         return sb.ToString();
     }

@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:43:00 -> Synthesized zero-dependency game-show soundboard for Deal or No Deal
+// Edited on Dec 1, 2026 @ 09:12:00 -> Add metallic PlayCaseLatch sound effect for animated briefcase opening sequence
 using System.IO;
 using System.Media;
 
@@ -9,6 +9,7 @@ public interface IDealSoundService : IDisposable
     bool IsEnabled { get; set; }
     double Volume { get; set; }
     void PlayCaseSelect();
+    void PlayCaseLatch();
     void PlaySuspenseDrumroll();
     void PlayLowReveal();
     void PlayHighReveal();
@@ -34,6 +35,8 @@ public sealed class DealSoundService : IDealSoundService
     }
 
     public void PlayCaseSelect() => PlayAsync(() => GenerateToneSequence([(660.0, 55, 0.30), (880.0, 80, 0.32)]));
+
+    public void PlayCaseLatch() => PlayAsync(GenerateCaseLatch);
 
     public void PlaySuspenseDrumroll() => PlayAsync(GenerateDrumroll);
 
@@ -188,6 +191,49 @@ public sealed class DealSoundService : IDealSoundService
             double crescendo = 0.25 + (0.75 * progress);
             double scaled = ((noise * 0.55) + (lowTom * 0.45)) * beatEnv * crescendo * 0.36 * _volume * short.MaxValue;
             samples[i] = (short)Math.Clamp(scaled, short.MinValue, short.MaxValue);
+        }
+
+        return BuildWav(samples, sampleRate);
+    }
+
+    private byte[] GenerateCaseLatch()
+    {
+        const int sampleRate = 22050;
+        const double durationSec = 0.72;
+        int totalSamples = (int)(sampleRate * durationSec);
+        var samples = new short[totalSamples];
+        var rng = new Random(19);
+
+        for (int i = 0; i < totalSamples; i++)
+        {
+            double t = (double)i / sampleRate;
+            double val = 0.0;
+
+            // Twin metallic latch clicks at 0.24s and 0.36s
+            if (t >= 0.24 && t <= 0.29)
+            {
+                double dt = t - 0.24;
+                double env = Math.Exp(-dt * 90.0);
+                val += (Math.Sin(2.0 * Math.PI * 1680.0 * dt) + (0.6 * Math.Sin(2.0 * Math.PI * 2420.0 * dt))) * env * 0.42;
+            }
+            if (t >= 0.36 && t <= 0.41)
+            {
+                double dt = t - 0.36;
+                double env = Math.Exp(-dt * 85.0);
+                val += (Math.Sin(2.0 * Math.PI * 1920.0 * dt) + (0.6 * Math.Sin(2.0 * Math.PI * 2760.0 * dt))) * env * 0.45;
+            }
+
+            // Rising hydraulic/spotlight whoosh as lid swings open (0.40s -> 0.72s)
+            if (t >= 0.40)
+            {
+                double p = (t - 0.40) / 0.32;
+                double freq = 220.0 + (540.0 * p * p);
+                double whooshEnv = Math.Sin(Math.PI * p);
+                double noise = ((rng.NextDouble() * 2.0) - 1.0) * 0.22;
+                val += ((0.35 * Math.Sin(2.0 * Math.PI * freq * t)) + noise) * whooshEnv * 0.42;
+            }
+
+            samples[i] = (short)Math.Clamp(val * _volume * short.MaxValue, short.MinValue, short.MaxValue);
         }
 
         return BuildWav(samples, sampleRate);

@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:38:00 -> Core enums for Deal or No Deal game phases, audience scenes, banker styles, and outcomes
+// Edited on Dec 1, 2026 @ 09:45:00 -> Add ProveoutOffer game phase and audience scene mode for "What If?" Banker offers
 namespace DealOrNoDeal.Models;
 
 public enum GamePhase
@@ -11,7 +11,8 @@ public enum GamePhase
     BankerOffer = 5,
     FinalTwoDecision = 6,
     Proveout = 7,
-    GameOver = 8
+    GameOver = 8,
+    ProveoutOffer = 9
 }
 
 public enum AudienceSceneMode
@@ -22,7 +23,8 @@ public enum AudienceSceneMode
     BankerCalling = 3,
     BankerOffer = 4,
     FinalResult = 5,
-    Blackout = 6
+    Blackout = 6,
+    ProveoutOffer = 7
 }
 
 public enum BankerPersonality

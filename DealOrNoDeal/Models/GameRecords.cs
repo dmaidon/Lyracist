@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:38:00 -> Models for saved games, lossless snapshots, banker offers, event logs, settings, monitors, and help topics
+// Edited on Dec 1, 2026 @ 10:10:00 -> Update default WelcomeSubtitle to Bourbon Barrels theme
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lyracist.Shared;
@@ -173,9 +173,9 @@ public class DealSettings
     public string HostName { get; set; } = "Guest DJ";
     public string VenueName { get; set; } = string.Empty;
     public string WelcomeTitle { get; set; } = "DEAL OR NO DEAL";
-    public string WelcomeSubtitle { get; set; } = "Pick Your Briefcase • Beat The Banker";
+    public string WelcomeSubtitle { get; set; } = "Pick Your Bourbon Barrel • Beat The Banker";
     public BankerPersonality BankerPersonality { get; set; } = BankerPersonality.Classic;
-    public bool SuspenseRevealMode { get; set; } = true;
+    public bool SuspenseRevealMode { get; set; } = false;
     public bool AllowSwapAtFinalTwo { get; set; } = true;
     public bool AutoSaveInProgress { get; set; } = true;
     public bool EnableSoundEffects { get; set; } = true;

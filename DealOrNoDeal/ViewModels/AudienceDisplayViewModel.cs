@@ -1,14 +1,22 @@
-// Created on Nov 30, 2026 @ 22:50:00 -> Shared observable ViewModel driving all physical AudienceWindow displays and the WebCast broadcast payload
+// Edited on Dec 1, 2026 @ 11:21:00 -> Format contestant name via NameFormatting.ProperCase and preserve mixed-case names like McLamb and DeaR
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DealOrNoDeal.Models;
 using DealOrNoDeal.Services;
+using Lyracist.Shared;
 
 namespace DealOrNoDeal.ViewModels;
 
 public partial class AudienceDisplayViewModel : ObservableObject
 {
+    private CancellationTokenSource? _revealCts;
+
+    public event EventHandler<CaseRevealEventArgs>? CaseRevealStarted;
+    public event EventHandler? CaseRevealCancelled;
+
     public ObservableCollection<PrizeSlot> LowSlots { get; } = [];
     public ObservableCollection<PrizeSlot> HighSlots { get; } = [];
     public ObservableCollection<BriefcaseItem> Cases { get; } = [];
@@ -23,7 +31,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
     private string _welcomeTitle = "DEAL OR NO DEAL";
 
     [ObservableProperty]
-    private string _welcomeSubtitle = "Pick Your Briefcase • Beat The Banker";
+    private string _welcomeSubtitle = "Pick Your Bourbon Barrel • Beat The Banker";
 
     [ObservableProperty]
     private string _venueName = string.Empty;
@@ -71,6 +79,18 @@ public partial class AudienceDisplayViewModel : ObservableObject
     private bool _isBankerOfferVisible;
 
     [ObservableProperty]
+    private bool _isProveoutOfferVisible;
+
+    [ObservableProperty]
+    private string _proveoutDealTakenText = string.Empty;
+
+    [ObservableProperty]
+    private string _proveoutComparisonText = string.Empty;
+
+    [ObservableProperty]
+    private string _proveoutComparisonColor = "#FDE047";
+
+    [ObservableProperty]
     private bool _isFinalTwoVisible;
 
     [ObservableProperty]
@@ -88,13 +108,179 @@ public partial class AudienceDisplayViewModel : ObservableObject
     [ObservableProperty]
     private int _caseGridColumns = 6;
 
+    // Animated briefcase opening overlay properties
+    [ObservableProperty]
+    private bool _isRevealAnimationVisible;
+
+    [ObservableProperty]
+    private int _revealSequenceId;
+
+    [ObservableProperty]
+    private int _revealCaseNumber;
+
+    [ObservableProperty]
+    private string _revealFormattedAmount = string.Empty;
+
+    [ObservableProperty]
+    private string _revealCustomLabel = string.Empty;
+
+    [ObservableProperty]
+    private bool _revealHasCustomLabel;
+
+    [ObservableProperty]
+    private string _revealMoodText = string.Empty;
+
+    [ObservableProperty]
+    private string _revealAccentHex = "#38BDF8";
+
+    [ObservableProperty]
+    private string _revealGlowHex = "#2563EB";
+
+    [ObservableProperty]
+    private bool _revealIsHighTier;
+
+    [ObservableProperty]
+    private bool _revealIsContestantCase;
+
+    public void StartCaseReveal(CaseRevealEventArgs args, IDealSoundService? sound)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+
+        CancelCaseReveal();
+
+        RevealCaseNumber = args.CaseNumber;
+        RevealFormattedAmount = CurrencyFormatter.Format(args.Amount, args.CurrencySymbol);
+        RevealCustomLabel = args.CustomLabel?.Trim() ?? string.Empty;
+        RevealHasCustomLabel = !string.IsNullOrWhiteSpace(RevealCustomLabel);
+        RevealIsHighTier = args.Tier == PrizeTier.High;
+        RevealIsContestantCase = args.IsContestantCase;
+
+        if (args.IsContestantCase)
+        {
+            RevealMoodText = "🏆 INSIDE YOUR BARREL!";
+            RevealAccentHex = "#FDE047";
+            RevealGlowHex = "#D97706";
+        }
+        else if (args.IsTopPrize)
+        {
+            RevealMoodText = "💔 TOP PRIZE ELIMINATED!";
+            RevealAccentHex = "#FCA5A5";
+            RevealGlowHex = "#DC2626";
+        }
+        else if (args.Tier == PrizeTier.High)
+        {
+            RevealMoodText = "😬 OUCH! BIG MONEY GONE!";
+            RevealAccentHex = "#FBBF24";
+            RevealGlowHex = "#B45309";
+        }
+        else
+        {
+            RevealMoodText = "🎉 GREAT PICK! LOW VALUE GONE!";
+            RevealAccentHex = "#6EE7B7";
+            RevealGlowHex = "#2563EB";
+        }
+
+        RevealSequenceId++;
+        IsRevealAnimationVisible = true;
+        CaseRevealStarted?.Invoke(this, args);
+
+        sound?.PlayCaseLatch();
+
+        var cts = new CancellationTokenSource();
+        _revealCts = cts;
+        var token = cts.Token;
+
+        _ = RunRevealTimelineAsync(args, sound, token);
+    }
+
+    public void CancelCaseReveal()
+    {
+        if (_revealCts != null)
+        {
+            try { _revealCts.Cancel(); } catch { }
+            _revealCts.Dispose();
+            _revealCts = null;
+        }
+        IsRevealAnimationVisible = false;
+        CaseRevealCancelled?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task RunRevealTimelineAsync(CaseRevealEventArgs args, IDealSoundService? sound, CancellationToken token)
+    {
+        try
+        {
+            // Fire the reveal sting at the exact moment the briefcase lid finishes opening (~840ms)
+            await Task.Delay(840, token);
+
+            if (args.IsContestantCase)
+            {
+                sound?.PlayGrandWinner();
+            }
+            else if (args.IsTopPrize)
+            {
+                sound?.PlayTopPrizeEliminated();
+            }
+            else if (args.Tier == PrizeTier.High)
+            {
+                sound?.PlayHighReveal();
+            }
+            else
+            {
+                sound?.PlayLowReveal();
+            }
+
+            // Hold for full crowd reading & smooth fade-out (~3.25s after lid opens -> 4.09s total)
+            await Task.Delay(3250, token);
+
+            void FinishOnUi()
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    IsRevealAnimationVisible = false;
+                }
+            }
+
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+            {
+                dispatcher.Invoke(FinishOnUi);
+            }
+            else
+            {
+                FinishOnUi();
+            }
+
+            // If this case ended a live round, ring the Banker phone; if it triggered a Proveout "What If?" offer, play a clean chime (no phone call)
+            if (args.TriggeredBankerCall && !token.IsCancellationRequested)
+            {
+                await Task.Delay(180, token);
+                if (!token.IsCancellationRequested)
+                {
+                    sound?.PlayBankerRing();
+                }
+            }
+            else if (args.TriggeredProveoutOffer && !token.IsCancellationRequested)
+            {
+                await Task.Delay(180, token);
+                if (!token.IsCancellationRequested)
+                {
+                    sound?.PlayOfferReveal();
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Replaced by next case or cancelled by host
+        }
+    }
+
     public void SyncFromEngine(DealGameEngine engine, DealSettings settings, AudienceSceneMode sceneOverride)
     {
         SceneOverride = sceneOverride;
         WelcomeTitle = string.IsNullOrWhiteSpace(settings.WelcomeTitle) ? "DEAL OR NO DEAL" : settings.WelcomeTitle;
-        WelcomeSubtitle = string.IsNullOrWhiteSpace(settings.WelcomeSubtitle) ? "Pick Your Briefcase • Beat The Banker" : settings.WelcomeSubtitle;
+        WelcomeSubtitle = string.IsNullOrWhiteSpace(settings.WelcomeSubtitle) ? "Pick Your Bourbon Barrel • Beat The Banker" : settings.WelcomeSubtitle;
         VenueName = string.IsNullOrWhiteSpace(engine.VenueName) ? settings.VenueName : engine.VenueName;
-        ContestantName = engine.ContestantName;
+        ContestantName = NameFormatting.ProperCase(engine.ContestantName?.Trim() ?? string.Empty);
         ContestantCaseNumber = engine.ContestantCaseNumber;
         StagedCaseNumber = engine.StagedCaseNumber;
         FinalOtherCaseNumber = engine.FinalOtherCase?.CaseNumber;
@@ -164,22 +350,29 @@ public partial class AudienceDisplayViewModel : ObservableObject
         }
 
         // Status banner
+        string dealStr = engine.AcceptedDealAmount.HasValue
+            ? CurrencyFormatter.Format(engine.AcceptedDealAmount.Value, engine.CurrencySymbol)
+            : string.Empty;
+
         StatusBanner = engine.Phase switch
         {
             GamePhase.Ready => "READY TO PLAY",
-            GamePhase.SelectContestantCase => "PICK YOUR PERSONAL CASE",
-            GamePhase.OpenCases => $"ROUND {engine.CurrentRound}  •  OPEN {engine.CasesRemainingToOpenThisRound} {(engine.CasesRemainingToOpenThisRound == 1 ? "CASE" : "CASES")}",
-            GamePhase.CaseStaged => $"OPENING CASE #{engine.StagedCaseNumber}...",
+            GamePhase.SelectContestantCase => "PICK YOUR PERSONAL BARREL",
+            GamePhase.OpenCases => $"ROUND {engine.CurrentRound}  •  OPEN {engine.CasesRemainingToOpenThisRound} {(engine.CasesRemainingToOpenThisRound == 1 ? "BARREL" : "BARRELS")}",
+            GamePhase.CaseStaged => $"OPENING BARREL #{engine.StagedCaseNumber}...",
             GamePhase.BankerCalling => "INCOMING CALL FROM THE BANKER",
             GamePhase.BankerOffer => $"ROUND {engine.CurrentRound}  •  BANKER OFFER",
-            GamePhase.FinalTwoDecision => "FINAL TWO  •  KEEP OR SWAP?",
-            GamePhase.Proveout => "PROVEOUT MODE  •  WHAT IF?",
+            GamePhase.FinalTwoDecision => "FINAL TWO BARRELS  •  KEEP OR SWAP?",
+            GamePhase.Proveout => engine.UnopenedCasesCount == 1
+                ? $"PROVEOUT  •  OPEN YOUR BARREL!  (DEAL TAKEN: {dealStr})"
+                : $"PROVEOUT RD {engine.CurrentRound}  •  OPEN {engine.CasesRemainingToOpenThisRound} {(engine.CasesRemainingToOpenThisRound == 1 ? "BARREL" : "BARRELS")}  •  DEAL TAKEN: {dealStr}",
+            GamePhase.ProveoutOffer => "PROVEOUT  •  IF YOU HAD SAID 'NO DEAL'",
             GamePhase.GameOver => "GAME COMPLETE",
             _ => "DEAL OR NO DEAL"
         };
 
         LastRevealBanner = engine.LastRevealedCaseNumber.HasValue && engine.LastRevealedAmount.HasValue
-            ? $"LAST OPENED: CASE #{engine.LastRevealedCaseNumber} → {CurrencyFormatter.Format(engine.LastRevealedAmount.Value, engine.CurrencySymbol)}"
+            ? $"LAST OPENED: BARREL #{engine.LastRevealedCaseNumber} → {CurrencyFormatter.Format(engine.LastRevealedAmount.Value, engine.CurrencySymbol)}"
             : string.Empty;
 
         FormattedBankerOffer = engine.CurrentBankerOffer.HasValue
@@ -187,21 +380,52 @@ public partial class AudienceDisplayViewModel : ObservableObject
             : CurrencyFormatter.Format(0m, engine.CurrencySymbol);
         BankerMessage = engine.CurrentBankerMessage;
 
+        // Proveout Deal vs Hypothetical Offer comparison
+        if (engine.AcceptedDealAmount.HasValue && engine.CurrentBankerOffer.HasValue)
+        {
+            decimal dealAmt = engine.AcceptedDealAmount.Value;
+            decimal whatIfAmt = engine.CurrentBankerOffer.Value;
+            decimal delta = whatIfAmt - dealAmt;
+            ProveoutDealTakenText = $"DEAL ACCEPTED EARLIER: {CurrencyFormatter.Format(dealAmt, engine.CurrencySymbol)}";
+
+            if (delta > 0)
+            {
+                ProveoutComparisonText = $"WOULD HAVE BEEN {CurrencyFormatter.Format(delta, engine.CurrencySymbol)} HIGHER THAN YOUR DEAL!";
+                ProveoutComparisonColor = "#F87171";
+            }
+            else if (delta < 0)
+            {
+                ProveoutComparisonText = $"GREAT DEAL! YOU BEAT THIS OFFER BY {CurrencyFormatter.Format(Math.Abs(delta), engine.CurrencySymbol)}!";
+                ProveoutComparisonColor = "#34D399";
+            }
+            else
+            {
+                ProveoutComparisonText = "EXACT SAME AMOUNT AS YOUR ACCEPTED DEAL!";
+                ProveoutComparisonColor = "#FDE047";
+            }
+        }
+        else
+        {
+            ProveoutDealTakenText = string.Empty;
+            ProveoutComparisonText = string.Empty;
+            ProveoutComparisonColor = "#FDE047";
+        }
+
         IsStagedBannerVisible = engine.Phase == GamePhase.CaseStaged && engine.StagedCaseNumber.HasValue;
         StagedBannerText = engine.StagedCaseNumber.HasValue
-            ? $"OPENING CASE #{engine.StagedCaseNumber}..."
+            ? $"OPENING BARREL #{engine.StagedCaseNumber}..."
             : string.Empty;
 
-        // Result text
-        string winnerPrefix = string.IsNullOrWhiteSpace(engine.ContestantName)
+        // Result text (preserve intentional mixed-case names such as McLamb and DeaR)
+        string winnerPrefix = string.IsNullOrWhiteSpace(ContestantName)
             ? "CONGRATULATIONS!"
-            : $"CONGRATULATIONS, {engine.ContestantName.ToUpperInvariant()}!";
+            : $"CONGRATULATIONS, {ContestantName}!";
 
         ResultHeadline = engine.Outcome switch
         {
             GameOutcome.DealAccepted => $"DEAL ACCEPTED!  •  {winnerPrefix}",
-            GameOutcome.NoDealSwappedCase => $"SWAPPED CASE!  •  {winnerPrefix}",
-            GameOutcome.NoDealKeptCase => $"KEPT YOUR CASE!  •  {winnerPrefix}",
+            GameOutcome.NoDealSwappedCase => $"SWAPPED BARREL!  •  {winnerPrefix}",
+            GameOutcome.NoDealKeptCase => $"KEPT YOUR BARREL!  •  {winnerPrefix}",
             _ => winnerPrefix
         };
 
@@ -212,8 +436,8 @@ public partial class AudienceDisplayViewModel : ObservableObject
         if (engine.Outcome == GameOutcome.DealAccepted && engine.ContestantCase != null)
         {
             string caseValText = engine.ContestantCase.IsOpened
-                ? $"Your Case #{engine.ContestantCase.CaseNumber} held {CurrencyFormatter.FormatWithLabel(engine.ContestantCase.Amount, engine.ContestantCase.CustomLabel, engine.CurrencySymbol)}"
-                : $"Your Case #{engine.ContestantCase.CaseNumber} is still sealed!";
+                ? $"Your Barrel #{engine.ContestantCase.CaseNumber} held {CurrencyFormatter.FormatWithLabel(engine.ContestantCase.Amount, engine.ContestantCase.CustomLabel, engine.CurrencySymbol)}"
+                : $"Your Barrel #{engine.ContestantCase.CaseNumber} is still sealed!";
             if (engine.ContestantCase.IsOpened && engine.FinalPayout.HasValue)
             {
                 decimal diff = engine.FinalPayout.Value - engine.ContestantCase.Amount;
@@ -232,8 +456,8 @@ public partial class AudienceDisplayViewModel : ObservableObject
         else if (engine.ContestantCase != null)
         {
             ResultSubtext = engine.SwappedFinalCase
-                ? $"You swapped away Case #{engine.ContestantCase.CaseNumber} ({CurrencyFormatter.Format(engine.ContestantCase.Amount, engine.CurrencySymbol)})!"
-                : $"You trusted Case #{engine.ContestantCase.CaseNumber} all the way to the end!";
+                ? $"You swapped away Barrel #{engine.ContestantCase.CaseNumber} ({CurrencyFormatter.Format(engine.ContestantCase.Amount, engine.CurrencySymbol)})!"
+                : $"You trusted Barrel #{engine.ContestantCase.CaseNumber} all the way to the end!";
         }
         else
         {
@@ -248,6 +472,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
                 GamePhase.Ready => AudienceSceneMode.TitleScreen,
                 GamePhase.BankerCalling => AudienceSceneMode.BankerCalling,
                 GamePhase.BankerOffer => AudienceSceneMode.BankerOffer,
+                GamePhase.ProveoutOffer => AudienceSceneMode.ProveoutOffer,
                 GamePhase.GameOver => AudienceSceneMode.FinalResult,
                 _ => AudienceSceneMode.GameBoard
             };
@@ -255,6 +480,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
         IsTitleScreenVisible = EffectiveScene == AudienceSceneMode.TitleScreen;
         IsBankerCallingVisible = EffectiveScene == AudienceSceneMode.BankerCalling;
         IsBankerOfferVisible = EffectiveScene == AudienceSceneMode.BankerOffer;
+        IsProveoutOfferVisible = EffectiveScene == AudienceSceneMode.ProveoutOffer;
         IsFinalTwoVisible = EffectiveScene == AudienceSceneMode.GameBoard && engine.Phase == GamePhase.FinalTwoDecision;
         IsFinalResultVisible = EffectiveScene == AudienceSceneMode.FinalResult;
         IsBlackoutVisible = EffectiveScene == AudienceSceneMode.Blackout;
@@ -274,9 +500,20 @@ public partial class AudienceDisplayViewModel : ObservableObject
             ContestantCaseNumber = ContestantCaseNumber,
             FormattedBankerOffer = FormattedBankerOffer,
             BankerMessage = BankerMessage,
+            ProveoutDealTakenText = ProveoutDealTakenText,
+            ProveoutComparisonText = ProveoutComparisonText,
+            ProveoutComparisonColor = ProveoutComparisonColor,
             ResultHeadline = ResultHeadline,
             FormattedFinalPayout = FormattedFinalPayout,
             ResultSubtext = ResultSubtext,
+            RevealSequenceId = RevealSequenceId,
+            IsRevealAnimationVisible = IsRevealAnimationVisible,
+            RevealCaseNumber = RevealCaseNumber,
+            RevealFormattedAmount = RevealFormattedAmount,
+            RevealCustomLabel = RevealCustomLabel,
+            RevealMoodText = RevealMoodText,
+            RevealIsHighTier = RevealIsHighTier,
+            RevealIsContestantCase = RevealIsContestantCase,
             LowSlots = LowSlots.Select(s => new BroadcastSlotDto
             {
                 DisplayText = s.DisplayText,

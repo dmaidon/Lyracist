@@ -1,4 +1,4 @@
-// Edited on Nov 30, 2026 @ 22:53:00 -> Enrich AboutViewModel with Company, Author, DatabaseNotice, and GPL license metadata matching KnockoutTrivia
+// Edited on Dec 1, 2026 @ 11:49:00 -> Update built-in HelpViewModel for Bourbon Barrels, Animated Barrel Opening, Blackout toggle, Proveout offers, and NameFormatting
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -110,17 +110,17 @@ public partial class HelpViewModel : ObservableObject
         {
             Title = "1. Quick Start for DJs & Hosts",
             AccentColor = "#F59E0B",
-            Summary = "Run a complete live game in under 60 seconds — with total control over PowerPoint.",
+            Summary = "Run a complete live Bourbon Barrel game in under 60 seconds — with total control over PowerPoint.",
             Content =
                 "1. Connect Your Audience Display:\n" +
-                "   • Click '📺 Audience Screen' in the top bar (or open the '📺 Monitors & Casting' tab) to project the 16:9 board to any secondary monitor, projector, Chromecast, Miracast display, or Smart TV browser.\n\n" +
+                "   • Click '📺 Audience Screen' in the top bar (or open the '📺 Monitors & Casting' tab) to project the 16:9 Bourbon Barrel board to any secondary monitor, projector, Chromecast, Miracast display, or Smart TV browser.\n\n" +
                 "2. Pick a Prize Board & Start a Game:\n" +
-                "   • Select any saved dollar board (e.g., Classic $1M TV Show, Bar & Pub Night $100, or Quick 16-Case Blitz) in the '🎮 Game Host' tab.\n" +
-                "   • Enter the Contestant's Name and click '🚀 New Game / Shuffle'.\n\n" +
+                "   • Select any saved dollar board (e.g., Classic $1M TV Show, Bar & Pub Night $100, or Quick 16-Barrel Blitz) in the '🎮 Game Host' tab.\n" +
+                "   • Enter the Contestant's Name (auto-capitalizes properly while preserving names like McLamb, DeaR, and O'Neal) and click '🚀 New Game'.\n\n" +
                 "3. Run the Show:\n" +
-                "   • Step 1: Click the briefcase the contestant picks as their Personal Case.\n" +
-                "   • Step 2: Click cases to open each round. With Suspense Mode ON, clicking a case spotlights it on the TV with a drumroll until you hit '💥 REVEAL'.\n" +
-                "   • Step 3: At the end of each round, the Banker phone rings automatically. Review or edit the suggested offer, add a fun quip, and click '💰 SHOW OFFER ON SCREEN'.\n" +
+                "   • Step 1: Click the Bourbon Barrel the contestant picks as their Personal Barrel.\n" +
+                "   • Step 2: Click barrels to open each round — each barrel plays a 4-second animated oak barrel-head opening sequence with synchronized SFX! (Optionally check '🎭 2-Step Suspense' to spotlight first, then click again or press REVEAL BARREL.)\n" +
+                "   • Step 3: At the end of each round, the Banker phone rings right after the final barrel finishes revealing. Review or edit the suggested offer and click '💰 SHOW OFFER ON SCREEN'.\n" +
                 "   • Step 4: Click '✅ DEAL' or '❌ NO DEAL'. Made a misclick? Hit '↩ Undo' anytime!"
         });
 
@@ -130,13 +130,14 @@ public partial class HelpViewModel : ObservableObject
             AccentColor = "#10B981",
             Summary = "Built specifically for live hosts who need flexibility, drama, and zero mid-show panic.",
             Content =
-                "• Host Peek Mode: Toggle '👁️ Host Peek' to secretly view every unopened case's dollar amount on your Host Console — NEVER revealed on the Audience Display!\n\n" +
-                "• Full Undo Stack: Accidentally clicked Case #12 instead of Case #21? Press '↩ Undo' to step cleanly backward without breaking the board.\n\n" +
-                "• Suspense 2-Step Reveal: Click a case to spotlight 'OPENING CASE #14...' on the big screen while playing a drumroll, then hit 'REVEAL' when the crowd screams.\n\n" +
+                "• Animated Charred-Oak Bourbon Barrels: Every opened barrel zooms onto center stage, pops its clasps, swings its oak lid upward with an amber bourbon glow, and lifts the dollar placard out with synchronized SFX (with a '⏭ Skip Animation' button if you ever want to move faster).\n\n" +
+                "• Host Peek Mode: Toggle '👁️ Host Peek' to secretly view every unopened barrel's dollar amount on your Host Console — NEVER revealed on the Audience Display!\n\n" +
+                "• Full Undo Stack: Accidentally clicked Barrel #12 instead of Barrel #21? Press '↩ Undo' to step cleanly backward without breaking the board.\n\n" +
+                "• Optional 2-Step Suspense Reveal: Leave unchecked for instant 1-click barrel opening, or check '🎭 2-Step Suspense' to spotlight 'OPENING BARREL #14...' with a drumroll until you click the barrel again or press '💥 REVEAL BARREL'.\n\n" +
                 "• Banker Overrides & Anytime Calls: Accept the mathematically calculated Banker offer, nudge +/-10%, match EV, or type ANY custom dollar figure and message. You can also ring the Banker early at any time.\n\n" +
-                "• Scene Switcher: Instantly flip the TV between Auto, Title Marquee, Live Board, Banker Ringing, Offer, Final Result, or Blackout Pause.\n\n" +
-                "• Physical Briefcase Support: Click '📄 Copy Cheat Sheet' to get the shuffled Case # → Dollar Value list for stuffing physical envelopes or briefcases, or swap two cases manually before play begins.\n\n" +
-                "• Proveout ('What If?') Mode: After a contestant takes a DEAL, launch Proveout Mode to open the remaining cases and show the crowd if they beat the Banker!"
+                "• Toggleable TV Scene Switcher: Flip the TV between Auto, Title Marquee, Live Board, Banker Ringing, Offer, Result, or Blackout. Clicking '⬛ Blackout ON' (or any active override) a second time immediately restores the previous screen!\n\n" +
+                "• Physical Barrel Support: Click '📄 Cheat Sheet' to copy the shuffled Barrel # → Dollar Value list, or swap two barrels manually before play begins.\n\n" +
+                "• Proveout ('What If?') Mode: After a contestant takes a DEAL, launch Proveout Mode to open remaining barrels and automatically display 'If you had said No Deal, then your offer would have been $...' after each round (without ringing the Banker phone) plus reveal the contestant's barrel at the end!"
         });
 
         HelpTopics.Add(new HelpTopic

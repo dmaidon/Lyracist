@@ -3297,3 +3297,24 @@ Added Deal or No Deal — Host Edition (DealOrNoDeal.exe) to the Lyracist / PARO
 4. Saved Games, Resume & Venue History (History & Saves Tab):
    - Auto-saves in-progress games and supports manual checkpoints so hosts can resume any interrupted game on the exact round, cases, and offers.
    - Archives every completed game with contestant name, preset, final payout, contestant case value, highest Banker offer, "Beat The Banker" delta, play-by-play event log, editable notes, all-time KPI cards, and 1-click CSV export.
+
+
+================================================================================
+Date: December 1, 2026
+Section: Deal or No Deal — Bourbon Barrel Theme, Animated Reveals, Blackout Toggle, Proveout Offers & Name Capitalization
+================================================================================
+
+[Update Details]
+1. Bourbon Barrel Visual Theme:
+   - Replaced briefcases with charred white-oak Bourbon Barrels (vertical wood staves, blackened-iron hoops, amber bourbon glow, distillery number crests, and matching Bourbon Barrel icon) across the Host Console, Audience Display, and Smart TV BrowserCast board.
+
+2. Animated Barrel Opening Sequence:
+   - Every opened barrel plays a ~4.1-second 60fps animation (center-stage zoom, clasp pop with metallic/whoosh SFX, hinged oak barrel head swing, glowing amber interior, rising dollar value placard, and crowd mood banner) with a 'Skip Animation' button on the Host Console.
+
+3. 1-Click Default Opening, 2-Step Suspense & Toggleable Blackout:
+   - Defaulted to instant 1-click barrel opening; when optional '2-Step Suspense' is enabled, clicking the spotlighted barrel a second time opens it immediately.
+   - Clicking 'Blackout' (or any active manual TV Scene override) a second time toggles it back off and restores the previous screen, with clear red 'Blackout ON' and active scene button highlighting.
+
+4. Proveout Mode 'If You Had Said No Deal' Offers & Smart Name Capitalization:
+   - Proveout mode automatically displays 'If you had said No Deal, then your offer would have been ' after each proveout round with a direct comparison to the accepted deal (no Banker phone call).
+   - Contestant names automatically proper-case via Shared/NameFormatting.cs while preserving mixed-case names and prefixes such as McLamb, DeaR, and O'Neal.
