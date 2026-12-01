@@ -1,4 +1,4 @@
-// Edited on Nov 14, 2026 @ 15:36:30 -> Exclude singers.db alongside lyracist.db from non-trivia databases in TriviaDataService
+// Edited on Nov 30, 2026 @ 22:36:00 -> Exclude dealornodeal.db from non-trivia databases in TriviaDataService
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -49,7 +49,8 @@ public class TriviaDataService : ITriviaDataService
         return fileName.Equals("lyracist.db", StringComparison.OrdinalIgnoreCase) ||
                fileName.StartsWith("lyracist_", StringComparison.OrdinalIgnoreCase) ||
                fileName.Equals("singers.db", StringComparison.OrdinalIgnoreCase) ||
-               fileName.Equals("noartist.db", StringComparison.OrdinalIgnoreCase);
+               fileName.Equals("noartist.db", StringComparison.OrdinalIgnoreCase) ||
+               fileName.Equals("dealornodeal.db", StringComparison.OrdinalIgnoreCase);
     }
 
     public List<string> GetAvailableDatabases()

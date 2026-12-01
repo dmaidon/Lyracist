@@ -1,0 +1,210 @@
+<!-- Created on Nov 30, 2026 @ 23:20:00 -> Multi-Monitor Projection, Chromecast Discovery/Casting, Miracast, and Smart TV BrowserCast Hub -->
+<UserControl x:Class="DealOrNoDeal.Views.DisplayCastView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             mc:Ignorable="d"
+             d:DesignHeight="760" d:DesignWidth="1220"
+             Background="#0B0A0E">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="#14121F" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" BorderBrush="#262238" BorderThickness="1">
+            <Grid>
+                <StackPanel>
+                    <TextBlock Text="📺 MULTI-MONITOR PROJECTION &amp; WIRELESS CASTING" FontSize="17" FontWeight="Black" Foreground="#38BDF8" />
+                    <TextBlock Text="Project the live 16:9 Audience Game Board to one or multiple HDMI monitors, Miracast displays, Google Chromecast TVs, or any Smart TV / tablet browser."
+                               FontSize="11.5" Foreground="#9CA3AF" Margin="0,2,0,0" />
+                </StackPanel>
+                <Border Background="#1F1B2E" CornerRadius="6" Padding="12,5" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding LocalDisplaySummary}" FontSize="12" FontWeight="Bold" Foreground="#10B981" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- 3-Column Display Hub -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.2*" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- COL 0: Physical Monitors & Wireless HDMI / Miracast -->
+            <Border Grid.Column="0" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="🖥️ Connected Monitors &amp; Projectors" FontSize="14" FontWeight="Black" Foreground="#F59E0B" />
+                        <TextBlock Text="Check any combination of monitors to project simultaneously. Per-monitor DPI scaling is automatic."
+                                   FontSize="11" Foreground="#9CA3AF" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    </StackPanel>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Monitors}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#1B182C" BorderBrush="#2E2945" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" />
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DisplayLabel}" FontSize="12.5" FontWeight="Bold" Foreground="White" TextWrapping="Wrap" />
+                                                <TextBlock Text="● PROJECTING LIVE" FontSize="10.5" FontWeight="Black" Foreground="#10B981" Margin="0,2,0,0"
+                                                           Visibility="{Binding IsProjecting, Converter={StaticResource BoolToVis}}" />
+                                            </StackPanel>
+
+                                            <Button Grid.Column="2" Content="Toggle"
+                                                    Command="{Binding DataContext.ToggleSingleMonitorCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Padding="10,4" Margin="8,0,0,0" VerticalAlignment="Center" Cursor="Hand" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                        <UniformGrid Columns="2" Margin="0,0,0,6">
+                            <ui:Button Content="📺 Project Selected" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding ProjectToSelectedMonitorsCommand}" Margin="0,0,4,0" Height="36" />
+                            <ui:Button Content="🛑 Close All Monitors" Appearance="Danger" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding CloseAllLocalDisplaysCommand}" Margin="4,0,0,0" Height="36" />
+                        </UniformGrid>
+                        <UniformGrid Columns="2" Margin="0,0,0,6">
+                            <ui:Button Content="🔍 Identify Monitors" Appearance="Caution" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding IdentifyMonitorsCommand}" Margin="0,0,4,0" Height="34" />
+                            <ui:Button Content="🔄 Refresh List" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding RefreshMonitorsCommand}" Margin="4,0,0,0" Height="34" />
+                        </UniformGrid>
+                        <ui:Button Content="📶 Connect Miracast / Wireless Display (Win+K)" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding OpenMiracastPanelCommand}" HorizontalAlignment="Stretch" Height="34" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- COL 1: Smart TV / Tablet BrowserCast (QR + LAN URL) -->
+            <Border Grid.Column="2" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="🌐 Smart TV &amp; Tablet BrowserCast" FontSize="14" FontWeight="Black" Foreground="#10B981" />
+                        <TextBlock Text="Stream a crisp, real-time native HTML5 Audience Board to any Smart TV, Fire TV, iPad, or second laptop browser on the same Wi-Fi — no cables required!"
+                                   FontSize="11" Foreground="#9CA3AF" TextWrapping="Wrap" Margin="0,3,0,12" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="Server Port:" FontSize="12" Foreground="#D1D5DB" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ui:TextBox Text="{Binding WebCastPort, UpdateSourceTrigger=PropertyChanged}" Width="84" Height="34" Margin="0,0,10,0" />
+                            <ui:Button Appearance="Primary"
+                                       Command="{Binding StartOrToggleWebCastCommand}" Height="34">
+                                <ui:Button.Style>
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource ColoredDjStripButtonStyle}">
+                                        <Setter Property="Content" Value="▶ Start Cast Server" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsWebCastRunning}" Value="True">
+                                                <Setter Property="Content" Value="⏹ Stop Server" />
+                                                <Setter Property="Background" Value="#B91C1C" />
+                                                <Setter Property="BorderBrush" Value="#F87171" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:Button.Style>
+                            </ui:Button>
+                        </StackPanel>
+
+                        <!-- QR Code Display -->
+                        <Border Background="#1B182C" CornerRadius="10" Padding="12" Margin="0,0,0,10"
+                                Visibility="{Binding IsWebCastRunning, Converter={StaticResource BoolToVis}}">
+                            <StackPanel HorizontalAlignment="Center">
+                                <Border Background="White" CornerRadius="8" Padding="8" HorizontalAlignment="Center" Margin="0,0,0,8">
+                                    <Image Source="{Binding WebCastQrImage}" Width="165" Height="165" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                </Border>
+                                <TextBlock Text="Scan with any phone, tablet, or Smart TV camera" FontSize="10.5" Foreground="#9CA3AF" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="HTML5 Live Board URL (Best Quality):" FontSize="11" FontWeight="SemiBold" Foreground="#D1D5DB" Margin="0,0,0,4" />
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Copy" Command="{Binding CopyBoardUrlCommand}" Margin="6,0,0,0" Padding="10,4" Cursor="Hand" />
+                            <ui:TextBox Text="{Binding WebCastBoardUrl, Mode=OneWay}" IsReadOnly="True" Height="32" FontSize="11.5" />
+                        </DockPanel>
+
+                        <TextBlock Text="MJPEG Video Stream URL (Fallback / OBS):" FontSize="11" FontWeight="SemiBold" Foreground="#D1D5DB" Margin="0,0,0,4" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Copy" Command="{Binding CopyMjpegUrlCommand}" Margin="6,0,0,0" Padding="10,4" Cursor="Hand" />
+                            <ui:TextBox Text="{Binding WebCastMjpegUrl, Mode=OneWay}" IsReadOnly="True" Height="32" FontSize="11.5" />
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- COL 2: Google Chromecast / Google TV Casting -->
+            <Border Grid.Column="4" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="📡 Chromecast / Google TV Casting" FontSize="14" FontWeight="Black" Foreground="#A78BFA" />
+                        <TextBlock Text="Discover Chromecast-enabled venue TVs on your Wi-Fi/LAN and cast the live game board wirelessly."
+                                   FontSize="11" Foreground="#9CA3AF" TextWrapping="Wrap" Margin="0,3,0,8" />
+
+                        <ui:Button Content="🔎 Scan Network for Chromecasts" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding ScanChromecastsCommand}" HorizontalAlignment="Stretch" Height="36" />
+                    </StackPanel>
+
+                    <ListBox Grid.Row="1" ItemsSource="{Binding ChromecastDevices}" SelectedItem="{Binding SelectedChromecast, Mode=TwoWay}"
+                             Background="#100E18" BorderBrush="#262238" BorderThickness="1" Padding="6">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#1B182C" CornerRadius="6" Padding="10,7" Margin="0,0,0,5">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" Foreground="White" />
+                                        <TextBlock Text="{Binding Address}" FontSize="11" Foreground="#9CA3AF" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                        <TextBlock Text="{Binding ChromecastStatusText}" FontSize="11" Foreground="#FDE047" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <UniformGrid Columns="2">
+                            <ui:Button Content="📡 Cast to TV" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding CastToSelectedChromecastCommand}" Margin="0,0,4,0" Height="36" />
+                            <ui:Button Content="🛑 Stop Cast" Appearance="Danger" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding StopChromecastCommand}" IsEnabled="{Binding IsChromecastActive}" Margin="4,0,0,0" Height="36" />
+                        </UniformGrid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,186 @@
+<!-- Created on Nov 30, 2026 @ 23:23:00 -> Saved Games & Played History view with stats dashboard, search/filter, resume, notes, and CSV export -->
+<UserControl x:Class="DealOrNoDeal.Views.HistoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             mc:Ignorable="d"
+             d:DesignHeight="760" d:DesignWidth="1220"
+             Background="#0B0A0E">
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- KPI Stats Strip -->
+        <UniformGrid Grid.Row="0" Columns="5" Margin="0,0,0,10">
+            <Border Background="#14121F" BorderBrush="#262238" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,6,0">
+                <StackPanel>
+                    <TextBlock Text="COMPLETED GAMES" FontSize="10" FontWeight="Bold" Foreground="#9CA3AF" />
+                    <TextBlock Text="{Binding TotalCompletedGames}" FontSize="22" FontWeight="Black" Foreground="#10B981" />
+                    <TextBlock Text="{Binding DealsRatioText}" FontSize="10.5" Foreground="#6B7280" />
+                </StackPanel>
+            </Border>
+            <Border Background="#14121F" BorderBrush="#262238" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="3,0">
+                <StackPanel>
+                    <TextBlock Text="SAVED IN-PROGRESS" FontSize="10" FontWeight="Bold" Foreground="#9CA3AF" />
+                    <TextBlock Text="{Binding InProgressSaves}" FontSize="22" FontWeight="Black" Foreground="#38BDF8" />
+                    <TextBlock Text="Ready to resume anytime" FontSize="10.5" Foreground="#6B7280" />
+                </StackPanel>
+            </Border>
+            <Border Background="#14121F" BorderBrush="#262238" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="3,0">
+                <StackPanel>
+                    <TextBlock Text="BIGGEST PAYOUT" FontSize="10" FontWeight="Bold" Foreground="#9CA3AF" />
+                    <TextBlock Text="{Binding BiggestPayoutText}" FontSize="22" FontWeight="Black" Foreground="#FDE047" />
+                    <TextBlock Text="{Binding TopWinnerName}" FontSize="10.5" Foreground="#A78BFA" />
+                </StackPanel>
+            </Border>
+            <Border Background="#14121F" BorderBrush="#262238" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="3,0">
+                <StackPanel>
+                    <TextBlock Text="TOTAL AWARDED" FontSize="10" FontWeight="Bold" Foreground="#9CA3AF" />
+                    <TextBlock Text="{Binding TotalPayoutsText}" FontSize="22" FontWeight="Black" Foreground="#F59E0B" />
+                    <TextBlock Text="Across all saved games" FontSize="10.5" Foreground="#6B7280" />
+                </StackPanel>
+            </Border>
+            <Border Background="#14121F" BorderBrush="#262238" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="6,0,0,0">
+                <StackPanel VerticalAlignment="Center">
+                    <ui:Button Content="📤 Export CSV" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
+                               Command="{Binding ExportCsvCommand}" HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,6" />
+                    <ui:Button Content="🔄 Refresh" Style="{StaticResource ColoredDjStripButtonStyle}"
+                               Command="{Binding RefreshCommand}" HorizontalAlignment="Stretch" Height="30" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Search & Filter Bar -->
+        <Border Grid.Row="1" Background="#14121F" CornerRadius="8" BorderBrush="#262238" BorderThickness="1" Padding="10,8" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:TextBox Grid.Column="0" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                            PlaceholderText="Search by contestant, save title, venue, board preset, or notes..."
+                            Height="34" Margin="0,0,12,0" />
+                <ComboBox Grid.Column="1" SelectedIndex="{Binding FilterIndex, Mode=TwoWay}" Width="210" Height="34">
+                    <ComboBoxItem Content="All Saved &amp; Played Games" />
+                    <ComboBoxItem Content="In-Progress Saves Only" />
+                    <ComboBoxItem Content="Completed Games Only" />
+                </ComboBox>
+            </Grid>
+        </Border>
+
+        <!-- Split Master-Detail -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.35*" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: Saved Games DataGrid -->
+            <Border Grid.Column="0" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="10">
+                <DataGrid ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame, Mode=TwoWay}"
+                          AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                          Background="#100E18" RowBackground="#151221" AlternatingRowBackground="#1A162A"
+                          Foreground="White" BorderBrush="#262238" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="#231F35" HeadersVisibility="Column" FontSize="12.5">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="145" />
+                        <DataGridTextColumn Header="Contestant / Title" Binding="{Binding SaveTitle}" Width="*" />
+                        <DataGridTextColumn Header="Board" Binding="{Binding PresetName}" Width="155" />
+                        <DataGridTextColumn Header="Outcome" Binding="{Binding OutcomeLabel}" Width="145" />
+                        <DataGridTextColumn Header="Payout" Binding="{Binding FinalPayoutFormatted}" Width="95" />
+                        <DataGridTextColumn Header="vs Banker" Binding="{Binding BeatTheBankerLabel}" Width="145" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <!-- RIGHT: Game Inspector & Actions -->
+            <Border Grid.Column="2" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding SelectedGame.SaveTitle, FallbackValue='Select a game to inspect'}"
+                                   FontSize="16" FontWeight="Black" Foreground="#FDE047" TextTrimming="CharacterEllipsis" />
+                        <TextBlock FontSize="11.5" Foreground="#9CA3AF" Margin="0,3,0,0">
+                            <Run Text="Contestant: " />
+                            <Run Text="{Binding SelectedGame.ContestantName, FallbackValue='—'}" Foreground="White" FontWeight="SemiBold" />
+                            <Run Text="  •  Case #" />
+                            <Run Text="{Binding SelectedGame.ContestantCaseNumber, FallbackValue='—'}" Foreground="#F59E0B" FontWeight="Bold" />
+                            <Run Text=" (" />
+                            <Run Text="{Binding SelectedGame.ContestantCaseValueFormatted, FallbackValue='—'}" Foreground="#34D399" FontWeight="Bold" />
+                            <Run Text=")" />
+                        </TextBlock>
+                        <TextBlock FontSize="11.5" Foreground="#9CA3AF" Margin="0,2,0,0">
+                            <Run Text="Final Payout: " />
+                            <Run Text="{Binding SelectedGame.FinalPayoutFormatted, FallbackValue='—'}" Foreground="#FDE047" FontWeight="Black" />
+                            <Run Text="  •  Highest Offer: " />
+                            <Run Text="{Binding SelectedGame.HighestOfferFormatted, FallbackValue='—'}" Foreground="#38BDF8" FontWeight="SemiBold" />
+                        </TextBlock>
+                    </StackPanel>
+
+                    <!-- Action Buttons -->
+                    <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,10">
+                        <ui:Button Content="▶ Resume / Load Game" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding ResumeOrLoadSelectedCommand}" Margin="0,0,4,0" Height="36" />
+                        <ui:Button Content="🗑 Delete Record" Appearance="Danger" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding DeleteSelectedCommand}" Margin="4,0,0,0" Height="36" />
+                    </UniformGrid>
+
+                    <!-- Offer History & Play-by-Play Log -->
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="BANKER OFFER HISTORY" FontSize="11" FontWeight="Black" Foreground="#A78BFA" Margin="0,0,0,5" />
+                            <ItemsControl ItemsSource="{Binding SelectedGameOffers}" Margin="0,0,0,10">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#1B182C" CornerRadius="6" Padding="8,5" Margin="0,0,0,4">
+                                            <Grid>
+                                                <TextBlock Text="{Binding RoundNumber, StringFormat='Round {0}'}" FontSize="11" Foreground="#9CA3AF" HorizontalAlignment="Left" />
+                                                <TextBlock Text="{Binding FormattedOffer}" FontSize="12" FontWeight="Bold" Foreground="#FDE047" HorizontalAlignment="Center" />
+                                                <TextBlock Text="{Binding Decision}" FontSize="11" FontWeight="Bold" Foreground="#10B981" HorizontalAlignment="Right" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="PLAY-BY-PLAY EVENT LOG" FontSize="11" FontWeight="Black" Foreground="#38BDF8" Margin="0,0,0,5" />
+                            <ItemsControl ItemsSource="{Binding SelectedGameEvents}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock FontSize="11" Foreground="#D1D5DB" TextWrapping="Wrap" Margin="0,0,0,3">
+                                            <Run Text="{Binding TimeDisplay, Mode=OneWay}" Foreground="#6B7280" />
+                                            <Run Text="  " />
+                                            <Run Text="{Binding Description, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Notes Editor -->
+                    <StackPanel Grid.Row="3" Margin="0,10,0,0">
+                        <TextBlock Text="Host Notes:" FontSize="11" Foreground="#9CA3AF" Margin="0,0,0,4" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Save Notes" Command="{Binding SaveSelectedNotesCommand}" Margin="6,0,0,0" Padding="10,4" Cursor="Hand" />
+                            <ui:TextBox Text="{Binding SelectedNotes, UpdateSourceTrigger=PropertyChanged}" Height="32" />
+                        </DockPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

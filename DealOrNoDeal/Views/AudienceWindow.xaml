@@ -1,0 +1,441 @@
+<!-- Created on Nov 30, 2026 @ 22:52:00 -> Broadcast-grade 16:9 Audience Display Window for secondary monitors, TVs, and wireless casting -->
+<Window x:Class="DealOrNoDeal.Views.AudienceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        mc:Ignorable="d"
+        Title="Deal or No Deal — Audience Display"
+        Height="720" Width="1280"
+        WindowStartupLocation="Manual"
+        WindowStyle="None"
+        Background="#07060C"
+        Foreground="White"
+        KeyDown="OnWindowKeyDown">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <Grid>
+        <!-- 16:9 Scaled TV Broadcast Canvas -->
+        <Viewbox Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid Width="1920" Height="1080">
+                <Grid.Background>
+                    <RadialGradientBrush Center="0.5,0.28" GradientOrigin="0.5,0.28" RadiusX="0.72" RadiusY="0.72">
+                        <GradientStop Color="#23193A" Offset="0" />
+                        <GradientStop Color="#100C1C" Offset="0.58" />
+                        <GradientStop Color="#06050A" Offset="1" />
+                    </RadialGradientBrush>
+                </Grid.Background>
+
+                <!-- MAIN LIVE GAME BOARD -->
+                <Grid Margin="30,22,30,22">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="96" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="74" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Top Studio Marquee Bar -->
+                    <Border Grid.Row="0" Background="#E6141022" CornerRadius="16" BorderBrush="#F59E0B" BorderThickness="2" Padding="26,10" Margin="0,0,0,16">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Image Source="{StaticResource DealLogo}" Width="44" Height="44" Margin="0,0,14,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <TextBlock Text="{Binding WelcomeTitle}" FontSize="34" FontWeight="Black" Foreground="#FDE047" VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <Border Grid.Column="1" Background="#251C3A" BorderBrush="#F59E0B" BorderThickness="1.5" CornerRadius="24"
+                                    Padding="28,8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding StatusBanner}" FontSize="24" FontWeight="Black" Foreground="#FEF08A" />
+                            </Border>
+
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                <TextBlock Text="{Binding ContestantName}" FontSize="26" FontWeight="Black" Foreground="White" HorizontalAlignment="Right" />
+                                <TextBlock Text="{Binding VenueName}" FontSize="15" FontWeight="SemiBold" Foreground="#A78BFA" HorizontalAlignment="Right" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Center 3-Column Game Board (Low Prizes | Briefcases | High Prizes) -->
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="335" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="335" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- LEFT: LOW-TIER PRIZE COLUMN -->
+                        <ItemsControl Grid.Column="0" ItemsSource="{Binding LowSlots}" Margin="0,0,18,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="9" Margin="0,3" Padding="14,4" BorderThickness="1.5">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background">
+                                                    <Setter.Value>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                            <GradientStop Color="#1D4ED8" Offset="0" />
+                                                            <GradientStop Color="#2563EB" Offset="1" />
+                                                        </LinearGradientBrush>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Setter Property="BorderBrush" Value="#60A5FA" />
+                                                <Setter Property="Opacity" Value="1.0" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEliminated}" Value="True">
+                                                        <Setter Property="Background" Value="#141220" />
+                                                        <Setter Property="BorderBrush" Value="#1F2433" />
+                                                        <Setter Property="Opacity" Value="0.24" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsJustRevealed}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="#EF4444" />
+                                                        <Setter Property="Opacity" Value="0.55" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding DisplayText}" FontSize="24" FontWeight="Black"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="White" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEliminated}" Value="True">
+                                                            <Setter Property="Foreground" Value="#6B7280" />
+                                                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- CENTER: BRIEFCASE STAGE -->
+                        <Grid Grid.Column="1">
+                            <ItemsControl ItemsSource="{Binding Cases}" VerticalAlignment="Center">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding CaseGridColumns}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="9,12,9,8" Height="118">
+                                            <!-- Briefcase Handle -->
+                                            <Border Width="54" Height="14" CornerRadius="6,6,0,0" BorderThickness="3,3,3,0"
+                                                    VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,-9,0,0">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="BorderBrush" Value="#94A3B8" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsContestantCase}" Value="True">
+                                                                <Setter Property="BorderBrush" Value="#FDE047" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsOpened}" Value="True">
+                                                                <Setter Property="Opacity" Value="0.16" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                            </Border>
+
+                                            <!-- Briefcase Body -->
+                                            <Border CornerRadius="12" BorderThickness="2.5">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background">
+                                                            <Setter.Value>
+                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                    <GradientStop Color="#F8FAFC" Offset="0" />
+                                                                    <GradientStop Color="#CBD5E1" Offset="0.52" />
+                                                                    <GradientStop Color="#64748B" Offset="1" />
+                                                                </LinearGradientBrush>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Setter Property="BorderBrush" Value="#E2E8F0" />
+                                                        <Setter Property="Opacity" Value="1.0" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsContestantCase}" Value="True">
+                                                                <Setter Property="Background">
+                                                                    <Setter.Value>
+                                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                            <GradientStop Color="#FEF08A" Offset="0" />
+                                                                            <GradientStop Color="#F59E0B" Offset="0.6" />
+                                                                            <GradientStop Color="#B45309" Offset="1" />
+                                                                        </LinearGradientBrush>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                                <Setter Property="BorderBrush" Value="#FEF9C3" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsStagedForReveal}" Value="True">
+                                                                <Setter Property="Background">
+                                                                    <Setter.Value>
+                                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                            <GradientStop Color="#FCA5A5" Offset="0" />
+                                                                            <GradientStop Color="#DC2626" Offset="0.6" />
+                                                                            <GradientStop Color="#7F1D1D" Offset="1" />
+                                                                        </LinearGradientBrush>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                                <Setter Property="BorderBrush" Value="#FFFFFF" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsOpened}" Value="True">
+                                                                <Setter Property="Background" Value="#141220" />
+                                                                <Setter Property="BorderBrush" Value="#262238" />
+                                                                <Setter Property="Opacity" Value="0.22" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+
+                                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                    <TextBlock Text="{Binding CaseNumber}" FontSize="42" FontWeight="Black" HorizontalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="#0F172A" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsStagedForReveal}" Value="True">
+                                                                        <Setter Property="Foreground" Value="White" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsOpened}" Value="True">
+                                                                        <Setter Property="Foreground" Value="#6B7280" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+
+                                                    <!-- YOUR CASE Badge -->
+                                                    <TextBlock Text="YOUR CASE" FontSize="12" FontWeight="Black" Foreground="#111827" HorizontalAlignment="Center"
+                                                               Visibility="{Binding IsContestantCase, Converter={StaticResource BoolToVis}}" />
+
+                                                    <!-- OPENED VALUE -->
+                                                    <TextBlock Text="{Binding FormattedValue}" FontSize="14" FontWeight="Bold" Foreground="#9CA3AF" HorizontalAlignment="Center"
+                                                               Visibility="{Binding IsOpened, Converter={StaticResource BoolToVis}}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- SUSPENSE STAGED BANNER -->
+                            <Border Visibility="{Binding IsStagedBannerVisible, Converter={StaticResource BoolToVis}}"
+                                    Background="#E8DC2626" BorderBrush="#FEF08A" BorderThickness="3" CornerRadius="16"
+                                    Padding="42,18" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding StagedBannerText}" FontSize="44" FontWeight="Black" Foreground="White" />
+                            </Border>
+
+                            <!-- FINAL TWO SWAP / KEEP BANNER -->
+                            <Border Visibility="{Binding IsFinalTwoVisible, Converter={StaticResource BoolToVis}}"
+                                    Background="#F0161124" BorderBrush="#F59E0B" BorderThickness="3" CornerRadius="20"
+                                    Padding="46,28" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="FINAL TWO CASES" FontSize="24" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" />
+                                    <TextBlock Text="KEEP YOUR CASE OR SWAP?" FontSize="44" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" Margin="0,8,0,14" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Border Background="#B45309" CornerRadius="12" Padding="26,12" Margin="0,0,18,0">
+                                            <TextBlock Text="{Binding ContestantCaseNumber, StringFormat='YOUR CASE #{0}'}" FontSize="26" FontWeight="Black" Foreground="White" />
+                                        </Border>
+                                        <TextBlock Text="VS" FontSize="28" FontWeight="Black" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,18,0" />
+                                        <Border Background="#1D4ED8" CornerRadius="12" Padding="26,12">
+                                            <TextBlock Text="{Binding FinalOtherCaseNumber, StringFormat='BOARD CASE #{0}'}" FontSize="26" FontWeight="Black" Foreground="White" />
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- RIGHT: HIGH-TIER PRIZE COLUMN -->
+                        <ItemsControl Grid.Column="2" ItemsSource="{Binding HighSlots}" Margin="18,0,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="9" Margin="0,3" Padding="14,4" BorderThickness="1.5">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background">
+                                                    <Setter.Value>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                            <GradientStop Color="#B45309" Offset="0" />
+                                                            <GradientStop Color="#F59E0B" Offset="1" />
+                                                        </LinearGradientBrush>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Setter Property="BorderBrush" Value="#FDE047" />
+                                                <Setter Property="Opacity" Value="1.0" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEliminated}" Value="True">
+                                                        <Setter Property="Background" Value="#141220" />
+                                                        <Setter Property="BorderBrush" Value="#1F2433" />
+                                                        <Setter Property="Opacity" Value="0.24" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsJustRevealed}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="#EF4444" />
+                                                        <Setter Property="Opacity" Value="0.55" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding DisplayText}" FontSize="24" FontWeight="Black"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#111827" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEliminated}" Value="True">
+                                                            <Setter Property="Foreground" Value="#6B7280" />
+                                                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+
+                    <!-- Bottom Podium Status Bar -->
+                    <Border Grid.Row="2" Background="#E6141022" CornerRadius="14" BorderBrush="#332C4D" BorderThickness="1.5" Padding="24,0" Margin="0,14,0,0">
+                        <Grid VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="CONTESTANT'S CASE:" FontSize="20" FontWeight="Bold" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <Border Background="#F59E0B" CornerRadius="8" Padding="16,4">
+                                    <TextBlock Text="{Binding ContestantCaseNumber, TargetNullValue='—', StringFormat='#{0}'}" FontSize="24" FontWeight="Black" Foreground="#111827" />
+                                </Border>
+                            </StackPanel>
+
+                            <TextBlock Grid.Column="1" Text="{Binding LastRevealBanner}" FontSize="24" FontWeight="Black"
+                                       Foreground="#FDE047" HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Column="2" Text="PAROLE Software • Deal or No Deal" FontSize="15" Foreground="#6B7280" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- OVERLAY 1: TITLE / WELCOME SCREEN -->
+                <Grid Visibility="{Binding IsTitleScreenVisible, Converter={StaticResource BoolToVis}}">
+                    <Grid.Background>
+                        <RadialGradientBrush Center="0.5,0.4" RadiusX="0.7" RadiusY="0.7">
+                            <GradientStop Color="#2B1D46" Offset="0" />
+                            <GradientStop Color="#0B0912" Offset="0.85" />
+                        </RadialGradientBrush>
+                    </Grid.Background>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Image Source="{StaticResource DealLogo}" Width="168" Height="168" Margin="0,0,0,22" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <TextBlock Text="{Binding VenueName}" FontSize="30" FontWeight="Bold" Foreground="#A78BFA" HorizontalAlignment="Center" Margin="0,0,0,12" />
+                        <Border BorderBrush="#F59E0B" BorderThickness="4" CornerRadius="22" Padding="64,24" Background="#CC161124">
+                            <TextBlock Text="{Binding WelcomeTitle}" FontSize="96" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="{Binding WelcomeSubtitle}" FontSize="36" FontWeight="SemiBold" Foreground="#E5E7EB" HorizontalAlignment="Center" Margin="0,28,0,0" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- OVERLAY 2: BANKER CALLING -->
+                <Grid Visibility="{Binding IsBankerCallingVisible, Converter={StaticResource BoolToVis}}" Background="#EB0A0712">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Border Background="#7F1D1D" BorderBrush="#F87171" BorderThickness="2" CornerRadius="999" Padding="34,10" HorizontalAlignment="Center" Margin="0,0,0,26">
+                            <TextBlock Text="INCOMING CALL" FontSize="28" FontWeight="Black" Foreground="#FEF08A" />
+                        </Border>
+                        <TextBlock Text="📞 THE BANKER IS CALLING..." FontSize="82" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+                        <TextBlock Text="Stand by for the Banker's next offer!" FontSize="34" FontWeight="SemiBold" Foreground="#D1D5DB" HorizontalAlignment="Center" Margin="0,24,0,0" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- OVERLAY 3: BANKER OFFER -->
+                <Grid Visibility="{Binding IsBankerOfferVisible, Converter={StaticResource BoolToVis}}" Background="#EE090710">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="1500">
+                        <TextBlock Text="THE BANKER OFFERS" FontSize="36" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" Margin="0,0,0,14" />
+                        <Border Background="#1B152C" BorderBrush="#FDE047" BorderThickness="4" CornerRadius="26" Padding="88,28" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding FormattedBankerOffer}" FontSize="124" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="{Binding BankerMessage}" FontSize="32" FontWeight="SemiBold" Foreground="#E5E7EB" TextWrapping="Wrap"
+                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,28,0,42" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Border Background="#047857" BorderBrush="#6EE7B7" BorderThickness="3" CornerRadius="16" Padding="64,18" Margin="0,0,40,0">
+                                <TextBlock Text="DEAL" FontSize="48" FontWeight="Black" Foreground="White" />
+                            </Border>
+                            <Border Background="#B91C1C" BorderBrush="#FCA5A5" BorderThickness="3" CornerRadius="16" Padding="54,18">
+                                <TextBlock Text="NO DEAL" FontSize="48" FontWeight="Black" Foreground="White" />
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <!-- OVERLAY 4: FINAL RESULT / CELEBRATION -->
+                <Grid Visibility="{Binding IsFinalResultVisible, Converter={StaticResource BoolToVis}}">
+                    <Grid.Background>
+                        <RadialGradientBrush Center="0.5,0.4" RadiusX="0.72" RadiusY="0.72">
+                            <GradientStop Color="#3B2608" Offset="0" />
+                            <GradientStop Color="#0A0810" Offset="0.85" />
+                        </RadialGradientBrush>
+                    </Grid.Background>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="1560">
+                        <TextBlock Text="🏆" FontSize="92" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                        <TextBlock Text="{Binding ResultHeadline}" FontSize="40" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" TextAlignment="Center" />
+                        <Border Background="#CC1A1308" BorderBrush="#FDE047" BorderThickness="4" CornerRadius="26" Padding="96,26" Margin="0,24,0,28" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding FormattedFinalPayout}" FontSize="132" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="{Binding ResultSubtext}" FontSize="34" FontWeight="SemiBold" Foreground="#F3F4F6" TextWrapping="Wrap"
+                                   TextAlignment="Center" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- OVERLAY 5: BLACKOUT / PAUSE -->
+                <Grid Visibility="{Binding IsBlackoutVisible, Converter={StaticResource BoolToVis}}" Background="Black" />
+            </Grid>
+        </Viewbox>
+
+        <!-- Subtle Hover Window Controls for DJ -->
+        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Opacity="0.14">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Opacity" Value="1.0" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal" Background="#33000000">
+                <Button Width="36" Height="28" Background="#44000000" BorderThickness="0" Click="OnMinimizeClick" Cursor="Hand" ToolTip="Minimize">
+                    <ui:SymbolIcon Symbol="Subtract16" Foreground="#9CA3AF" />
+                </Button>
+                <Button Width="36" Height="28" Background="#44000000" BorderThickness="0" Click="OnToggleFullscreenClick" Cursor="Hand" ToolTip="Toggle Fullscreen (F11)">
+                    <ui:SymbolIcon Symbol="Maximize16" Foreground="#9CA3AF" />
+                </Button>
+                <Button Width="36" Height="28" Background="#77EF4444" BorderThickness="0" Click="OnCloseClick" Cursor="Hand" ToolTip="Close Display Window (Esc)">
+                    <ui:SymbolIcon Symbol="Dismiss16" Foreground="White" />
+                </Button>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

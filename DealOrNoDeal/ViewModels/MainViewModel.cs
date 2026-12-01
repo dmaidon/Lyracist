@@ -1,0 +1,372 @@
+// Edited on Nov 30, 2026 @ 22:53:00 -> Enrich AboutViewModel with Company, Author, DatabaseNotice, and GPL license metadata matching KnockoutTrivia
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DealOrNoDeal.Models;
+using DealOrNoDeal.Services;
+using Lyracist.Shared;
+
+namespace DealOrNoDeal.ViewModels;
+
+public partial class SettingsViewModel : ObservableObject
+{
+    private readonly IDealDatabaseService _db;
+    private readonly DealSettings _settings;
+    private readonly Action<DealSettings> _onSettingsApplied;
+    private readonly Action<string> _notify;
+
+    [ObservableProperty] private string _hostName;
+    [ObservableProperty] private string _venueName;
+    [ObservableProperty] private string _welcomeTitle;
+    [ObservableProperty] private string _welcomeSubtitle;
+    [ObservableProperty] private int _bankerPersonalityIndex;
+    [ObservableProperty] private bool _suspenseRevealMode;
+    [ObservableProperty] private bool _allowSwapAtFinalTwo;
+    [ObservableProperty] private bool _autoSaveInProgress;
+    [ObservableProperty] private bool _enableSoundEffects;
+    [ObservableProperty] private double _soundVolume;
+    [ObservableProperty] private bool _showExpectedValueToHost;
+    [ObservableProperty] private bool _autoOpenAudienceDisplay;
+    [ObservableProperty] private int _webCastPort;
+
+    public string DatabasePath => _db.DatabasePath;
+
+    public SettingsViewModel(
+        IDealDatabaseService db,
+        DealSettings settings,
+        Action<DealSettings> onSettingsApplied,
+        Action<string> notify)
+    {
+        _db = db;
+        _settings = settings;
+        _onSettingsApplied = onSettingsApplied;
+        _notify = notify;
+
+        _hostName = settings.HostName;
+        _venueName = settings.VenueName;
+        _welcomeTitle = settings.WelcomeTitle;
+        _welcomeSubtitle = settings.WelcomeSubtitle;
+        _bankerPersonalityIndex = (int)settings.BankerPersonality;
+        _suspenseRevealMode = settings.SuspenseRevealMode;
+        _allowSwapAtFinalTwo = settings.AllowSwapAtFinalTwo;
+        _autoSaveInProgress = settings.AutoSaveInProgress;
+        _enableSoundEffects = settings.EnableSoundEffects;
+        _soundVolume = settings.SoundVolume;
+        _showExpectedValueToHost = settings.ShowExpectedValueToHost;
+        _autoOpenAudienceDisplay = settings.AutoOpenAudienceDisplay;
+        _webCastPort = settings.WebCastPort;
+    }
+
+    [RelayCommand]
+    private void SaveSettings()
+    {
+        _settings.HostName = string.IsNullOrWhiteSpace(HostName) ? "Guest DJ" : HostName.Trim();
+        _settings.VenueName = VenueName?.Trim() ?? string.Empty;
+        _settings.WelcomeTitle = string.IsNullOrWhiteSpace(WelcomeTitle) ? "DEAL OR NO DEAL" : WelcomeTitle.Trim();
+        _settings.WelcomeSubtitle = WelcomeSubtitle?.Trim() ?? string.Empty;
+        _settings.BankerPersonality = (BankerPersonality)Math.Clamp(BankerPersonalityIndex, 0, 3);
+        _settings.SuspenseRevealMode = SuspenseRevealMode;
+        _settings.AllowSwapAtFinalTwo = AllowSwapAtFinalTwo;
+        _settings.AutoSaveInProgress = AutoSaveInProgress;
+        _settings.EnableSoundEffects = EnableSoundEffects;
+        _settings.SoundVolume = Math.Clamp(SoundVolume, 0.0, 1.0);
+        _settings.ShowExpectedValueToHost = ShowExpectedValueToHost;
+        _settings.AutoOpenAudienceDisplay = AutoOpenAudienceDisplay;
+        _settings.WebCastPort = WebCastPort is >= 1024 and <= 65535 ? WebCastPort : 8088;
+
+        _db.SaveSettings(_settings);
+        _onSettingsApplied(_settings);
+        _notify("Settings saved to database and applied live.");
+    }
+
+    [RelayCommand]
+    private void OpenDataFolder()
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(_db.DatabasePath);
+            if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
+            {
+                Process.Start(new ProcessStartInfo { FileName = dir, UseShellExecute = true });
+            }
+        }
+        catch { }
+    }
+}
+
+public partial class HelpViewModel : ObservableObject
+{
+    public ObservableCollection<HelpTopic> HelpTopics { get; } = [];
+
+    [ObservableProperty]
+    private HelpTopic? _selectedTopic;
+
+    public HelpViewModel()
+    {
+        HelpTopics.Add(new HelpTopic
+        {
+            Title = "1. Quick Start for DJs & Hosts",
+            AccentColor = "#F59E0B",
+            Summary = "Run a complete live game in under 60 seconds — with total control over PowerPoint.",
+            Content =
+                "1. Connect Your Audience Display:\n" +
+                "   • Click '📺 Audience Screen' in the top bar (or open the '📺 Monitors & Casting' tab) to project the 16:9 board to any secondary monitor, projector, Chromecast, Miracast display, or Smart TV browser.\n\n" +
+                "2. Pick a Prize Board & Start a Game:\n" +
+                "   • Select any saved dollar board (e.g., Classic $1M TV Show, Bar & Pub Night $100, or Quick 16-Case Blitz) in the '🎮 Game Host' tab.\n" +
+                "   • Enter the Contestant's Name and click '🚀 New Game / Shuffle'.\n\n" +
+                "3. Run the Show:\n" +
+                "   • Step 1: Click the briefcase the contestant picks as their Personal Case.\n" +
+                "   • Step 2: Click cases to open each round. With Suspense Mode ON, clicking a case spotlights it on the TV with a drumroll until you hit '💥 REVEAL'.\n" +
+                "   • Step 3: At the end of each round, the Banker phone rings automatically. Review or edit the suggested offer, add a fun quip, and click '💰 SHOW OFFER ON SCREEN'.\n" +
+                "   • Step 4: Click '✅ DEAL' or '❌ NO DEAL'. Made a misclick? Hit '↩ Undo' anytime!"
+        });
+
+        HelpTopics.Add(new HelpTopic
+        {
+            Title = "2. DJ Control Advantages Over PowerPoint",
+            AccentColor = "#10B981",
+            Summary = "Built specifically for live hosts who need flexibility, drama, and zero mid-show panic.",
+            Content =
+                "• Host Peek Mode: Toggle '👁️ Host Peek' to secretly view every unopened case's dollar amount on your Host Console — NEVER revealed on the Audience Display!\n\n" +
+                "• Full Undo Stack: Accidentally clicked Case #12 instead of Case #21? Press '↩ Undo' to step cleanly backward without breaking the board.\n\n" +
+                "• Suspense 2-Step Reveal: Click a case to spotlight 'OPENING CASE #14...' on the big screen while playing a drumroll, then hit 'REVEAL' when the crowd screams.\n\n" +
+                "• Banker Overrides & Anytime Calls: Accept the mathematically calculated Banker offer, nudge +/-10%, match EV, or type ANY custom dollar figure and message. You can also ring the Banker early at any time.\n\n" +
+                "• Scene Switcher: Instantly flip the TV between Auto, Title Marquee, Live Board, Banker Ringing, Offer, Final Result, or Blackout Pause.\n\n" +
+                "• Physical Briefcase Support: Click '📄 Copy Cheat Sheet' to get the shuffled Case # → Dollar Value list for stuffing physical envelopes or briefcases, or swap two cases manually before play begins.\n\n" +
+                "• Proveout ('What If?') Mode: After a contestant takes a DEAL, launch Proveout Mode to open the remaining cases and show the crowd if they beat the Banker!"
+        });
+
+        HelpTopics.Add(new HelpTopic
+        {
+            Title = "3. Customizing & Saving Dollar Amounts",
+            AccentColor = "#38BDF8",
+            Summary = "Configure dollar boards once and reuse them across every venue night.",
+            Content =
+                "• Open the '💵 Prize Boards' tab to view, create, duplicate, or edit prize boards stored in SQLite (Data\\dealornodeal.db).\n\n" +
+                "• Adjustable Board Sizes: Add or remove slots in pairs from 6 up to 26 cases (12, 16, 20, and 26 are ideal for bars and events).\n\n" +
+                "• Non-Cash & Bar-Tab Prizes: Each slot supports both a numeric Dollar Amount (used by the Banker AI) and an optional Custom Label (e.g., 'Free Drink', 'Bar Tab', 'VIP Table').\n\n" +
+                "• One-Click Top-Prize Scaling: Enter a new top prize (e.g., $250 or $500) and click 'Scale Board' to proportionally scale every slot instantly.\n\n" +
+                "• Default Board Persistence: Click '⭐ Set as Default' so your preferred dollar amounts load automatically from game to game."
+        });
+
+        HelpTopics.Add(new HelpTopic
+        {
+            Title = "4. Multi-Monitor & Wireless Casting",
+            AccentColor = "#A78BFA",
+            Summary = "Connect multiple HDMI monitors, Miracast TVs, Chromecasts, or any Smart TV browser.",
+            Content =
+                "• Multiple Local Monitors: Check one or more monitors in '📺 Monitors & Casting' and click 'Project to Selected'. Use '🔍 Identify Monitors' to flash Monitor 1 / 2 / 3 overlays on every screen.\n\n" +
+                "• Smart TV / Tablet BrowserCast: Start the built-in Web Cast Server (default port 8088, so it never conflicts with Lyracist on 8080). Scan the QR code or open http://<your-ip>:8088/board on any Smart TV, Fire TV, iPad, or second laptop browser for a crisp native fullscreen board!\n\n" +
+                "• Chromecast: Click '🔎 Scan Network' to discover Google Cast TVs on your Wi-Fi/LAN and cast the live board directly.\n\n" +
+                "• Miracast / Wireless HDMI: Click 'Open Windows Cast (Win+K)' to connect a Miracast receiver; once Windows extends to it, click 'Refresh Monitors' and project directly."
+        });
+
+        HelpTopics.Add(new HelpTopic
+        {
+            Title = "5. Saving, Resuming & Game History",
+            AccentColor = "#EC4899",
+            Summary = "Never lose a game mid-round and track every payout across your venue.",
+            Content =
+                "• Auto-Save & Manual Save: Every move automatically checkpoints to SQLite (when Auto-Save is enabled), and you can click '💾 Save Game' anytime.\n\n" +
+                "• Resume Mid-Game: Open '🗂️ History & Saves', pick any In-Progress game, and click '▶ Resume / Load Game' to pick up on the exact round, cases, and offers where you left off.\n\n" +
+                "• Beat The Banker Stats & CSV Export: Review every completed game's contestant, payout, highest Banker offer, play-by-play log, and export everything to CSV for venue accounting."
+        });
+
+        SelectedTopic = HelpTopics[0];
+    }
+}
+
+public partial class AboutViewModel : ObservableObject
+{
+    public string AppTitle => "Deal or No Deal — Host Edition";
+    public string CompanyText => $"{Globals.CompanyName}  •  Created by {Globals.AuthorName}";
+    public string VersionText
+    {
+        get
+        {
+            var ver = Assembly.GetExecutingAssembly().GetName().Version;
+            return ver != null ? $"Version {ver.Major}.{ver.Minor}.{ver.Build}" : "Version 1.0.0";
+        }
+    }
+    public string CopyrightText => Globals.Copyright;
+    public string DatabaseNotice =>
+        "All prize board presets, custom dollar amounts, saved in-progress games, completed history, and venue settings are stored locally in Data\\dealornodeal.db (SQLite) inside the unified Lyracist suite directory — keeping your boards and history ready from show to show.";
+    public string DescriptionText =>
+        "A professional WPF + FluentUI live game-show hosting console built for DJs, KJs, pubs, and live event hosts as part of the Lyracist / PAROLE Software entertainment suite. Engineered to replace brittle PowerPoint decks with full SQLite prize-board persistence, lossless game saving & resuming, intelligent Banker AI with instant DJ overrides, multi-monitor projection, Chromecast, Miracast, and Smart TV BrowserCast.";
+}
+
+public partial class MainViewModel : ObservableObject
+{
+    private readonly DealDisplayManager _displayManager;
+    private readonly DealSettings _settings;
+
+    public GameHostViewModel GameHostVM { get; }
+    public PrizeBoardEditorViewModel PrizeBoardVM { get; }
+    public DisplayCastViewModel DisplayCastVM { get; }
+    public HistoryViewModel HistoryVM { get; }
+    public SettingsViewModel SettingsVM { get; }
+    public HelpViewModel HelpVM { get; }
+    public AboutViewModel AboutVM { get; }
+
+    [ObservableProperty]
+    private object _currentView;
+
+    [ObservableProperty]
+    private string _activeTabTitle = "Live Game Host Console";
+
+    [ObservableProperty]
+    private string _statusNotification = "Ready — Select a prize board and launch your show!";
+
+    [ObservableProperty]
+    private bool _isAudienceDisplayOpen;
+
+    [ObservableProperty]
+    private bool _isHostTabActive = true;
+
+    [ObservableProperty]
+    private bool _isPrizeTabActive;
+
+    [ObservableProperty]
+    private bool _isDisplayTabActive;
+
+    [ObservableProperty]
+    private bool _isHistoryTabActive;
+
+    [ObservableProperty]
+    private bool _isSettingsTabActive;
+
+    [ObservableProperty]
+    private bool _isHelpTabActive;
+
+    [ObservableProperty]
+    private bool _isAboutTabActive;
+
+    public MainViewModel(
+        DealDisplayManager displayManager,
+        DealSettings settings,
+        GameHostViewModel gameHostVM,
+        PrizeBoardEditorViewModel prizeBoardVM,
+        DisplayCastViewModel displayCastVM,
+        HistoryViewModel historyVM,
+        SettingsViewModel settingsVM,
+        HelpViewModel helpVM,
+        AboutViewModel aboutVM)
+    {
+        _displayManager = displayManager;
+        _settings = settings;
+        GameHostVM = gameHostVM;
+        PrizeBoardVM = prizeBoardVM;
+        DisplayCastVM = displayCastVM;
+        HistoryVM = historyVM;
+        SettingsVM = settingsVM;
+        HelpVM = helpVM;
+        AboutVM = aboutVM;
+
+        _currentView = GameHostVM;
+        _displayManager.DisplayStateChanged += (_, _) =>
+        {
+            IsAudienceDisplayOpen = _displayManager.HasActiveLocalDisplays || _displayManager.IsWebCastRunning || _displayManager.IsChromecastActive;
+        };
+    }
+
+    public void Notify(string message)
+    {
+        StatusNotification = $"{DateTime.Now:HH:mm:ss}  •  {message}";
+    }
+
+    [RelayCommand]
+    private void ToggleAudienceDisplay()
+    {
+        if (_displayManager.HasActiveLocalDisplays)
+        {
+            _displayManager.CloseAllLocalDisplays();
+            Notify("Closed local Audience Display screen(s).");
+        }
+        else
+        {
+            int opened = _displayManager.OpenSelectedMonitors(_settings.SelectedMonitorDeviceNames);
+            Notify(opened > 0
+                ? $"Audience Display opened on {opened} {(opened == 1 ? "monitor" : "monitors")}."
+                : "No monitors detected.");
+        }
+    }
+
+    [RelayCommand]
+    public void NavigateToHost()
+    {
+        ClearActiveTabs();
+        IsHostTabActive = true;
+        ActiveTabTitle = "Live Game Host Console";
+        CurrentView = GameHostVM;
+    }
+
+    [RelayCommand]
+    private void NavigateToPrizes()
+    {
+        ClearActiveTabs();
+        IsPrizeTabActive = true;
+        ActiveTabTitle = "Prize Board & Dollar Amount Editor";
+        CurrentView = PrizeBoardVM;
+    }
+
+    [RelayCommand]
+    private void NavigateToDisplay()
+    {
+        ClearActiveTabs();
+        IsDisplayTabActive = true;
+        ActiveTabTitle = "Multi-Monitor Projection & Wireless Casting";
+        DisplayCastVM.RefreshMonitors();
+        CurrentView = DisplayCastVM;
+    }
+
+    [RelayCommand]
+    private void NavigateToHistory()
+    {
+        ClearActiveTabs();
+        IsHistoryTabActive = true;
+        ActiveTabTitle = "Saved Games & Played History";
+        HistoryVM.Refresh();
+        CurrentView = HistoryVM;
+    }
+
+    [RelayCommand]
+    private void NavigateToSettings()
+    {
+        ClearActiveTabs();
+        IsSettingsTabActive = true;
+        ActiveTabTitle = "DJ, Venue & Game Settings";
+        CurrentView = SettingsVM;
+    }
+
+    [RelayCommand]
+    private void NavigateToHelp()
+    {
+        ClearActiveTabs();
+        IsHelpTabActive = true;
+        ActiveTabTitle = "DJ & Host Guide";
+        CurrentView = HelpVM;
+    }
+
+    [RelayCommand]
+    private void NavigateToAbout()
+    {
+        ClearActiveTabs();
+        IsAboutTabActive = true;
+        ActiveTabTitle = "About Deal or No Deal — Host Edition";
+        CurrentView = AboutVM;
+    }
+
+    private void ClearActiveTabs()
+    {
+        IsHostTabActive = false;
+        IsPrizeTabActive = false;
+        IsDisplayTabActive = false;
+        IsHistoryTabActive = false;
+        IsSettingsTabActive = false;
+        IsHelpTabActive = false;
+        IsAboutTabActive = false;
+    }
+}

@@ -1,0 +1,564 @@
+<!-- Created on Nov 30, 2026 @ 23:16:00 -> FluentUI Live Game Host Console with interactive briefcases, Host Peek, Suspense reveal, Banker override desk, Scene switcher, and SFX soundboard -->
+<UserControl x:Class="DealOrNoDeal.Views.GameHostView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             mc:Ignorable="d"
+             d:DesignHeight="760" d:DesignWidth="1280"
+             Background="#0B0A0E">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <!-- Top Game Setup & Quick Controls Strip -->
+            <RowDefinition Height="Auto" />
+            <!-- Audience Scene Override Strip -->
+            <RowDefinition Height="Auto" />
+            <!-- Main 3-Column Console: Prize Ladders | Briefcases | Banker Desk -->
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ROW 0: Game Setup & Quick Actions -->
+        <Border Grid.Row="0" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="12,10" Margin="0,0,0,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Contestant Name -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Contestant:" FontSize="12" FontWeight="SemiBold" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ui:TextBox Text="{Binding ContestantName, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="Player name..."
+                                Width="165" Height="34" />
+                </StackPanel>
+
+                <!-- Prize Board Preset Picker -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Board:" FontSize="12" FontWeight="SemiBold" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ComboBox ItemsSource="{Binding AvailablePresets}"
+                              SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
+                              DisplayMemberPath="Name"
+                              Width="250" Height="34" />
+                </StackPanel>
+
+                <!-- Primary Action Buttons -->
+                <WrapPanel Grid.Column="2" VerticalAlignment="Center">
+                    <ui:Button Content="🚀 New Game" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                               Command="{Binding StartNewGameCommand}" Height="34" Margin="0,0,6,0" />
+                    <ui:Button Content="💾 Save Game" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
+                               Command="{Binding SaveGameNowCommand}" Height="34" Margin="0,0,6,0" />
+                    <ui:Button Content="↩ Undo" Appearance="Caution" Style="{StaticResource ColoredDjStripButtonStyle}"
+                               Command="{Binding UndoLastActionCommand}" IsEnabled="{Binding CanUndo}" Height="34" Margin="0,0,6,0" />
+                    <ui:Button Content="📄 Cheat Sheet" Style="{StaticResource ColoredDjStripButtonStyle}"
+                               Command="{Binding CopyCaseCheatSheetCommand}" Height="34"
+                               ToolTip="Copy shuffled Case # → Dollar Amount list to clipboard for stuffing physical briefcases/envelopes" />
+                </WrapPanel>
+
+                <!-- Host Toggles -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox Content="👁️ Host Peek" IsChecked="{Binding HostPeekEnabled}"
+                              Foreground="#FDE047" FontWeight="Bold" FontSize="12" Margin="8,0,12,0" VerticalAlignment="Center"
+                              ToolTip="Privately preview secret dollar amounts inside unopened cases on THIS console only (never shown on Audience Display)." />
+                    <CheckBox Content="🎭 Suspense Mode" IsChecked="{Binding SuspenseModeEnabled}"
+                              Foreground="#38BDF8" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"
+                              ToolTip="2-step reveal: clicking a case highlights it with drumroll until you click REVEAL." />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ROW 1: Audience Display Scene Switcher + Live Phase Indicator -->
+        <Border Grid.Row="1" Background="#12101C" CornerRadius="8" BorderBrush="#241F36" BorderThickness="1" Padding="12,7" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="📺 TV SCENE:" FontSize="11" FontWeight="Black" Foreground="#A78BFA" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <Button Content="Auto" Command="{Binding SetSceneModeCommand}" CommandParameter="Auto" Margin="0,0,4,0" Padding="9,3" FontSize="11" Cursor="Hand" />
+                    <Button Content="🎬 Title" Command="{Binding SetSceneModeCommand}" CommandParameter="TitleScreen" Margin="0,0,4,0" Padding="9,3" FontSize="11" Cursor="Hand" />
+                    <Button Content="💼 Board" Command="{Binding SetSceneModeCommand}" CommandParameter="GameBoard" Margin="0,0,4,0" Padding="9,3" FontSize="11" Cursor="Hand" />
+                    <Button Content="📞 Ringing" Command="{Binding SetSceneModeCommand}" CommandParameter="BankerCalling" Margin="0,0,4,0" Padding="9,3" FontSize="11" Cursor="Hand" />
+                    <Button Content="💰 Offer" Command="{Binding SetSceneModeCommand}" CommandParameter="BankerOffer" Margin="0,0,4,0" Padding="9,3" FontSize="11" Cursor="Hand" />
+                    <Button Content="🏆 Result" Command="{Binding SetSceneModeCommand}" CommandParameter="FinalResult" Margin="0,0,4,0" Padding="9,3" FontSize="11" Cursor="Hand" />
+                    <Button Content="⬛ Blackout" Command="{Binding SetSceneModeCommand}" CommandParameter="Blackout" Padding="9,3" FontSize="11" Cursor="Hand" />
+                </StackPanel>
+
+                <TextBlock Grid.Column="1" Text="{Binding PhaseBanner}" FontSize="14" FontWeight="Black" Foreground="#FDE047"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0" />
+
+                <TextBlock Grid.Column="2" Text="{Binding RoundInfo}" FontSize="12" FontWeight="SemiBold" Foreground="#9CA3AF"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <!-- ROW 2: Main 3-Column Play Area -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <!-- Left: Compact Remaining Prize Ladders (Low + High side-by-side) -->
+                <ColumnDefinition Width="260" MinWidth="220" />
+                <!-- Center: Interactive Briefcases Grid + Action Banners -->
+                <ColumnDefinition Width="*" MinWidth="420" />
+                <!-- Right: Banker Control Desk + Soundboard + Logs -->
+                <ColumnDefinition Width="345" MinWidth="310" />
+            </Grid.ColumnDefinitions>
+
+            <!-- COLUMN 0: Prize Board Tracker -->
+            <Border Grid.Column="0" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="10" Margin="0,0,8,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="💵 PRIZE BOARD" FontSize="13" FontWeight="Black" Foreground="#F59E0B" Margin="0,0,0,8" />
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="6" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Low Tier -->
+                        <ItemsControl Grid.Column="0" ItemsSource="{Binding LowSlots}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="5" Margin="0,1.5" Padding="4,2" BorderThickness="1">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#1D4ED8" />
+                                                <Setter Property="BorderBrush" Value="#60A5FA" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEliminated}" Value="True">
+                                                        <Setter Property="Background" Value="#12101B" />
+                                                        <Setter Property="BorderBrush" Value="#1F2433" />
+                                                        <Setter Property="Opacity" Value="0.30" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding DisplayText}" FontSize="11.5" FontWeight="Bold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="White" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEliminated}" Value="True">
+                                                            <Setter Property="Foreground" Value="#6B7280" />
+                                                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- High Tier -->
+                        <ItemsControl Grid.Column="2" ItemsSource="{Binding HighSlots}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="5" Margin="0,1.5" Padding="4,2" BorderThickness="1">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#D97706" />
+                                                <Setter Property="BorderBrush" Value="#FDE047" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEliminated}" Value="True">
+                                                        <Setter Property="Background" Value="#12101B" />
+                                                        <Setter Property="BorderBrush" Value="#1F2433" />
+                                                        <Setter Property="Opacity" Value="0.30" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding DisplayText}" FontSize="11.5" FontWeight="Bold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#111827" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEliminated}" Value="True">
+                                                            <Setter Property="Foreground" Value="#6B7280" />
+                                                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- COLUMN 1: Interactive Briefcases Stage -->
+            <Border Grid.Column="1" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="12" Margin="0,0,8,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Dynamic Contextual Action Strip (Staged Reveal / Final Two / Proveout / Manual Swap) -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                        <!-- Suspense Staged Reveal Prompt -->
+                        <Border Visibility="{Binding IsCaseStaged, Converter={StaticResource BoolToVis}}"
+                                Background="#3B1219" BorderBrush="#EF4444" BorderThickness="2" CornerRadius="10" Padding="12,10" Margin="0,0,0,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding StagedCaseLabel, StringFormat='🎭 SPOTLIGHTING {0} ON AUDIENCE SCREEN!'}"
+                                               FontSize="14" FontWeight="Black" Foreground="#FEF08A" />
+                                    <TextBlock Text="Build crowd suspense on the mic, then click Reveal to open the case!"
+                                               FontSize="11" Foreground="#FCA5A5" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <ui:Button Content="💥 REVEAL CASE" Appearance="Danger" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                               Command="{Binding RevealStagedCaseCommand}" Height="36" Margin="0,0,6,0" />
+                                    <ui:Button Content="✖ Cancel" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                               Command="{Binding CancelStagedCaseCommand}" Height="36" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Final Two Keep / Swap Bar -->
+                        <Border Visibility="{Binding IsFinalTwoPhase, Converter={StaticResource BoolToVis}}"
+                                Background="#2B1F0A" BorderBrush="#F59E0B" BorderThickness="2" CornerRadius="10" Padding="12,10" Margin="0,0,0,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="🔥 FINAL TWO CASES DECISION" FontSize="14" FontWeight="Black" Foreground="#FDE047" />
+                                    <TextBlock Text="Ask the contestant: keep their personal case or swap with the last case on stage?"
+                                               FontSize="11" Foreground="#FDE68A" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <ui:Button Content="{Binding KeepCaseButtonText}" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                               Command="{Binding KeepContestantCaseCommand}" Height="36" Margin="0,0,8,0" />
+                                    <ui:Button Content="{Binding SwapCaseButtonText}" Appearance="Caution" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                               Command="{Binding SwapToOtherCaseCommand}" Height="36" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Post-Deal Proveout & Reveal Contestant Case Strip -->
+                        <WrapPanel Margin="0,0,0,4">
+                            <ui:Button Content="🔍 Reveal Contestant's Case Now" Appearance="Caution" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding RevealContestantCaseNowCommand}"
+                                       Visibility="{Binding CanRevealContestantCase, Converter={StaticResource BoolToVis}}"
+                                       Height="34" Margin="0,0,8,4" />
+                            <ui:Button Content="🎬 Start Proveout Mode (What If?)" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding StartProveoutCommand}"
+                                       Visibility="{Binding CanStartProveout, Converter={StaticResource BoolToVis}}"
+                                       Height="34" Margin="0,0,8,4" />
+                        </WrapPanel>
+
+                        <!-- Pre-Game Manual Case Swap (for DJs matching physical cases) -->
+                        <Border Visibility="{Binding CanManualSwapBeforeStart, Converter={StaticResource BoolToVis}}"
+                                Background="#191628" BorderBrush="#2E2846" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,4">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Optional Physical-Case Swap (before start): Swap #" FontSize="11" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <ui:TextBox Text="{Binding SwapCaseAInput, UpdateSourceTrigger=PropertyChanged}" Width="48" Height="28" Margin="0,0,6,0" />
+                                <TextBlock Text="with #" FontSize="11" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <ui:TextBox Text="{Binding SwapCaseBInput, UpdateSourceTrigger=PropertyChanged}" Width="48" Height="28" Margin="0,0,8,0" />
+                                <ui:Button Content="Swap" Style="{StaticResource ColoredDjStripButtonStyle}" Command="{Binding SwapManualCasesCommand}" Height="28" Padding="10,2" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Briefcases Grid -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Cases}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="{Binding CaseGridColumns}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.ClickBriefcaseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Margin="4" MinHeight="74" Cursor="Hand" BorderThickness="0" Background="Transparent" Padding="0">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="CaseBorder" CornerRadius="9" BorderThickness="2" Padding="4,6">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background">
+                                                                <Setter.Value>
+                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                        <GradientStop Color="#E2E8F0" Offset="0" />
+                                                                        <GradientStop Color="#94A3B8" Offset="1" />
+                                                                    </LinearGradientBrush>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Setter Property="BorderBrush" Value="#CBD5E1" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsContestantCase}" Value="True">
+                                                                    <Setter Property="Background">
+                                                                        <Setter.Value>
+                                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                                <GradientStop Color="#FEF08A" Offset="0" />
+                                                                                <GradientStop Color="#D97706" Offset="1" />
+                                                                            </LinearGradientBrush>
+                                                                        </Setter.Value>
+                                                                    </Setter>
+                                                                    <Setter Property="BorderBrush" Value="#FEF9C3" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsStagedForReveal}" Value="True">
+                                                                    <Setter Property="Background" Value="#DC2626" />
+                                                                    <Setter Property="BorderBrush" Value="#FEF08A" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsOpened}" Value="True">
+                                                                    <Setter Property="Background" Value="#181625" />
+                                                                    <Setter Property="BorderBrush" Value="#262238" />
+                                                                    <Setter Property="Opacity" Value="0.45" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+
+                                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                        <TextBlock Text="{Binding CaseNumber}" FontSize="22" FontWeight="Black" HorizontalAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="#0F172A" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsStagedForReveal}" Value="True">
+                                                                            <Setter Property="Foreground" Value="White" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsOpened}" Value="True">
+                                                                            <Setter Property="Foreground" Value="#6B7280" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+
+                                                        <TextBlock Text="CONTESTANT" FontSize="9" FontWeight="Black" Foreground="#111827" HorizontalAlignment="Center"
+                                                                   Visibility="{Binding IsContestantCase, Converter={StaticResource BoolToVis}}" />
+
+                                                        <!-- Value when Opened -->
+                                                        <TextBlock Text="{Binding FormattedValue}" FontSize="11" FontWeight="Bold" Foreground="#9CA3AF" HorizontalAlignment="Center"
+                                                                   Visibility="{Binding IsOpened, Converter={StaticResource BoolToVis}}" />
+
+                                                        <!-- Secret Value when Host Peek is enabled on UNOPENED cases -->
+                                                        <Border CornerRadius="4" Padding="4,1" Margin="0,2,0,0" Background="#CC111827">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <MultiDataTrigger>
+                                                                            <MultiDataTrigger.Conditions>
+                                                                                <Condition Binding="{Binding DataContext.HostPeekEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                                                                                <Condition Binding="{Binding IsOpened}" Value="False" />
+                                                                            </MultiDataTrigger.Conditions>
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </MultiDataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <TextBlock Text="{Binding FormattedValue}" FontSize="10.5" FontWeight="Bold" Foreground="#FDE047" HorizontalAlignment="Center" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="CaseBorder" Property="BorderBrush" Value="#38BDF8" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- Bottom Host Bar: Contestant Case + Notes -->
+                    <Border Grid.Row="2" Background="#191628" CornerRadius="8" Padding="10,7" Margin="0,8,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                                <TextBlock Text="CONTESTANT CASE:" FontSize="11" FontWeight="Bold" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <Border Background="#F59E0B" CornerRadius="5" Padding="10,2">
+                                    <TextBlock Text="{Binding ContestantCaseLabel}" FontSize="13" FontWeight="Black" Foreground="#111827" />
+                                </Border>
+                            </StackPanel>
+                            <ui:TextBox Grid.Column="1" Text="{Binding GameNotes, UpdateSourceTrigger=PropertyChanged}"
+                                        PlaceholderText="Optional host notes saved with this game (e.g., table #, promo night, bar tab prize)..."
+                                        Height="30" FontSize="11.5" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- COLUMN 2: Banker Desk, Overrides, Soundboard & Play-by-Play -->
+            <Border Grid.Column="2" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="🏦 THE BANKER'S DESK" FontSize="14" FontWeight="Black" Foreground="#F59E0B" Margin="0,0,0,8" />
+
+                        <!-- Live Board Math KPI Grid -->
+                        <UniformGrid Columns="2" Margin="0,0,0,10">
+                            <Border Background="#1B172B" CornerRadius="7" Padding="8,6" Margin="0,0,4,4"
+                                    Visibility="{Binding ShowExpectedValue, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <TextBlock Text="EXPECTED VALUE (EV)" FontSize="9.5" FontWeight="Bold" Foreground="#9CA3AF" />
+                                    <TextBlock Text="{Binding ExpectedValueText}" FontSize="15" FontWeight="Black" Foreground="#38BDF8" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#1B172B" CornerRadius="7" Padding="8,6" Margin="4,0,0,4">
+                                <StackPanel>
+                                    <TextBlock Text="AI SUGGESTED OFFER" FontSize="9.5" FontWeight="Bold" Foreground="#9CA3AF" />
+                                    <TextBlock Text="{Binding SuggestedOfferText}" FontSize="15" FontWeight="Black" Foreground="#FDE047" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#1B172B" CornerRadius="7" Padding="8,6" Margin="0,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="TOP PRIZE LEFT" FontSize="9.5" FontWeight="Bold" Foreground="#9CA3AF" />
+                                    <TextBlock Text="{Binding TopRemainingText}" FontSize="14" FontWeight="Bold" Foreground="#10B981" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#1B172B" CornerRadius="7" Padding="8,6" Margin="4,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="LOWEST LEFT" FontSize="9.5" FontWeight="Bold" Foreground="#9CA3AF" />
+                                    <TextBlock Text="{Binding LowRemainingText}" FontSize="14" FontWeight="Bold" Foreground="#E5E7EB" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- Call Banker Anytime -->
+                        <ui:Button Content="📞 Ring Banker Phone Now" Appearance="Caution" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding TriggerBankerCallNowCommand}" IsEnabled="{Binding CanTriggerBankerNow}"
+                                   HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,10" />
+
+                        <!-- Custom Banker Offer Editor -->
+                        <Border Background="#1A1629" BorderBrush="#342C52" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="CUSTOM BANKER OFFER OVERRIDE" FontSize="10.5" FontWeight="Black" Foreground="#A78BFA" Margin="0,0,0,6" />
+                                <ui:TextBox Text="{Binding CustomOfferInput, UpdateSourceTrigger=PropertyChanged}"
+                                            PlaceholderText="Enter offer amount..."
+                                            FontSize="16" FontWeight="Bold" Height="36" Margin="0,0,0,6" />
+
+                                <!-- Quick Nudge Buttons -->
+                                <UniformGrid Columns="3" Margin="0,0,0,8">
+                                    <Button Content="-10%" Command="{Binding NudgeOfferDownCommand}" Margin="0,0,3,0" Height="26" FontSize="11" Cursor="Hand" />
+                                    <Button Content="Match EV" Command="{Binding MatchExpectedValueOfferCommand}" Margin="3,0" Height="26" FontSize="11" Cursor="Hand" />
+                                    <Button Content="+10%" Command="{Binding NudgeOfferUpCommand}" Margin="3,0,0,0" Height="26" FontSize="11" Cursor="Hand" />
+                                </UniformGrid>
+
+                                <TextBlock Text="Banker Message / Quip (shown on TV):" FontSize="10.5" Foreground="#9CA3AF" Margin="0,0,0,4" />
+                                <ui:TextBox Text="{Binding BankerMessageInput, UpdateSourceTrigger=PropertyChanged}"
+                                            TextWrapping="Wrap" Height="52" FontSize="11.5" Margin="0,0,0,8" />
+
+                                <ui:Button Content="💰 SHOW OFFER ON AUDIENCE SCREEN" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                           Command="{Binding ShowBankerOfferCommand}" HorizontalAlignment="Stretch" Height="38" Margin="0,0,0,8" />
+
+                                <!-- DEAL / NO DEAL Decision Buttons -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:Button Grid.Column="0" Content="✅ DEAL!" Appearance="Success" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                               Command="{Binding AcceptDealCommand}" IsEnabled="{Binding IsBankerOfferActive}"
+                                               HorizontalAlignment="Stretch" Height="40" FontSize="14" FontWeight="Black" />
+                                    <ui:Button Grid.Column="2" Content="❌ NO DEAL!" Appearance="Danger" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                               Command="{Binding RejectDealCommand}" IsEnabled="{Binding IsBankerOfferActive}"
+                                               HorizontalAlignment="Stretch" Height="40" FontSize="14" FontWeight="Black" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- DJ Quick SFX Soundboard -->
+                        <Border Background="#1A1629" BorderBrush="#2E2846" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="🔊 DJ SOUNDBOARD" FontSize="11" FontWeight="Black" Foreground="#38BDF8" VerticalAlignment="Center" />
+                                    <CheckBox Content="SFX On" IsChecked="{Binding IsSoundEnabled}" HorizontalAlignment="Right" FontSize="11" />
+                                </Grid>
+                                <UniformGrid Columns="3" Margin="0,0,0,6">
+                                    <Button Content="📞 Ring" Command="{Binding SfxPhoneRingCommand}" Margin="0,0,3,3" Height="28" FontSize="11" Cursor="Hand" />
+                                    <Button Content="🥁 Roll" Command="{Binding SfxDrumrollCommand}" Margin="3,0,3,3" Height="28" FontSize="11" Cursor="Hand" />
+                                    <Button Content="🎉 Win" Command="{Binding SfxFanfareCommand}" Margin="3,0,0,3" Height="28" FontSize="11" Cursor="Hand" />
+                                    <Button Content="😬 Groan" Command="{Binding SfxGroanCommand}" Margin="0,3,3,0" Height="28" FontSize="11" Cursor="Hand" />
+                                    <Button Content="🔥 No Deal" Command="{Binding SfxNoDealCommand}" Margin="3,3,3,0" Height="28" FontSize="11" Cursor="Hand" />
+                                    <Slider Minimum="0" Maximum="1" Value="{Binding SoundVolume}" VerticalAlignment="Center" Margin="4,3,0,0" ToolTip="Master SFX Volume" />
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Offer History & Event Log -->
+                        <TextBlock Text="📜 BANKER OFFERS &amp; MOVE LOG" FontSize="11" FontWeight="Black" Foreground="#9CA3AF" Margin="0,0,0,4" />
+                        <ItemsControl ItemsSource="{Binding OfferHistory}" Margin="0,0,0,6">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#1A172A" CornerRadius="5" Padding="8,4" Margin="0,0,0,3">
+                                        <Grid>
+                                            <TextBlock Text="{Binding RoundNumber, StringFormat='Rd {0}:'}" FontSize="11" Foreground="#9CA3AF" HorizontalAlignment="Left" />
+                                            <TextBlock Text="{Binding FormattedOffer}" FontSize="12" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding Decision}" FontSize="11" FontWeight="Bold" Foreground="#34D399" HorizontalAlignment="Right" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Background="#100E18" CornerRadius="6" Padding="8" MaxHeight="160">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding EventLog}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock FontSize="10.5" Foreground="#D1D5DB" TextWrapping="Wrap" Margin="0,0,0,3">
+                                                <Run Text="{Binding TimeDisplay, Mode=OneWay}" Foreground="#6B7280" />
+                                                <Run Text="  " />
+                                                <Run Text="{Binding Description, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

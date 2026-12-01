@@ -1,4 +1,4 @@
-<!-- Edited on Nov 27, 2026 @ 13:08:30 -> Link Shared/PromoPrintUtility.cs into KSRotation -->
+<!-- Edited on Nov 30, 2026 @ 23:12:00 -> Update NuGet packages to latest compatible versions -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -66,12 +66,12 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="FlashCap" Version="1.12.0" />
+    <PackageReference Include="FlashCap" Version="1.13.0" />
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
     <PackageReference Include="MaterialDesignThemes" Version="5.4.0" />
-    <PackageReference Include="QRCoder" Version="1.8.1" />
-    <PackageReference Include="SkiaSharp" Version="4.153.1" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.153.1" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="SkiaSharp" Version="4.158.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.158.0" />
   </ItemGroup>
 
   <ItemGroup>

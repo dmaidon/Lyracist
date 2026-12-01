@@ -1,0 +1,171 @@
+<!-- Created on Nov 30, 2026 @ 23:18:00 -> Prize Board Editor view for configuring, scaling, labeling, and storing reusable dollar boards in SQLite -->
+<UserControl x:Class="DealOrNoDeal.Views.PrizeBoardEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             mc:Ignorable="d"
+             d:DesignHeight="760" d:DesignWidth="1220"
+             Background="#0B0A0E">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="#14121F" CornerRadius="10" Padding="14,10" Margin="0,0,0,12" BorderBrush="#262238" BorderThickness="1">
+            <Grid>
+                <StackPanel>
+                    <TextBlock Text="💵 PRIZE BOARDS &amp; DOLLAR AMOUNT CONFIGURATION" FontSize="17" FontWeight="Black" Foreground="#F59E0B" />
+                    <TextBlock Text="Customize dollar amounts, bar-tab labels, board sizes (6–26 cases), and round schedules. Stored in SQLite and persisted across games."
+                               FontSize="11.5" Foreground="#9CA3AF" Margin="0,2,0,0" />
+                </StackPanel>
+                <Border Background="#1F1B2E" CornerRadius="6" Padding="12,5" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding SlotCountSummary}" FontSize="12.5" FontWeight="Bold" Foreground="#FDE047" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Split View: Presets List | Slot Editor -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="330" MinWidth="260" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: Saved Presets -->
+            <Border Grid.Column="0" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="SAVED PRIZE BOARDS" FontSize="12" FontWeight="Black" Foreground="#A78BFA" Margin="0,0,0,8" />
+
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
+                             Background="Transparent" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#1B182B" BorderBrush="#2E2945" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,6">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Background="#065F46" CornerRadius="4" Padding="6,1" Margin="6,0,0,0"
+                                                    Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="DEFAULT" FontSize="9.5" FontWeight="Black" Foreground="#6EE7B7" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding SummaryLabel}" FontSize="11" Foreground="#FDE047" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <UniformGrid Grid.Row="2" Columns="2" Margin="0,10,0,0">
+                        <ui:Button Content="+ New Board" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding CreateNewPresetCommand}" Margin="0,0,4,4" Height="34" />
+                        <ui:Button Content="📋 Duplicate" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding DuplicateSelectedPresetCommand}" Margin="4,0,0,4" Height="34" />
+                        <ui:Button Content="⭐ Set Default" Appearance="Caution" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding SetAsDefaultCommand}" Margin="0,4,4,0" Height="34" />
+                        <ui:Button Content="🗑 Delete" Appearance="Danger" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding DeleteSelectedPresetCommand}" Margin="4,4,0,0" Height="34" />
+                    </UniformGrid>
+                </Grid>
+            </Border>
+
+            <!-- RIGHT: Selected Board Editor -->
+            <Border Grid.Column="2" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Metadata Fields -->
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="95" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="1.5*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Board Name" FontSize="11" FontWeight="SemiBold" Foreground="#9CA3AF" Margin="0,0,0,4" />
+                            <ui:TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" Height="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Currency" FontSize="11" FontWeight="SemiBold" Foreground="#9CA3AF" Margin="0,0,0,4" />
+                            <ui:TextBox Text="{Binding EditCurrencySymbol, UpdateSourceTrigger=PropertyChanged}" Height="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Round Pick Schedule (comma-separated)" FontSize="11" FontWeight="SemiBold" Foreground="#9CA3AF" Margin="0,0,0,4" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Auto" Command="{Binding ResetRoundScheduleCommand}" Margin="4,0,0,0" Padding="8,0" Height="34" Cursor="Hand" />
+                                <ui:TextBox Text="{Binding EditRoundScheduleText, UpdateSourceTrigger=PropertyChanged}" Height="34" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Quick Sizing & Proportional Scaling Tools -->
+                    <Border Grid.Row="1" Background="#1B172C" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="+2 Cases" Command="{Binding AddTwoSlotsCommand}" Margin="0,0,6,0" Padding="10,4" Cursor="Hand" />
+                                <Button Content="-2 Cases" Command="{Binding RemoveTwoSlotsCommand}" Margin="0,0,6,0" Padding="10,4" Cursor="Hand" />
+                                <Button Content="⇅ Sort Low→High" Command="{Binding SortAscendingCommand}" Padding="10,4" Cursor="Hand" />
+                            </StackPanel>
+
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock Text="Quick Scale Top Prize to:" FontSize="11.5" Foreground="#D1D5DB" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <ui:TextBox Text="{Binding ScaleTopPrizeInput, UpdateSourceTrigger=PropertyChanged}" Width="95" Height="30" Margin="0,0,6,0" />
+                                <ui:Button Content="Scale All" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                           Command="{Binding ScaleBoardToTopPrizeCommand}" Height="30" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Editable Dollar Amounts DataGrid -->
+                    <DataGrid Grid.Row="2" ItemsSource="{Binding EditableSlots}" AutoGenerateColumns="False"
+                              CanUserAddRows="False" CanUserDeleteRows="False"
+                              Background="#100E18" RowBackground="#151221" AlternatingRowBackground="#1A162A"
+                              Foreground="White" BorderBrush="#262238" GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="#231F35" HeadersVisibility="Column" FontSize="13">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="#" Binding="{Binding SlotNumber}" IsReadOnly="True" Width="48" />
+                            <DataGridTextColumn Header="Column Tier" Binding="{Binding TierLabel}" IsReadOnly="True" Width="125" />
+                            <DataGridTextColumn Header="Dollar Amount (Numeric)" Binding="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" Width="180" />
+                            <DataGridTextColumn Header="Optional Custom Prize Label (e.g., Free Drink, Bar Tab, Gift Card)" Binding="{Binding CustomLabel, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Bottom Save / Launch Bar -->
+                    <Grid Grid.Row="3" Margin="0,12,0,0">
+                        <CheckBox Content="Use as default board for future games" IsChecked="{Binding EditIsDefault}"
+                                  Foreground="#E5E7EB" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <ui:Button Content="💾 Save Prize Board" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding SavePresetCommand}" Height="38" Margin="0,0,10,0" />
+                            <ui:Button Content="🚀 Save &amp; Launch New Game" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding SaveAndLaunchGameCommand}" Height="38" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,75 @@
+<!-- Edited on Nov 30, 2026 @ 23:12:00 -> Update NuGet packages to latest compatible versions -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Company>PAROLE Software</Company>
+    <Copyright>Copyright © 2026 PAROLE Software</Copyright>
+    <Title>Deal or No Deal — Host Edition</Title>
+    <Product>Deal or No Deal — Host Edition</Product>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <Version>1.0.0</Version>
+    <PackageVersion>1.0.0</PackageVersion>
+    <AssemblyVersion>26.11.30.1</AssemblyVersion>
+    <FileVersion>26.11.30.1</FileVersion>
+    <Authors>Dennis N. Maidon</Authors>
+    <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
+    <BaseOutputPath>C:\VB26\Release\Lyracist</BaseOutputPath>
+    <PackageIcon>dond_128.png</PackageIcon>
+    <PackageTags>deal-or-no-deal; pub-games; dj-games; game-show</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\dond_128.png" />
+    <Resource Include="Assets\dond.ico" />
+    <Content Include="Assets\dond.ico" />
+    <None Include="Assets\dond_128.png">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Include="..\Shared\Themes\DarkVenueButtons.xaml" Link="Themes\DarkVenueButtons.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\Globals.cs" Link="Shared\Globals.cs" />
+    <Compile Include="..\Shared\MonitorInfo.cs" Link="Shared\MonitorInfo.cs" />
+    <Compile Include="..\Shared\MonitorDpiHelper.cs" Link="Shared\MonitorDpiHelper.cs" />
+    <Compile Include="..\Shared\MonitorEnumerator.cs" Link="Shared\MonitorEnumerator.cs" />
+    <Compile Include="..\Shared\WindowPositioner.cs" Link="Shared\WindowPositioner.cs" />
+    <Compile Include="..\Shared\TextBoxSelectionHelper.cs" Link="Shared\TextBoxSelectionHelper.cs" />
+    <Compile Include="..\Shared\SingleInstanceHelper.cs" Link="Shared\SingleInstanceHelper.cs" />
+    <Compile Include="..\Shared\LocalNetworkHelper.cs" Link="Shared\LocalNetworkHelper.cs" />
+    <Compile Include="..\Shared\AtomicJsonFile.cs" Link="Shared\AtomicJsonFile.cs" />
+    <Compile Include="..\Shared\DisplayTarget.cs" Link="Shared\DisplayTarget.cs" />
+    <Compile Include="..\Shared\ICaptureSource.cs" Link="Shared\ICaptureSource.cs" />
+    <Compile Include="..\Shared\IRotationRenderer.cs" Link="Shared\IRotationRenderer.cs" />
+    <Compile Include="..\Shared\RotationRenderer.cs" Link="Shared\RotationRenderer.cs" />
+    <Compile Include="..\Shared\MiracastController.cs" Link="Shared\MiracastController.cs" />
+    <Compile Include="..\Shared\ChromecastDiscoveryService.cs" Link="Shared\ChromecastDiscoveryService.cs" />
+    <Compile Include="..\Shared\ChromecastSender.cs" Link="Shared\ChromecastSender.cs" />
+    <Compile Include="..\Shared\BrowserCastServer.cs" Link="Shared\BrowserCastServer.cs" />
+    <Compile Include="..\Shared\BrowserCastDiscoveryService.cs" Link="Shared\BrowserCastDiscoveryService.cs" />
+    <Compile Include="..\Shared\ICastingService.cs" Link="Shared\ICastingService.cs" />
+    <Compile Include="..\Shared\CastingService.cs" Link="Shared\CastingService.cs" />
+  </ItemGroup>
+
+</Project>

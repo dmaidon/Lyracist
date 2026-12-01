@@ -3263,3 +3263,37 @@ Renamed the tab from 'Karaoke Settings' to 'Scaryoke Settings' to clarify its de
      * Any connected display monitor (Monitor 1, Monitor 2, etc.) discovered by the system.
    - Automatically positions the audience overlay onto the selected monitor upon wheel launch and restores default placement when the wheel is closed.
    - Includes a live '🎃 Open Scaryoke Wheel' test button to verify placement, physics, and projection.
+
+
+================================================================================
+Date: November 30, 2026
+Section: Deal or No Deal — Host Edition (Standalone WPF + FluentUI Game Show)
+================================================================================
+
+[Update Details]
+Added Deal or No Deal — Host Edition (DealOrNoDeal.exe) to the Lyracist / PAROLE Software entertainment suite, giving DJs and live venue hosts a dedicated, broadcast-grade game-show hosting console with far greater control than PowerPoint decks.
+
+1. Live Game Host Console (Game Host Tab):
+   - Full-control DJ stage deck featuring interactive briefcases (6 to 26 cases), live Low/High prize ladders, contestant name & notes, and instant New Game / Shuffle powered by cryptographically fair shuffling.
+   - Host Peek Mode: Privately reveals unopened briefcase dollar amounts on the Host Console only — never shown on the public Audience Display.
+   - Suspense 2-Step Reveal Mode: Clicking a briefcase spotlights "OPENING CASE #X..." on the Audience Screen with a drumroll sound effect until the host clicks REVEAL CASE.
+   - Full Undo Stack: Undo any misclicked briefcase, offer, or decision cleanly without disrupting the live show.
+   - Banker Desk & Overrides: Real-time Expected Value (EV), Top/Low remaining stats, 4 Banker AI personalities (Stingy, Classic TV, Generous, Wildcard), instant +/-10% and Match EV nudges, custom dollar offer & Banker message input, and an anytime "Ring Banker Phone Now" trigger.
+   - Audience TV Scene Switcher: Override the big screen at any moment between Auto, Title Marquee, Live Game Board, Banker Calling, Banker Offer, Final Result, and Blackout Pause.
+   - Final Two Keep-or-Swap & Post-Deal Proveout ("What If?") Mode: Offer classic Swap/Keep decisions at the final two cases, or play out remaining cases after a DEAL to reveal what was inside the contestant's briefcase.
+   - Physical Briefcase Support & SFX Soundboard: Copy a formatted Case Packing Cheat Sheet for physical briefcases/envelopes, swap cases manually before play begins, and trigger synthesized SFX (Phone Ring, Drumroll, Win Fanfare, Groan, No Deal) with master mute and volume control.
+
+2. Configurable Prize Boards & SQLite Persistence (Prize Boards Tab):
+   - Stores all prize board presets, saved games, and settings in SQLite (Data\dealornodeal.db).
+   - Ships with 4 built-in templates (Classic 26-Case TV .01-,000,000, Bar & Pub Night .01-, Quick 16-Case Pub Blitz -, and High-Roller Event -,000).
+   - Supports full Create, Edit, Duplicate, Delete, and Set Default persistence from game to game, customizable currency symbols, optional non-cash/bar-tab labels per slot, custom round schedules, 6-26 case sizing, and 1-click proportional scaling to any target top prize.
+
+3. Multi-Monitor Projection & Wireless Casting (Monitors & Casting Tab):
+   - Project the 16:9 broadcast Audience Display to one or multiple connected HDMI/DP/projector monitors simultaneously with per-monitor DPI scaling and 2.5-second "Identify Monitors" flash overlays.
+   - Google Chromecast / Google TV: Discover Cast devices on the LAN via mDNS and cast the live board wirelessly.
+   - Smart TV / Tablet BrowserCast: Built-in HTTP server (default port 8088, avoiding conflict with Lyracist on 8080) providing a crisp fullscreen HTML5 live board (/board), MJPEG capture feed (/mjpeg), and scannable QR code for Smart TVs, Fire TVs, iPads, and secondary laptops.
+   - Miracast: One-click shortcut to Windows Wireless Display discovery (Win+K).
+
+4. Saved Games, Resume & Venue History (History & Saves Tab):
+   - Auto-saves in-progress games and supports manual checkpoints so hosts can resume any interrupted game on the exact round, cases, and offers.
+   - Archives every completed game with contestant name, preset, final payout, contestant case value, highest Banker offer, "Beat The Banker" delta, play-by-play event log, editable notes, all-time KPI cards, and 1-click CSV export.

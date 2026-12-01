@@ -1,0 +1,604 @@
+// Created on Nov 30, 2026 @ 22:58:00 -> Host Console ViewModel controlling live gameplay, suspense reveals, Banker overrides, soundboard, and auto-saving
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Linq;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DealOrNoDeal.Models;
+using DealOrNoDeal.Services;
+
+namespace DealOrNoDeal.ViewModels;
+
+public partial class GameHostViewModel : ObservableObject
+{
+    private readonly DealGameEngine _engine;
+    private readonly IDealDatabaseService _db;
+    private readonly IDealSoundService _sound;
+    private readonly AudienceDisplayViewModel _audienceVm;
+    private readonly Action<string> _notify;
+    private readonly Action _onHistoryChanged;
+    private DealSettings _settings;
+
+    public ObservableCollection<PrizeBoardPreset> AvailablePresets { get; } = [];
+    public ObservableCollection<PrizeSlot> LowSlots { get; } = [];
+    public ObservableCollection<PrizeSlot> HighSlots { get; } = [];
+    public ObservableCollection<BriefcaseItem> Cases { get; } = [];
+    public ObservableCollection<BankerOfferRecord> OfferHistory { get; } = [];
+    public ObservableCollection<GameEventEntry> EventLog { get; } = [];
+
+    [ObservableProperty]
+    private PrizeBoardPreset? _selectedPreset;
+
+    [ObservableProperty]
+    private string _contestantName = string.Empty;
+
+    [ObservableProperty]
+    private string _gameNotes = string.Empty;
+
+    [ObservableProperty]
+    private bool _hostPeekEnabled;
+
+    [ObservableProperty]
+    private bool _suspenseModeEnabled = true;
+
+    [ObservableProperty]
+    private AudienceSceneMode _selectedSceneOverride = AudienceSceneMode.Auto;
+
+    [ObservableProperty]
+    private string _phaseBanner = "Configure a preset and click New Game to begin.";
+
+    [ObservableProperty]
+    private string _roundInfo = "Ready";
+
+    [ObservableProperty]
+    private string _contestantCaseLabel = "—";
+
+    [ObservableProperty]
+    private string _expectedValueText = "$0";
+
+    [ObservableProperty]
+    private string _suggestedOfferText = "$0";
+
+    [ObservableProperty]
+    private string _topRemainingText = "$0";
+
+    [ObservableProperty]
+    private string _lowRemainingText = "$0";
+
+    [ObservableProperty]
+    private string _customOfferInput = string.Empty;
+
+    [ObservableProperty]
+    private string _bankerMessageInput = string.Empty;
+
+    [ObservableProperty]
+    private string _activeOfferDisplay = "$0";
+
+    [ObservableProperty]
+    private int _caseGridColumns = 6;
+
+    [ObservableProperty]
+    private bool _isGameActive;
+
+    [ObservableProperty]
+    private bool _isCaseStaged;
+
+    [ObservableProperty]
+    private string _stagedCaseLabel = string.Empty;
+
+    [ObservableProperty]
+    private bool _isBankerCalling;
+
+    [ObservableProperty]
+    private bool _isBankerOfferActive;
+
+    [ObservableProperty]
+    private bool _isFinalTwoPhase;
+
+    [ObservableProperty]
+    private string _keepCaseButtonText = "Keep Case";
+
+    [ObservableProperty]
+    private string _swapCaseButtonText = "Swap Case";
+
+    [ObservableProperty]
+    private bool _canStartProveout;
+
+    [ObservableProperty]
+    private bool _canRevealContestantCase;
+
+    [ObservableProperty]
+    private bool _canTriggerBankerNow;
+
+    [ObservableProperty]
+    private bool _canUndo;
+
+    [ObservableProperty]
+    private bool _isSoundEnabled = true;
+
+    [ObservableProperty]
+    private double _soundVolume = 0.85;
+
+    [ObservableProperty]
+    private bool _showExpectedValue = true;
+
+    [ObservableProperty]
+    private string _swapCaseAInput = string.Empty;
+
+    [ObservableProperty]
+    private string _swapCaseBInput = string.Empty;
+
+    [ObservableProperty]
+    private bool _canManualSwapBeforeStart;
+
+    public GameHostViewModel(
+        DealGameEngine engine,
+        IDealDatabaseService db,
+        IDealSoundService sound,
+        AudienceDisplayViewModel audienceVm,
+        DealSettings settings,
+        Action<string> notify,
+        Action onHistoryChanged)
+    {
+        _engine = engine;
+        _db = db;
+        _sound = sound;
+        _audienceVm = audienceVm;
+        _settings = settings;
+        _notify = notify;
+        _onHistoryChanged = onHistoryChanged;
+
+        _suspenseModeEnabled = settings.SuspenseRevealMode;
+        _isSoundEnabled = settings.EnableSoundEffects;
+        _soundVolume = settings.SoundVolume;
+        _showExpectedValue = settings.ShowExpectedValueToHost;
+
+        _engine.StateChanged += (_, _) => RefreshFromEngine();
+
+        ReloadPresets();
+        RefreshFromEngine();
+    }
+
+    public void ApplySettings(DealSettings settings)
+    {
+        _settings = settings;
+        SuspenseModeEnabled = settings.SuspenseRevealMode;
+        IsSoundEnabled = settings.EnableSoundEffects;
+        SoundVolume = settings.SoundVolume;
+        ShowExpectedValue = settings.ShowExpectedValueToHost;
+        _engine.BankerPersonality = settings.BankerPersonality;
+        _engine.HostName = settings.HostName;
+        if (string.IsNullOrWhiteSpace(_engine.VenueName))
+        {
+            _engine.VenueName = settings.VenueName;
+        }
+        _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride);
+    }
+
+    public void ReloadPresets(long? preferredPresetId = null)
+    {
+        long targetId = preferredPresetId ?? SelectedPreset?.Id ?? _settings.ActivePresetId;
+        var presets = _db.GetAllPresets();
+        AvailablePresets.Clear();
+        foreach (var p in presets) AvailablePresets.Add(p);
+
+        SelectedPreset = AvailablePresets.FirstOrDefault(p => p.Id == targetId)
+            ?? AvailablePresets.FirstOrDefault(p => p.IsDefault)
+            ?? AvailablePresets.FirstOrDefault();
+    }
+
+    partial void OnIsSoundEnabledChanged(bool value)
+    {
+        _sound.IsEnabled = value;
+        _settings.EnableSoundEffects = value;
+        _db.SaveSettings(_settings);
+    }
+
+    partial void OnSoundVolumeChanged(double value)
+    {
+        _sound.Volume = value;
+        _settings.SoundVolume = value;
+    }
+
+    partial void OnSuspenseModeEnabledChanged(bool value)
+    {
+        _settings.SuspenseRevealMode = value;
+        _db.SaveSettings(_settings);
+    }
+
+    partial void OnSelectedSceneOverrideChanged(AudienceSceneMode value)
+    {
+        _audienceVm.SyncFromEngine(_engine, _settings, value);
+        _notify($"Audience display scene set to: {value}");
+    }
+
+    partial void OnContestantNameChanged(string value)
+    {
+        _engine.ContestantName = value;
+        _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride);
+    }
+
+    partial void OnGameNotesChanged(string value)
+    {
+        _engine.Notes = value;
+    }
+
+    [RelayCommand]
+    public void StartNewGame()
+    {
+        var preset = SelectedPreset ?? _db.GetActiveDefaultPreset();
+        if (preset == null)
+        {
+            _notify("No prize board preset found.");
+            return;
+        }
+
+        _settings.ActivePresetId = preset.Id;
+        _db.SaveSettings(_settings);
+
+        SelectedSceneOverride = AudienceSceneMode.Auto;
+        _engine.StartNewGame(
+            preset,
+            ContestantName,
+            _settings.HostName,
+            _settings.VenueName,
+            _settings.BankerPersonality);
+
+        _notify($"Started new {preset.CaseCount}-case game ({preset.Name}). Have contestant pick their case!");
+        AutoSaveIfEnabled();
+    }
+
+    public void LaunchWithPreset(PrizeBoardPreset preset)
+    {
+        ReloadPresets(preset.Id);
+        SelectedPreset = AvailablePresets.FirstOrDefault(p => p.Id == preset.Id) ?? preset;
+        StartNewGame();
+    }
+
+    public void LoadSavedGame(SavedGameRecord record)
+    {
+        var snap = DealGameEngine.DeserializeSnapshot(record.SnapshotJson);
+        if (snap == null)
+        {
+            _notify("Unable to read saved game snapshot.");
+            return;
+        }
+
+        snap.SavedGameId = record.Id;
+        ContestantName = snap.ContestantName;
+        GameNotes = snap.Notes;
+        SelectedSceneOverride = AudienceSceneMode.Auto;
+        _engine.RestoreFromSnapshot(snap);
+        _notify($"Loaded game '{record.SaveTitle}' ({record.OutcomeLabel}).");
+    }
+
+    [RelayCommand]
+    private void ClickBriefcase(BriefcaseItem? item)
+    {
+        if (item == null) return;
+        if (_engine.InteractWithCase(item.CaseNumber, SuspenseModeEnabled))
+        {
+            AutoSaveIfEnabled();
+        }
+    }
+
+    [RelayCommand]
+    private void RevealStagedCase()
+    {
+        if (_engine.RevealStagedCase())
+        {
+            AutoSaveIfEnabled();
+        }
+    }
+
+    [RelayCommand]
+    private void CancelStagedCase()
+    {
+        _engine.CancelStagedCase();
+    }
+
+    [RelayCommand]
+    private void TriggerBankerCallNow()
+    {
+        if (_engine.TriggerBankerCallNow())
+        {
+            _notify("Banker phone ringing on Audience Display! Adjust offer and click Show Offer.");
+            AutoSaveIfEnabled();
+        }
+    }
+
+    [RelayCommand]
+    private void ShowBankerOffer()
+    {
+        decimal? overrideAmt = TryParseDecimal(CustomOfferInput);
+        if (_engine.PresentBankerOffer(overrideAmt, BankerMessageInput))
+        {
+            _notify($"Banker Offer displayed: {CurrencyFormatter.Format(_engine.CurrentBankerOffer ?? 0m, _engine.CurrencySymbol)}");
+            AutoSaveIfEnabled();
+        }
+    }
+
+    [RelayCommand]
+    private void NudgeOfferDown()
+    {
+        decimal current = TryParseDecimal(CustomOfferInput) ?? _engine.SuggestedBankerOffer ?? 0m;
+        decimal nudged = BankerEngine.RoundForShow(current * 0.90m, _engine.BoardTopPrize);
+        CustomOfferInput = nudged.ToString(CultureInfo.InvariantCulture);
+    }
+
+    [RelayCommand]
+    private void NudgeOfferUp()
+    {
+        decimal current = TryParseDecimal(CustomOfferInput) ?? _engine.SuggestedBankerOffer ?? 0m;
+        decimal nudged = BankerEngine.RoundForShow(current * 1.10m, _engine.BoardTopPrize);
+        CustomOfferInput = nudged.ToString(CultureInfo.InvariantCulture);
+    }
+
+    [RelayCommand]
+    private void MatchExpectedValueOffer()
+    {
+        decimal evRounded = BankerEngine.RoundForShow(_engine.CurrentExpectedValue, _engine.BoardTopPrize);
+        CustomOfferInput = evRounded.ToString(CultureInfo.InvariantCulture);
+    }
+
+    [RelayCommand]
+    private void AcceptDeal()
+    {
+        if (_engine.AcceptDeal())
+        {
+            SaveGameNow();
+            _notify($"DEAL! Contestant won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}! Saved to history.");
+        }
+    }
+
+    [RelayCommand]
+    private void RejectDeal()
+    {
+        if (_engine.RejectDeal(_settings.AllowSwapAtFinalTwo))
+        {
+            AutoSaveIfEnabled();
+            if (_engine.Phase == GamePhase.GameOver)
+            {
+                SaveGameNow();
+            }
+            _notify("NO DEAL! Game continues!");
+        }
+    }
+
+    [RelayCommand]
+    private void KeepContestantCase()
+    {
+        if (_engine.ResolveFinalTwo(swapCase: false))
+        {
+            SaveGameNow();
+            _notify($"Kept Case #{_engine.ContestantCaseNumber}! Won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}!");
+        }
+    }
+
+    [RelayCommand]
+    private void SwapToOtherCase()
+    {
+        if (_engine.ResolveFinalTwo(swapCase: true))
+        {
+            SaveGameNow();
+            _notify($"Swapped cases! Won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}!");
+        }
+    }
+
+    [RelayCommand]
+    private void StartProveout()
+    {
+        if (_engine.StartProveout())
+        {
+            SelectedSceneOverride = AudienceSceneMode.Auto;
+            _notify("Proveout Mode active — open remaining cases to reveal what would have happened!");
+        }
+    }
+
+    [RelayCommand]
+    private void RevealContestantCaseNow()
+    {
+        if (_engine.RevealContestantCaseNow())
+        {
+            SaveGameNow();
+            _notify($"Contestant's Case #{_engine.ContestantCaseNumber} held {CurrencyFormatter.Format(_engine.ContestantCase?.Amount ?? 0m, _engine.CurrencySymbol)}!");
+        }
+    }
+
+    [RelayCommand]
+    private void SwapManualCases()
+    {
+        if (int.TryParse(SwapCaseAInput, out int a) && int.TryParse(SwapCaseBInput, out int b))
+        {
+            if (_engine.SwapCaseAssignmentsBeforeStart(a, b))
+            {
+                SwapCaseAInput = string.Empty;
+                SwapCaseBInput = string.Empty;
+                _notify($"Swapped Case #{a} and Case #{b} assignments.");
+                AutoSaveIfEnabled();
+            }
+            else
+            {
+                _notify("Invalid case numbers for manual swap.");
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void UndoLastAction()
+    {
+        if (_engine.Undo())
+        {
+            _notify("Undid last action.");
+            AutoSaveIfEnabled();
+        }
+    }
+
+    [RelayCommand]
+    public void SaveGameNow()
+    {
+        if (_engine.Cases.Count == 0)
+        {
+            _notify("Start a game before saving.");
+            return;
+        }
+
+        _engine.ContestantName = ContestantName;
+        _engine.Notes = GameNotes;
+        var record = _engine.BuildSavedGameRecord();
+        long id = _db.SaveGame(record);
+        _engine.SavedGameId = id;
+        _onHistoryChanged();
+        _notify($"Game saved to database (#{id} • {record.OutcomeLabel}).");
+    }
+
+    [RelayCommand]
+    private void CopyCaseCheatSheet()
+    {
+        if (_engine.Cases.Count == 0)
+        {
+            _notify("Start a game first to generate a Case Packing Cheat Sheet.");
+            return;
+        }
+
+        string sheet = _engine.GenerateCaseCheatSheet();
+        try
+        {
+            Clipboard.SetText(sheet);
+            _notify("Case Packing Cheat Sheet copied to clipboard (for stuffing physical briefcases/envelopes).");
+        }
+        catch
+        {
+            _notify("Could not access Windows clipboard.");
+        }
+    }
+
+    [RelayCommand]
+    private void SetSceneMode(string? modeName)
+    {
+        if (Enum.TryParse<AudienceSceneMode>(modeName, out var mode))
+        {
+            SelectedSceneOverride = mode;
+        }
+    }
+
+    // Quick DJ Soundboard triggers
+    [RelayCommand] private void SfxPhoneRing() => _sound.PlayBankerRing();
+    [RelayCommand] private void SfxDrumroll() => _sound.PlaySuspenseDrumroll();
+    [RelayCommand] private void SfxFanfare() => _sound.PlayGrandWinner();
+    [RelayCommand] private void SfxGroan() => _sound.PlayTopPrizeEliminated();
+    [RelayCommand] private void SfxNoDeal() => _sound.PlayNoDeal();
+
+    private void AutoSaveIfEnabled()
+    {
+        if (!_settings.AutoSaveInProgress || _engine.Cases.Count == 0) return;
+        try
+        {
+            var record = _engine.BuildSavedGameRecord();
+            long id = _db.SaveGame(record);
+            _engine.SavedGameId = id;
+            _onHistoryChanged();
+        }
+        catch
+        {
+            // Never interrupt live gameplay on background save hiccup
+        }
+    }
+
+    private void RefreshFromEngine()
+    {
+        _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride);
+
+        LowSlots.Clear();
+        foreach (var s in _audienceVm.LowSlots) LowSlots.Add(s);
+
+        HighSlots.Clear();
+        foreach (var s in _audienceVm.HighSlots) HighSlots.Add(s);
+
+        Cases.Clear();
+        foreach (var c in _audienceVm.Cases) Cases.Add(c);
+
+        OfferHistory.Clear();
+        foreach (var o in _engine.OfferHistory.AsEnumerable().Reverse()) OfferHistory.Add(o);
+
+        EventLog.Clear();
+        foreach (var e in _engine.EventLog.Take(60)) EventLog.Add(e);
+
+        CaseGridColumns = _audienceVm.CaseGridColumns;
+        IsGameActive = _engine.Phase != GamePhase.Ready;
+        IsCaseStaged = _engine.Phase == GamePhase.CaseStaged;
+        StagedCaseLabel = _engine.StagedCaseNumber.HasValue ? $"CASE #{_engine.StagedCaseNumber}" : string.Empty;
+        IsBankerCalling = _engine.Phase == GamePhase.BankerCalling;
+        IsBankerOfferActive = _engine.Phase == GamePhase.BankerOffer;
+        IsFinalTwoPhase = _engine.Phase == GamePhase.FinalTwoDecision;
+        CanUndo = _engine.CanUndo;
+        CanTriggerBankerNow = _engine.Phase is GamePhase.OpenCases or GamePhase.CaseStaged or GamePhase.FinalTwoDecision;
+        CanStartProveout = _engine.Phase == GamePhase.GameOver && _engine.Outcome == GameOutcome.DealAccepted && _engine.UnopenedCasesCount > 0;
+        CanRevealContestantCase = _engine.Phase is GamePhase.GameOver or GamePhase.Proveout
+                                  && _engine.ContestantCase != null
+                                  && !_engine.ContestantCase.IsOpened;
+        CanManualSwapBeforeStart = _engine.Phase == GamePhase.SelectContestantCase && _engine.OpenedCasesCount == 0;
+
+        ContestantCaseLabel = _engine.ContestantCaseNumber.HasValue
+            ? $"#{_engine.ContestantCaseNumber}"
+            : "None Yet";
+
+        if (_engine.ContestantCaseNumber.HasValue)
+        {
+            KeepCaseButtonText = $"💼 KEEP CASE #{_engine.ContestantCaseNumber}";
+        }
+        if (_engine.FinalOtherCase != null)
+        {
+            SwapCaseButtonText = $"🔄 SWAP TO CASE #{_engine.FinalOtherCase.CaseNumber}";
+        }
+
+        PhaseBanner = _audienceVm.StatusBanner;
+        RoundInfo = _engine.Phase == GamePhase.Ready
+            ? "No active game"
+            : $"Round {_engine.CurrentRound} • {_engine.UnopenedCasesCount}/{_engine.Cases.Count} cases unopened";
+
+        var remainingAmounts = _engine.Cases.Where(c => !c.IsOpened).Select(c => c.Amount).ToList();
+        ExpectedValueText = CurrencyFormatter.Format(_engine.CurrentExpectedValue, _engine.CurrencySymbol);
+        TopRemainingText = remainingAmounts.Count > 0
+            ? CurrencyFormatter.Format(remainingAmounts.Max(), _engine.CurrencySymbol)
+            : "—";
+        LowRemainingText = remainingAmounts.Count > 0
+            ? CurrencyFormatter.Format(remainingAmounts.Min(), _engine.CurrencySymbol)
+            : "—";
+
+        // Always keep live Banker suggestion fresh for DJ reference
+        if (remainingAmounts.Count > 0 && _engine.Phase is GamePhase.OpenCases or GamePhase.SelectContestantCase or GamePhase.CaseStaged)
+        {
+            var preview = BankerEngine.CalculateOffer(
+                remainingAmounts,
+                _engine.Cases.Count,
+                Math.Max(1, _engine.CurrentRound),
+                _engine.BankerPersonality,
+                _engine.LastRevealedAmount,
+                _engine.BoardTopPrize);
+            SuggestedOfferText = CurrencyFormatter.Format(preview.SuggestedOffer, _engine.CurrencySymbol);
+            CustomOfferInput = preview.SuggestedOffer.ToString(CultureInfo.InvariantCulture);
+            BankerMessageInput = preview.SuggestedMessage;
+        }
+        else if (_engine.SuggestedBankerOffer.HasValue)
+        {
+            SuggestedOfferText = CurrencyFormatter.Format(_engine.SuggestedBankerOffer.Value, _engine.CurrencySymbol);
+            if (_engine.Phase == GamePhase.BankerCalling)
+            {
+                CustomOfferInput = (_engine.CurrentBankerOffer ?? _engine.SuggestedBankerOffer.Value).ToString(CultureInfo.InvariantCulture);
+                BankerMessageInput = _engine.CurrentBankerMessage;
+            }
+        }
+
+        ActiveOfferDisplay = _engine.CurrentBankerOffer.HasValue
+            ? CurrencyFormatter.Format(_engine.CurrentBankerOffer.Value, _engine.CurrencySymbol)
+            : SuggestedOfferText;
+    }
+
+    private static decimal? TryParseDecimal(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        string cleaned = raw.Replace("$", "").Replace(",", "").Replace("£", "").Replace("€", "").Trim();
+        return decimal.TryParse(cleaned, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal val) ? val : null;
+    }
+}
