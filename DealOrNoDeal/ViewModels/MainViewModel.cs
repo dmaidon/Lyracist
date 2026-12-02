@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 11:49:00 -> Update built-in HelpViewModel for Bourbon Barrels, Animated Barrel Opening, Blackout toggle, Proveout offers, and NameFormatting
+// Edited on Dec 1, 2026 @ 16:06:00 -> Replace remaining cases wording in HelpViewModel topics with barrels
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -147,7 +147,7 @@ public partial class HelpViewModel : ObservableObject
             Summary = "Configure dollar boards once and reuse them across every venue night.",
             Content =
                 "• Open the '💵 Prize Boards' tab to view, create, duplicate, or edit prize boards stored in SQLite (Data\\dealornodeal.db).\n\n" +
-                "• Adjustable Board Sizes: Add or remove slots in pairs from 6 up to 26 cases (12, 16, 20, and 26 are ideal for bars and events).\n\n" +
+                "• Adjustable Board Sizes: Add or remove slots in pairs from 6 up to 26 barrels (12, 16, 20, and 26 are ideal for bars and events).\n\n" +
                 "• Non-Cash & Bar-Tab Prizes: Each slot supports both a numeric Dollar Amount (used by the Banker AI) and an optional Custom Label (e.g., 'Free Drink', 'Bar Tab', 'VIP Table').\n\n" +
                 "• One-Click Top-Prize Scaling: Enter a new top prize (e.g., $250 or $500) and click 'Scale Board' to proportionally scale every slot instantly.\n\n" +
                 "• Default Board Persistence: Click '⭐ Set as Default' so your preferred dollar amounts load automatically from game to game."
@@ -172,7 +172,7 @@ public partial class HelpViewModel : ObservableObject
             Summary = "Never lose a game mid-round and track every payout across your venue.",
             Content =
                 "• Auto-Save & Manual Save: Every move automatically checkpoints to SQLite (when Auto-Save is enabled), and you can click '💾 Save Game' anytime.\n\n" +
-                "• Resume Mid-Game: Open '🗂️ History & Saves', pick any In-Progress game, and click '▶ Resume / Load Game' to pick up on the exact round, cases, and offers where you left off.\n\n" +
+                "• Resume Mid-Game: Open '🗂️ History & Saves', pick any In-Progress game, and click '▶ Resume / Load Game' to pick up on the exact round, barrels, and offers where you left off.\n\n" +
                 "• Beat The Banker Stats & CSV Export: Review every completed game's contestant, payout, highest Banker offer, play-by-play log, and export everything to CSV for venue accounting."
         });
 

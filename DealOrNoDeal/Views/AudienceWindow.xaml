@@ -59,7 +59,7 @@
 
                             <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
                                 <TextBlock Text="{Binding ContestantName}" FontSize="26" FontWeight="Black" Foreground="White" HorizontalAlignment="Right" />
-                                <TextBlock Text="{Binding VenueName}" FontSize="15" FontWeight="SemiBold" Foreground="#A78BFA" HorizontalAlignment="Right" />
+                                <TextBlock Text="{Binding VenueName}" FontSize="18" FontWeight="SemiBold" Foreground="#A78BFA" HorizontalAlignment="Right" />
                             </StackPanel>
                         </Grid>
                     </Border>

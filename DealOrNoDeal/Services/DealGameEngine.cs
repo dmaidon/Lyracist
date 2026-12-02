@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 11:21:00 -> Apply shared NameFormatting.ProperCase to ContestantName (preserving McLamb, DeaR, O'Neal)
+// Edited on Dec 1, 2026 @ 16:05:00 -> Use Barrel/Barrels terminology across all event log messages
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -30,6 +30,7 @@ public sealed class DealGameEngine
         Converters = { new JsonStringEnumConverter() }
     };
 
+    private const int MaxUndoDepth = 50;
     private readonly Stack<string> _undoStack = new();
     private readonly IDealSoundService? _sound;
 
@@ -190,7 +191,7 @@ public sealed class DealGameEngine
         EventLog = [];
 
         RecalculateExpectedValue();
-        AddEvent("GAME_START", $"New {Cases.Count}-case game started ({PresetName}) for {(string.IsNullOrWhiteSpace(ContestantName) ? "Contestant" : ContestantName)}.");
+        AddEvent("GAME_START", $"New {Cases.Count}-barrel game started ({PresetName}) for {(string.IsNullOrWhiteSpace(ContestantName) ? "Contestant" : ContestantName)}.");
         OnStateChanged();
     }
 
@@ -205,7 +206,7 @@ public sealed class DealGameEngine
         (a.Amount, b.Amount) = (b.Amount, a.Amount);
         (a.CustomLabel, b.CustomLabel) = (b.CustomLabel, a.CustomLabel);
         (a.Tier, b.Tier) = (b.Tier, a.Tier);
-        AddEvent("MANUAL_SWAP", $"Host swapped values between Case #{caseNumberA} and Case #{caseNumberB}.");
+        AddEvent("MANUAL_SWAP", $"Host swapped values between Barrel #{caseNumberA} and Barrel #{caseNumberB}.");
         OnStateChanged();
         return true;
     }
@@ -225,7 +226,7 @@ public sealed class DealGameEngine
         CasesRemainingToOpenThisRound = GetPicksForRound(1);
 
         _sound?.PlayCaseSelect();
-        AddEvent("CONTESTANT_CASE", $"Contestant selected Case #{caseNumber} as their personal case.");
+        AddEvent("CONTESTANT_CASE", $"Contestant selected Barrel #{caseNumber} as their personal barrel.");
         OnStateChanged();
         return true;
     }
@@ -349,7 +350,7 @@ public sealed class DealGameEngine
 
         string formatted = CurrencyFormatter.FormatWithLabel(target.Amount, target.CustomLabel, CurrencySymbol);
         string tag = Phase == GamePhase.Proveout ? "PROVEOUT_OPEN" : "CASE_OPEN";
-        AddEvent(tag, $"Opened Case #{target.CaseNumber} → {formatted}", target.Amount);
+        AddEvent(tag, $"Opened Barrel #{target.CaseNumber} → {formatted}", target.Amount);
 
         if (Phase == GamePhase.Proveout)
         {
@@ -359,7 +360,7 @@ public sealed class DealGameEngine
             if (UnopenedCasesCount == 0)
             {
                 Phase = GamePhase.GameOver;
-                AddEvent("PROVEOUT_COMPLETE", "All remaining cases revealed in Proveout mode.");
+                AddEvent("PROVEOUT_COMPLETE", "All remaining barrels revealed in Proveout mode.");
             }
             else if (UnopenedCasesCount == 1)
             {
@@ -408,7 +409,7 @@ public sealed class DealGameEngine
             Phase = GamePhase.BankerCalling;
             triggeredBanker = true;
             if (!deferSoundsToAnimator) _sound?.PlayBankerRing();
-            AddEvent("BANKER_RING", "Final 2 cases remain — The Banker is calling with a final offer!");
+            AddEvent("BANKER_RING", "Final 2 barrels remain — The Banker is calling with a final offer!");
         }
         else if (CasesRemainingToOpenThisRound == 0)
         {
@@ -442,7 +443,7 @@ public sealed class DealGameEngine
         PrepareBankerOfferCalculation();
         Phase = GamePhase.BankerCalling;
         _sound?.PlayBankerRing();
-        AddEvent("BANKER_RING_MANUAL", $"Host triggered an immediate Banker Call ({UnopenedCasesCount} cases left).");
+        AddEvent("BANKER_RING_MANUAL", $"Host triggered an immediate Banker Call ({UnopenedCasesCount} barrels left).");
         OnStateChanged();
         return true;
     }
@@ -534,7 +535,7 @@ public sealed class DealGameEngine
             if (allowSwapAtFinalTwo)
             {
                 Phase = GamePhase.FinalTwoDecision;
-                AddEvent("FINAL_TWO", "Final Two Decision: Keep personal case or swap with the last remaining case?");
+                AddEvent("FINAL_TWO", "Final Two Decision: Keep personal barrel or swap with the last remaining barrel?");
             }
             else
             {
@@ -585,8 +586,8 @@ public sealed class DealGameEngine
 
         _sound?.PlayGrandWinner();
         string actionText = swapCase && otherCase != null
-            ? $"SWAPPED Case #{myCase.CaseNumber} for Case #{otherCase.CaseNumber}"
-            : $"KEPT Case #{myCase.CaseNumber}";
+            ? $"SWAPPED Barrel #{myCase.CaseNumber} for Barrel #{otherCase.CaseNumber}"
+            : $"KEPT Barrel #{myCase.CaseNumber}";
         AddEvent("FINAL_REVEAL", $"{actionText} and WON {CurrencyFormatter.FormatWithLabel(winningCase.Amount, winningCase.CustomLabel, CurrencySymbol)}!", winningCase.Amount);
     }
 
@@ -602,7 +603,7 @@ public sealed class DealGameEngine
         CasesRemainingToOpenThisRound = UnopenedCasesCount <= 2 ? 1 : GetPicksForRound(CurrentRound);
         Phase = GamePhase.Proveout;
         PrepareBankerOfferCalculation();
-        AddEvent("PROVEOUT_START", "Started Proveout mode — opening remaining cases to see what the Banker would have offered.");
+        AddEvent("PROVEOUT_START", "Started Proveout mode — opening remaining barrels to see what your offers would have been.");
         OnStateChanged();
         return true;
     }
@@ -695,7 +696,7 @@ public sealed class DealGameEngine
         {
             _sound?.PlayGrandWinner();
         }
-        AddEvent("CONTESTANT_CASE_REVEAL", $"Contestant's Case #{myCase.CaseNumber} held {CurrencyFormatter.FormatWithLabel(myCase.Amount, myCase.CustomLabel, CurrencySymbol)}!", myCase.Amount);
+        AddEvent("CONTESTANT_CASE_REVEAL", $"Contestant's Barrel #{myCase.CaseNumber} held {CurrencyFormatter.FormatWithLabel(myCase.Amount, myCase.CustomLabel, CurrencySymbol)}!", myCase.Amount);
         OnStateChanged();
         CaseOpened?.Invoke(this, new CaseRevealEventArgs(
             myCase.CaseNumber, myCase.Amount, myCase.CustomLabel, CurrencySymbol,
@@ -793,7 +794,9 @@ public sealed class DealGameEngine
                 Description = e.Description,
                 Amount = e.Amount
             }).ToList(),
-            StartedUtc = StartedUtc
+            StartedUtc = StartedUtc,
+            LastRevealedAmount = LastRevealedAmount,
+            LastRevealedCaseNumber = LastRevealedCaseNumber
         };
     }
 
@@ -910,6 +913,8 @@ public sealed class DealGameEngine
         FinalPayout = snap.FinalPayout;
         SwappedFinalCase = snap.SwappedFinalCase;
         StartedUtc = snap.StartedUtc;
+        LastRevealedAmount = snap.LastRevealedAmount;
+        LastRevealedCaseNumber = snap.LastRevealedCaseNumber;
         RoundSchedule = [.. snap.RoundSchedule];
         PrizeSlotDefinitions = [.. snap.PrizeSlots];
         Cases = [.. snap.Cases];
@@ -922,6 +927,13 @@ public sealed class DealGameEngine
     {
         string json = JsonSerializer.Serialize(CreateSnapshot(), JsonOptions);
         _undoStack.Push(json);
+        if (_undoStack.Count > MaxUndoDepth)
+        {
+            // Stack enumerates newest-first; keep the newest MaxUndoDepth entries
+            var keep = _undoStack.Take(MaxUndoDepth).Reverse().ToList();
+            _undoStack.Clear();
+            foreach (var s in keep) _undoStack.Push(s);
+        }
     }
 
     private void AddEvent(string type, string description, decimal? amount = null)

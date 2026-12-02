@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 23:02:00 -> Prize Board Editor ViewModel for configuring, scaling, and storing custom dollar boards in SQLite
+// Edited on Dec 1, 2026 @ 16:06:00 -> Replace Cases wording with Barrels across PrizeBoardEditorViewModel
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -56,7 +56,7 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
     private string _scaleTopPrizeInput = "1000";
 
     [ObservableProperty]
-    private string _slotCountSummary = "26 Cases";
+    private string _slotCountSummary = "26 Barrels";
 
     public PrizeBoardEditorViewModel(
         IDealDatabaseService db,
@@ -150,6 +150,11 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
     {
         if (SelectedPreset == null) return;
         string name = SelectedPreset.Name;
+        if (MessageBox.Show($"Delete prize board '{name}'? This cannot be undone.",
+                "Deal or No Deal", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning) != System.Windows.MessageBoxResult.Yes)
+        {
+            return;
+        }
         if (_db.DeletePreset(SelectedPreset.Id))
         {
             LoadPresets();
@@ -177,7 +182,7 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
     {
         if (EditableSlots.Count >= 26)
         {
-            _notify("Maximum supported board size is 26 cases.");
+            _notify("Maximum supported board size is 26 barrels.");
             return;
         }
 
@@ -193,7 +198,7 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
     {
         if (EditableSlots.Count <= 6)
         {
-            _notify("Minimum supported board size is 6 cases.");
+            _notify("Minimum supported board size is 6 barrels.");
             return;
         }
 
@@ -263,7 +268,7 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
         long id = _db.SavePreset(preset);
         LoadPresets(id);
         _onPresetsChanged(id);
-        _notify($"Saved prize board '{preset.Name}' ({preset.CaseCount} cases) to database.");
+        _notify($"Saved prize board '{preset.Name}' ({preset.CaseCount} barrels) to database.");
     }
 
     [RelayCommand]
@@ -338,6 +343,6 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
     private void UpdateSlotSummary()
     {
         decimal max = EditableSlots.Count > 0 ? EditableSlots.Max(r => r.Amount) : 0m;
-        SlotCountSummary = $"{EditableSlots.Count} Cases • Top Prize {CurrencyFormatter.Format(max, EditCurrencySymbol)}";
+        SlotCountSummary = $"{EditableSlots.Count} Barrels • Top Prize {CurrencyFormatter.Format(max, EditCurrencySymbol)}";
     }
 }

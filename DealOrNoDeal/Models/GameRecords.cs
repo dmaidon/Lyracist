@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 10:10:00 -> Update default WelcomeSubtitle to Bourbon Barrels theme
+// Edited on Dec 1, 2026 @ 16:04:00 -> Use Barrel wording in GameOutcome display labels
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lyracist.Shared;
@@ -71,6 +71,8 @@ public class GameSnapshot
     public List<BankerOfferRecord> OfferHistory { get; set; } = [];
     public List<GameEventEntry> EventLog { get; set; } = [];
     public DateTime StartedUtc { get; set; } = DateTime.UtcNow;
+    public decimal? LastRevealedAmount { get; set; }
+    public int? LastRevealedCaseNumber { get; set; }
 }
 
 public class SavedGameRecord
@@ -105,8 +107,8 @@ public class SavedGameRecord
     {
         GameOutcome.InProgress => "In Progress (Saved)",
         GameOutcome.DealAccepted => "DEAL Accepted",
-        GameOutcome.NoDealKeptCase => "NO DEAL — Kept Case",
-        GameOutcome.NoDealSwappedCase => "NO DEAL — Swapped Case",
+        GameOutcome.NoDealKeptCase => "NO DEAL — Kept Barrel",
+        GameOutcome.NoDealSwappedCase => "NO DEAL — Swapped Barrel",
         GameOutcome.Abandoned => "Abandoned",
         _ => Outcome.ToString()
     };

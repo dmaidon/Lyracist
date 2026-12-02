@@ -18,8 +18,8 @@
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.0</Version>
     <PackageVersion>1.0.0</PackageVersion>
-    <AssemblyVersion>26.12.1.8</AssemblyVersion>
-    <FileVersion>26.12.1.8</FileVersion>
+    <AssemblyVersion>26.12.1.16</AssemblyVersion>
+    <FileVersion>26.12.1.16</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\Lyracist</BaseOutputPath>

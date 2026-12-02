@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:40:00 -> SQLite persistence layer for Deal or No Deal prize boards, saved/completed games, stats, and settings
+// Edited on Dec 1, 2026 @ 16:05:00 -> Use Barrel/Barrels wording in CSV headers and migrate existing built-in preset labels from Case/Cases to Barrel/Barrels
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -27,6 +27,7 @@ public interface IDealDatabaseService
 
     // Saved & played games
     long SaveGame(SavedGameRecord record);
+    /// <summary>List query. SnapshotJson is intentionally empty; use <see cref="GetSavedGameById"/> for the full record.</summary>
     List<SavedGameRecord> GetSavedGames(string? searchQuery = null, bool? completedOnly = null);
     SavedGameRecord? GetSavedGameById(long id);
     bool DeleteSavedGame(long id);
@@ -167,6 +168,18 @@ public sealed class DealDatabaseService : IDealDatabaseService
             {
                 SavePresetInternal(conn, preset);
             }
+        }
+        else
+        {
+            // Keep built-in preset names/descriptions aligned with Bourbon Barrel terminology on existing databases
+            using var migCmd = conn.CreateCommand();
+            migCmd.CommandText = @"
+                UPDATE PrizeBoardPresets
+                SET Name = REPLACE(REPLACE(Name, '-Case ', '-Barrel '), ' Cases ', ' Barrels '),
+                    Description = REPLACE(Description, '-case ', '-barrel ')
+                WHERE IsBuiltIn = 1
+                  AND (Name LIKE '%Case%' OR Description LIKE '%-case %');";
+            migCmd.ExecuteNonQuery();
         }
     }
 
@@ -487,7 +500,7 @@ public sealed class DealDatabaseService : IDealDatabaseService
             SELECT Id, SaveTitle, ContestantName, HostName, VenueName, PresetId, PresetName,
                    CurrencySymbol, CaseCount, Outcome, CurrentPhase, ContestantCaseNumber,
                    ContestantCaseValue, FinalPayout, HighestBankerOffer, RoundsPlayed,
-                   CasesOpenedCount, Notes, SnapshotJson, StartedUtc, UpdatedUtc, CompletedUtc
+                   CasesOpenedCount, Notes, '' AS SnapshotJson, StartedUtc, UpdatedUtc, CompletedUtc
             FROM SavedGames
             {where}
             ORDER BY UpdatedUtc DESC;";
@@ -529,6 +542,7 @@ public sealed class DealDatabaseService : IDealDatabaseService
 
     public GameHistoryStats GetHistoryStats()
     {
+        // GetSavedGames omits the (large) snapshot column, so this stays cheap on big histories.
         var all = GetSavedGames();
         var completed = all.Where(g => g.IsCompleted).ToList();
         var inProgress = all.Count(g => g.IsInProgress);
@@ -564,7 +578,7 @@ public sealed class DealDatabaseService : IDealDatabaseService
     public string ExportHistoryToCsv(IEnumerable<SavedGameRecord> records)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Id,Date,SaveTitle,Contestant,Host,Venue,Preset,Cases,Outcome,ContestantCase,ContestantCaseValue,FinalPayout,HighestOffer,RoundsPlayed,Notes");
+        sb.AppendLine("Id,Date,SaveTitle,Contestant,Host,Venue,Preset,Barrels,Outcome,ContestantBarrel,ContestantBarrelValue,FinalPayout,HighestOffer,RoundsPlayed,Notes");
 
         static string Csv(string? value)
         {
@@ -611,6 +625,10 @@ public sealed class DealDatabaseService : IDealDatabaseService
                 {
                     if (string.IsNullOrWhiteSpace(loaded.HostName)) loaded.HostName = "Guest DJ";
                     if (loaded.WebCastPort is < 1024 or > 65535) loaded.WebCastPort = 8088;
+                    if (string.Equals(loaded.WelcomeSubtitle, "Pick Your Briefcase • Beat The Banker", StringComparison.OrdinalIgnoreCase))
+                    {
+                        loaded.WelcomeSubtitle = "Pick Your Bourbon Barrel • Beat The Banker";
+                    }
                     loaded.SelectedMonitorDeviceNames ??= [];
                     return loaded;
                 }

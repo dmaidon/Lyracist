@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:43:00 -> Authentic Deal or No Deal Banker offer calculator with personality profiles and contextual quips
+// Edited on Dec 1, 2026 @ 16:04:00 -> Use Barrel / Barrels wording in Banker quips and messages
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -65,7 +65,8 @@ public static class BankerEngine
         // Clamp strictly within [min, max] when >1 case remains (except wild generosity capped at 99% of max)
         if (remainingCount > 1 && max > min)
         {
-            rawOffer = Math.Clamp(rawOffer, min, max * 0.98m);
+            decimal upper = Math.Max(min, max * 0.98m);
+            rawOffer = Math.Clamp(rawOffer, min, upper);
         }
 
         decimal roundedOffer = RoundForShow(rawOffer, max);
@@ -116,18 +117,18 @@ public static class BankerEngine
 
         if (remaining.Count == 2)
         {
-            return "Two cases left — fifty-fifty odds. Lock in guaranteed money or gamble it all!";
+            return "Two barrels left — fifty-fifty odds. Lock in guaranteed money or gamble it all!";
         }
 
         bool topStillAlive = maxRemaining >= boardTopPrize && boardTopPrize > 0;
         if (topStillAlive && round >= 4)
         {
-            return "The grand prize is STILL on the board! I'm putting serious money up to buy your case.";
+            return "The grand prize is STILL on the board! I'm putting serious money up to buy your barrel.";
         }
 
         return personality switch
         {
-            BankerPersonality.Stingy => "You'll have to earn every dollar tonight. Take it or keep opening cases!",
+            BankerPersonality.Stingy => "You'll have to earn every dollar tonight. Take it or keep opening barrels!",
             BankerPersonality.Generous => "I'm feeling generous tonight — walk away a guaranteed winner right now!",
             BankerPersonality.Wildcard => "Feeling lucky? Let's shake things up with a bold offer.",
             _ => topStillAlive

@@ -12,6 +12,7 @@ public partial class App : Application
 {
     private DealDisplayManager? _displayManager;
     private DealSoundService? _soundService;
+    private static DateTime _lastErrorDialogUtc = DateTime.MinValue;
 
     public App()
     {
@@ -64,7 +65,8 @@ public partial class App : Application
             GameHostViewModel? gameHostVm = null;
 
             void Notify(string msg) => mainVm?.Notify(msg);
-            void OnHistoryChanged() => historyVm?.Refresh();
+            // History reloads when its tab is opened (MainViewModel.NavigateToHistory), so saves need not refresh it.
+            void OnHistoryChanged() { }
 
             gameHostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, Notify, OnHistoryChanged);
 
@@ -145,12 +147,25 @@ public partial class App : Application
     private static void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Globals.LogError("DealOrNoDeal", "DispatcherUnhandledException", e.Exception);
-        MessageBox.Show(
-            $"An unexpected error occurred:\n{e.Exception.Message}",
-            "Deal or No Deal",
-            MessageBoxButton.OK,
-            MessageBoxImage.Warning);
         e.Handled = true;
+
+        // Never stack modal dialogs during a live show: show at most one per 10 seconds, otherwise just log.
+        var now = DateTime.UtcNow;
+        if (now - _lastErrorDialogUtc < TimeSpan.FromSeconds(10)) return;
+        _lastErrorDialogUtc = now;
+
+        if (Current?.MainWindow?.DataContext is MainViewModel vm)
+        {
+            vm.Notify($"Unexpected error (logged): {e.Exception.Message}");
+        }
+        else
+        {
+            MessageBox.Show(
+                $"An unexpected error occurred:\n{e.Exception.Message}",
+                "Deal or No Deal",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private static void OnAppDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)

@@ -70,7 +70,9 @@ public partial class HistoryViewModel : ObservableObject
         SelectedNotes = value?.Notes ?? string.Empty;
 
         if (value == null) return;
-        var snap = DealGameEngine.DeserializeSnapshot(value.SnapshotJson);
+        var full = _db.GetSavedGameById(value.Id);
+        if (full == null) return;
+        var snap = DealGameEngine.DeserializeSnapshot(full.SnapshotJson);
         if (snap == null) return;
 
         foreach (var o in snap.OfferHistory) SelectedGameOffers.Add(o);
@@ -114,15 +116,25 @@ public partial class HistoryViewModel : ObservableObject
     private void ResumeOrLoadSelected()
     {
         if (SelectedGame == null) return;
-        _onResumeGame(SelectedGame);
+        var full = _db.GetSavedGameById(SelectedGame.Id);
+        if (full == null)
+        {
+            _notify("That saved game no longer exists.");
+            return;
+        }
+        _onResumeGame(full);
     }
 
     [RelayCommand]
     private void SaveSelectedNotes()
     {
         if (SelectedGame == null) return;
+        // List rows carry no snapshot; re-read the full record so saving never blanks it.
+        var full = _db.GetSavedGameById(SelectedGame.Id);
+        if (full == null) return;
+        full.Notes = SelectedNotes;
+        _db.SaveGame(full);
         SelectedGame.Notes = SelectedNotes;
-        _db.SaveGame(SelectedGame);
         _notify("Updated game notes in database.");
     }
 
@@ -131,6 +143,11 @@ public partial class HistoryViewModel : ObservableObject
     {
         if (SelectedGame == null) return;
         string title = SelectedGame.SaveTitle;
+        if (MessageBox.Show($"Delete saved game '{title}'? This cannot be undone.",
+                "Deal or No Deal", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning) != System.Windows.MessageBoxResult.Yes)
+        {
+            return;
+        }
         if (_db.DeleteSavedGame(SelectedGame.Id))
         {
             Refresh();
@@ -150,9 +167,16 @@ public partial class HistoryViewModel : ObservableObject
 
         if (dlg.ShowDialog() == true)
         {
-            string csv = _db.ExportHistoryToCsv(Games);
-            File.WriteAllText(dlg.FileName, csv);
-            _notify($"Exported {Games.Count} game records to {Path.GetFileName(dlg.FileName)}.");
+            try
+            {
+                string csv = _db.ExportHistoryToCsv(Games);
+                File.WriteAllText(dlg.FileName, csv);
+                _notify($"Exported {Games.Count} game records to {Path.GetFileName(dlg.FileName)}.");
+            }
+            catch (Exception ex)
+            {
+                _notify($"Export failed: {ex.Message}");
+            }
         }
     }
 }

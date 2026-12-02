@@ -229,9 +229,10 @@ public partial class AudienceWindow : Window, ICaptureSource
         {
             ToggleFullscreen();
         }
-        else if (e.Key == Key.Escape)
+        else if (e.Key == Key.Escape && WindowState == WindowState.Maximized)
         {
-            Close();
+            // Esc only leaves fullscreen; it never closes the live display (use the close button).
+            WindowState = WindowState.Normal;
         }
     }
 

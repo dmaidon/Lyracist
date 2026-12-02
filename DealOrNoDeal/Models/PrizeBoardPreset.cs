@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:38:00 -> PrizeBoardPreset model with built-in game-show and pub-night templates plus dynamic round schedules
+// Edited on Dec 1, 2026 @ 16:04:00 -> Use Barrel / Barrels terminology in PrizeBoardPreset summaries and built-in templates
 using System.Collections.Generic;
 using System.Linq;
 
@@ -22,7 +22,7 @@ public class PrizeBoardPreset
     public decimal TopPrize => Slots.Count > 0 ? Slots.Max(s => s.Amount) : 0m;
 
     public string SummaryLabel =>
-        $"{CaseCount} Cases • Top Prize {CurrencyFormatter.Format(TopPrize, CurrencySymbol)}";
+        $"{CaseCount} Barrels • Top Prize {CurrencyFormatter.Format(TopPrize, CurrencySymbol)}";
 
     /// <summary>
     /// Generates a Deal or No Deal round-opening schedule that always ends with 2 cases left
@@ -82,8 +82,8 @@ public class PrizeBoardPreset
         [
             new PrizeBoardPreset
             {
-                Name = "Classic 26-Case TV Show ($0.01 – $1,000,000)",
-                Description = "Authentic US television 26-case board with classic 6-5-4-3-2-1-1-1-1 round schedule.",
+                Name = "Classic 26-Barrel TV Show ($0.01 – $1,000,000)",
+                Description = "Authentic US television 26-barrel board with classic 6-5-4-3-2-1-1-1-1 round schedule.",
                 CurrencySymbol = "$",
                 IsDefault = true,
                 IsBuiltIn = true,
@@ -97,7 +97,7 @@ public class PrizeBoardPreset
             },
             new PrizeBoardPreset
             {
-                Name = "Bar & Pub Night — 26 Cases ($0.01 – $100)",
+                Name = "Bar & Pub Night — 26 Barrels ($0.01 – $100)",
                 Description = "Practical live-venue cash or bar-tab board scaled from 1¢ to $100 for DJ trivia & karaoke nights.",
                 CurrencySymbol = "$",
                 IsDefault = false,
@@ -112,8 +112,8 @@ public class PrizeBoardPreset
             },
             new PrizeBoardPreset
             {
-                Name = "Quick Pub Blitz — 16 Cases ($1 – $500)",
-                Description = "Fast-paced 16-case board built for quick 10-minute venue rounds between karaoke sets.",
+                Name = "Quick Pub Blitz — 16 Barrels ($1 – $500)",
+                Description = "Fast-paced 16-barrel board built for quick 10-minute venue rounds between karaoke sets.",
                 CurrencySymbol = "$",
                 IsDefault = false,
                 IsBuiltIn = true,
@@ -127,7 +127,7 @@ public class PrizeBoardPreset
             },
             new PrizeBoardPreset
             {
-                Name = "High-Roller Event — 26 Cases ($1 – $10,000)",
+                Name = "High-Roller Event — 26 Barrels ($1 – $10,000)",
                 Description = "Special event / charity night / corporate party board scaling up to a $10,000 grand prize.",
                 CurrencySymbol = "$",
                 IsDefault = false,

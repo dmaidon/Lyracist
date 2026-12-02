@@ -53,7 +53,7 @@ public sealed class DealDisplayManager : IDisposable
             _chromecastSender,
             new BrowserCastServer(),
             renderer);
-        _webCastServer = new DealWebCastServer(() => _audienceVm.ToBroadcastPayload(), renderer);
+        _webCastServer = new DealWebCastServer(BuildPayloadOnUiThread, renderer);
 
         MonitorEnumerator.MonitorsChanged += OnSystemMonitorsChanged;
     }
@@ -255,6 +255,7 @@ public sealed class DealDisplayManager : IDisposable
     public void StopWebCast()
     {
         _webCastServer.Stop();
+        CloseOffscreenCaptureWindow();
         DisplayStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -363,6 +364,28 @@ public sealed class DealDisplayManager : IDisposable
         {
             return null;
         }
+    }
+
+    // The view model's collections are mutated on the UI thread; read them there to avoid torn state.
+    private AudienceBroadcastPayload BuildPayloadOnUiThread()
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            return _audienceVm.ToBroadcastPayload();
+        }
+        return dispatcher.Invoke(() => _audienceVm.ToBroadcastPayload());
+    }
+
+    private void CloseOffscreenCaptureWindow()
+    {
+        var win = _offscreenCaptureWindow;
+        if (win == null) return;
+        _offscreenCaptureWindow = null;
+        var dispatcher = Application.Current?.Dispatcher;
+        void Close() { try { win.Close(); } catch { } }
+        if (dispatcher == null || dispatcher.CheckAccess()) Close();
+        else dispatcher.Invoke(Close);
     }
 
     private ICaptureSource? GetCaptureSource()

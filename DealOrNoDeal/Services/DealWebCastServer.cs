@@ -311,7 +311,7 @@ public sealed class DealWebCastServer : IDisposable
     <div class="center">
       <div class="cases" id="casesGrid"></div>
       <div class="my-case-bar">
-        <span id="myCaseText">YOUR CASE: —</span>
+        <span id="myCaseText">YOUR BARREL: —</span>
         <span id="lastRevealText" style="color:#fbbf24;"></span>
       </div>
     </div>
@@ -322,6 +322,7 @@ public sealed class DealWebCastServer : IDisposable
 <div class="reveal-ov" id="revealOverlay"></div>
 <script>
 let lastRevealSeq = -1;
+let lastStateText = null;
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -329,7 +330,10 @@ async function poll() {
   try {
     const r = await fetch('/api/state', { cache: 'no-store' });
     if (!r.ok) return;
-    const d = await r.json();
+    const txt = await r.text();
+    if (txt === lastStateText) return;
+    lastStateText = txt;
+    const d = JSON.parse(txt);
     document.getElementById('brandTitle').textContent = d.WelcomeTitle || 'DEAL OR NO DEAL';
     document.getElementById('statusBanner').textContent = d.StatusBanner || '';
     document.getElementById('contestantLabel').textContent = d.ContestantName ? ('CONTESTANT: ' + d.ContestantName) : (d.VenueName || '');
@@ -356,7 +360,7 @@ async function poll() {
     } else if (d.EffectiveScene === 'TitleScreen') {
       ov.className = 'overlay show';
       ov.style.background = 'radial-gradient(circle at 50% 35%, #271b3d, #07060c 80%)';
-      ov.innerHTML = `<div class="ov-badge">${esc(d.VenueName || 'LIVE GAME SHOW')}</div><div class="ov-big">${esc(d.WelcomeTitle || 'DEAL OR NO DEAL')}</div><div class="ov-sub">${esc(d.WelcomeSubtitle || 'Pick Your Case • Beat The Banker')}</div>`;
+      ov.innerHTML = `<div class="ov-badge">${esc(d.VenueName || 'LIVE GAME SHOW')}</div><div class="ov-big">${esc(d.WelcomeTitle || 'DEAL OR NO DEAL')}</div><div class="ov-sub">${esc(d.WelcomeSubtitle || 'Pick Your Bourbon Barrel • Beat The Banker')}</div>`;
     } else if (d.EffectiveScene === 'BankerCalling') {
       ov.className = 'overlay show';
       ov.style.background = 'rgba(10,6,18,0.93)';
@@ -406,7 +410,7 @@ async function poll() {
     } else {
       rov.className = 'reveal-ov';
     }
-  } catch (e) {}
+  } catch (e) { lastStateText = null; }
 }
 setInterval(poll, 350);
 poll();

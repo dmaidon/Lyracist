@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 11:21:00 -> Format contestant name with shared NameFormatting.ProperCase on blur/Enter/New Game/Save
+// Edited on Dec 1, 2026 @ 16:06:00 -> Replace remaining case/cases notification strings and button defaults with barrel/barrels
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -115,10 +115,10 @@ public partial class GameHostViewModel : ObservableObject
     private bool _isFinalTwoPhase;
 
     [ObservableProperty]
-    private string _keepCaseButtonText = "Keep Case";
+    private string _keepCaseButtonText = "Keep Barrel";
 
     [ObservableProperty]
-    private string _swapCaseButtonText = "Swap Case";
+    private string _swapCaseButtonText = "Swap Barrel";
 
     [ObservableProperty]
     private bool _canStartProveout;
@@ -285,6 +285,13 @@ public partial class GameHostViewModel : ObservableObject
             return;
         }
 
+        if (IsGameInProgress() && MessageBox.Show(
+                "A game is still in progress. Start a new game and discard it?",
+                "Deal or No Deal", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes)
+        {
+            return;
+        }
+
         _settings.ActivePresetId = preset.Id;
         _db.SaveSettings(_settings);
 
@@ -298,7 +305,7 @@ public partial class GameHostViewModel : ObservableObject
             _settings.VenueName,
             _settings.BankerPersonality);
 
-        _notify($"Started new {preset.CaseCount}-case game ({preset.Name}). Have contestant pick their case!");
+        _notify($"Started new {preset.CaseCount}-barrel game ({preset.Name}). Have contestant pick their barrel!");
         AutoSaveIfEnabled();
     }
 
@@ -315,6 +322,13 @@ public partial class GameHostViewModel : ObservableObject
         if (snap == null)
         {
             _notify("Unable to read saved game snapshot.");
+            return;
+        }
+
+        if (IsGameInProgress() && _engine.SavedGameId != record.Id && MessageBox.Show(
+                "A game is still in progress. Load the saved game and replace it?",
+                "Deal or No Deal", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes)
+        {
             return;
         }
 
@@ -416,10 +430,13 @@ public partial class GameHostViewModel : ObservableObject
     {
         if (_engine.RejectDeal(_settings.AllowSwapAtFinalTwo))
         {
-            AutoSaveIfEnabled();
             if (_engine.Phase == GamePhase.GameOver)
             {
                 SaveGameNow();
+            }
+            else
+            {
+                AutoSaveIfEnabled();
             }
             _notify("NO DEAL! Game continues!");
         }
@@ -431,7 +448,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.ResolveFinalTwo(swapCase: false))
         {
             SaveGameNow();
-            _notify($"Kept Case #{_engine.ContestantCaseNumber}! Won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}!");
+            _notify($"Kept Barrel #{_engine.ContestantCaseNumber}! Won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}!");
         }
     }
 
@@ -441,7 +458,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.ResolveFinalTwo(swapCase: true))
         {
             SaveGameNow();
-            _notify($"Swapped cases! Won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}!");
+            _notify($"Swapped barrels! Won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}!");
         }
     }
 
@@ -451,7 +468,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.StartProveout())
         {
             SelectedSceneOverride = AudienceSceneMode.Auto;
-            _notify("Proveout Mode active — open cases to see what the Banker would have offered!");
+            _notify("Proveout Mode active — open barrels to see what your offers would have been!");
         }
     }
 
@@ -470,7 +487,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         if (_engine.ContinueProveout())
         {
-            _notify($"Continuing Proveout (Round {_engine.CurrentRound}) — open {_engine.CasesRemainingToOpenThisRound} {(_engine.CasesRemainingToOpenThisRound == 1 ? "case" : "cases")}.");
+            _notify($"Continuing Proveout (Round {_engine.CurrentRound}) — open {_engine.CasesRemainingToOpenThisRound} {(_engine.CasesRemainingToOpenThisRound == 1 ? "barrel" : "barrels")}.");
         }
     }
 
@@ -480,7 +497,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.RevealContestantCaseNow())
         {
             SaveGameNow();
-            _notify($"Contestant's Case #{_engine.ContestantCaseNumber} held {CurrencyFormatter.Format(_engine.ContestantCase?.Amount ?? 0m, _engine.CurrencySymbol)}!");
+            _notify($"Contestant's Barrel #{_engine.ContestantCaseNumber} held {CurrencyFormatter.Format(_engine.ContestantCase?.Amount ?? 0m, _engine.CurrencySymbol)}!");
         }
     }
 
@@ -493,12 +510,12 @@ public partial class GameHostViewModel : ObservableObject
             {
                 SwapCaseAInput = string.Empty;
                 SwapCaseBInput = string.Empty;
-                _notify($"Swapped Case #{a} and Case #{b} assignments.");
+                _notify($"Swapped Barrel #{a} and Barrel #{b} assignments.");
                 AutoSaveIfEnabled();
             }
             else
             {
-                _notify("Invalid case numbers for manual swap.");
+                _notify("Invalid barrel numbers for manual swap.");
             }
         }
     }
@@ -510,7 +527,11 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.Undo())
         {
             _notify("Undid last action.");
-            AutoSaveIfEnabled();
+            // Keep an already-saved record in step so an undone finish isn't left as "completed"
+            if (_settings.AutoSaveInProgress || _engine.SavedGameId.HasValue)
+            {
+                ForceSaveQuietly();
+            }
         }
     }
 
@@ -538,7 +559,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         if (_engine.Cases.Count == 0)
         {
-            _notify("Start a game first to generate a Case Packing Cheat Sheet.");
+            _notify("Start a game first to generate a Barrel Packing Cheat Sheet.");
             return;
         }
 
@@ -546,7 +567,7 @@ public partial class GameHostViewModel : ObservableObject
         try
         {
             Clipboard.SetText(sheet);
-            _notify("Case Packing Cheat Sheet copied to clipboard (for stuffing physical briefcases/envelopes).");
+            _notify("Barrel Packing Cheat Sheet copied to clipboard (for stuffing physical barrels/envelopes).");
         }
         catch
         {
@@ -594,7 +615,13 @@ public partial class GameHostViewModel : ObservableObject
 
     private void AutoSaveIfEnabled()
     {
-        if (!_settings.AutoSaveInProgress || _engine.Cases.Count == 0) return;
+        if (!_settings.AutoSaveInProgress) return;
+        ForceSaveQuietly();
+    }
+
+    private void ForceSaveQuietly()
+    {
+        if (_engine.Cases.Count == 0) return;
         try
         {
             var record = _engine.BuildSavedGameRecord();
@@ -714,6 +741,10 @@ public partial class GameHostViewModel : ObservableObject
             ProveoutBannerSummary = string.Empty;
         }
     }
+
+    private bool IsGameInProgress() =>
+        _engine.Cases.Count > 0 && _engine.Phase != GamePhase.GameOver && _engine.Phase != GamePhase.Ready
+        && !(_settings.AutoSaveInProgress && _engine.SavedGameId.HasValue);
 
     private static decimal? TryParseDecimal(string? raw)
     {
