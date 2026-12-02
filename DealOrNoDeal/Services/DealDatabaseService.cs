@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 16:05:00 -> Use Barrel/Barrels wording in CSV headers and migrate existing built-in preset labels from Case/Cases to Barrel/Barrels
+// Edited on Dec 2, 2026 @ 10:09:00 -> Enable PRAGMA synchronous = FULL for power-failure durability on SQLite transactions
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -96,6 +96,11 @@ public sealed class DealDatabaseService : IDealDatabaseService
 
         var conn = new SqliteConnection(cs);
         conn.Open();
+        using (var pragma = conn.CreateCommand())
+        {
+            pragma.CommandText = "PRAGMA synchronous = FULL; PRAGMA busy_timeout = 3000;";
+            pragma.ExecuteNonQuery();
+        }
         return conn;
     }
 

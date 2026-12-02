@@ -3318,3 +3318,21 @@ Section: Deal or No Deal — Bourbon Barrel Theme, Animated Reveals, Blackout To
 4. Proveout Mode 'If You Had Said No Deal' Offers & Smart Name Capitalization:
    - Proveout mode automatically displays 'If you had said No Deal, then your offer would have been ' after each proveout round with a direct comparison to the accepted deal (no Banker phone call).
    - Contestant names automatically proper-case via Shared/NameFormatting.cs while preserving mixed-case names and prefixes such as McLamb, DeaR, and O'Neal.
+
+
+================================================================================
+Date: December 2, 2026
+Section: Deal or No Deal — Full Barrel Terminology, Configurable Backdrop Dimming & Power-Failure Auto-Recovery
+================================================================================
+
+[Update Details]
+1. Full Barrel / Barrels Terminology Standardization:
+   - Standardized all remaining UI labels, built-in preset titles, Banker quips, tooltips, Settings, History, Prize Board Editor, CSV export headers, and logs to Barrel / Barrels (with automatic non-destructive update of built-in preset names in existing dealornodeal.db files).
+
+2. Configurable Barrel Opening Backdrop Dimming:
+   - Lowered the animated barrel opening backdrop dimming from 92% to 55% by default so remaining left/right dollar amounts clearly show through behind the opening barrel.
+   - Added a persistent 0%-95% Barrel Opening Backdrop Dimming slider in Settings syncing live to both AudienceWindow and Smart TV BrowserCast.
+
+3. Power-Failure & Crash Auto-Recovery:
+   - Every game move atomically flushes Data\dealornodeal_recovery.json to disk (write-to-temp + FlushToDisk + atomic rename) alongside SQLite PRAGMA synchronous = FULL saves.
+   - Relaunching after a power outage or crash automatically detects the unfinished checkpoint and prompts for 1-click restoration right where you left off.

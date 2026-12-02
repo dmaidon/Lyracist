@@ -1,5 +1,5 @@
-<!-- Edited on Dec 1, 2026 @ 16:06:00 -> Replace all remaining user-facing case/cases labels, preset names, Banker quips, logs, and tooltips with barrel/barrels -->
-Last Edit: Dec 1, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `DealOrNoDeal.Tests`)**: Charred white-oak Bourbon Barrel visual theme & icon, 60fps ~4.1s animated barrel-opening reveal across `AudienceWindow` and Smart TV BrowserCast (`/board`), instant 1-click opening default + 2nd-click reveal in 2-Step Suspense mode, toggleable `Blackout ON` & highlighted TV Scene buttons, Proveout `"If you had said 'No Deal', then your offer would have been $XXX"` round offers (no Banker phone call), intelligent Contestant Name capitalization (`Shared/NameFormatting.cs` preserving `McLamb`, `DeaR`, `O'Neal`), and updated built-in `HelpView` & User Manual documentation.
+<!-- Edited on Dec 2, 2026 @ 10:20:00 -> Update Last Edit header for DealOrNoDeal power-failure auto-recovery, configurable backdrop opacity, and full Barrel/Barrels terminology -->
+Last Edit: Dec 2, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `DealOrNoDeal.Tests`)**: Power-failure & unexpected shutdown auto-recovery (`GameRecoveryService` atomic flush-to-disk checkpoints + SQLite `PRAGMA synchronous=FULL` + 1-click startup restore prompt), configurable **Barrel Opening Backdrop Dimming (`0%`–`95%`, default `55%`)** so remaining `$` prize boards show through on both `AudienceWindow` and Smart TV BrowserCast, and 100% **Barrel / Barrels** terminology standardization across all UI, presets, Banker quips, CSV headers, and Help docs.
 
 # Changelog
 
@@ -10,6 +10,17 @@ All notable changes to the Lyracist project are documented here. The format is b
 ### Fixed
 
 - **Deal or No Deal review pass (`DealOrNoDeal`)** — full details in [`DealOrNoDeal/CHANGELOG.md`](DealOrNoDeal/CHANGELOG.md), user-facing summary in [`DealOrNoDeal/RELEASE_NOTES.md`](DealOrNoDeal/RELEASE_NOTES.md): banker offer clamp crash on close-valued prizes, BrowserCast thread race and animation stutter, stale last-revealed state after Undo/Load, Esc closing the live TV window, stacking error dialogs, Wildcard banker preview mismatch, unsaved volume; added delete/new-game confirmations; cached overlapping sound effects; in-place board updates, capped Undo, and snapshot-free History queries.
+
+## [Unreleased] - 2026-12-02
+
+### Added
+
+- **Configurable Barrel Opening Backdrop Opacity (`DealOrNoDeal/Models/GameRecords.cs`, `AudienceWindow.xaml`, `AudienceDisplayViewModel.cs`, `DealWebCastServer.cs`, `SettingsView.xaml`, `MainViewModel.cs`)**:
+  - Lowered the animated barrel-opening overlay backdrop dimming from `92%` to **`55%`** by default so the remaining left/right `$` prize columns clearly show through behind the opening barrel.
+  - Added a persistent **Barrel Opening Backdrop Dimming (`0%`–`95%`)** slider in **Settings** that updates both `AudienceWindow` and the Smart TV / BrowserCast HTML5 display live.
+- **Power-Failure & Unexpected Shutdown Auto-Recovery (`DealOrNoDeal/Services/GameRecoveryService.cs`, `DealDatabaseService.cs`, `GameHostViewModel.cs`, `App.xaml.cs`)**:
+  - Added dual-layer crash resilience: every state change atomically writes `Data/dealornodeal_recovery.json` via `AtomicJsonFile.Serialize` (`Flush(flushToDisk: true)` + atomic rename) alongside SQLite `PRAGMA synchronous = FULL` auto-saves.
+  - On startup, if an unfinished game checkpoint is detected after a power outage, crash, or paused exit, Deal or No Deal automatically prompts the host with the contestant, round, barrels remaining, and last-saved timestamp to restore the exact game state in 1 click (and clears the recovery checkpoint once a game completes).
 
 ## [Unreleased] - 2026-12-01
 

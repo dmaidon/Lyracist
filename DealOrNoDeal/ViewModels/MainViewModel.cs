@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 16:06:00 -> Replace remaining cases wording in HelpViewModel topics with barrels
+// Edited on Dec 2, 2026 @ 10:02:00 -> Add configurable RevealBackdropOpacity slider property to SettingsViewModel
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -28,9 +28,14 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _autoSaveInProgress;
     [ObservableProperty] private bool _enableSoundEffects;
     [ObservableProperty] private double _soundVolume;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RevealBackdropOpacityLabel))]
+    private double _revealBackdropOpacity;
     [ObservableProperty] private bool _showExpectedValueToHost;
     [ObservableProperty] private bool _autoOpenAudienceDisplay;
     [ObservableProperty] private int _webCastPort;
+
+    public string RevealBackdropOpacityLabel => $"{Math.Round(RevealBackdropOpacity * 100)}%";
 
     public string DatabasePath => _db.DatabasePath;
 
@@ -55,6 +60,7 @@ public partial class SettingsViewModel : ObservableObject
         _autoSaveInProgress = settings.AutoSaveInProgress;
         _enableSoundEffects = settings.EnableSoundEffects;
         _soundVolume = settings.SoundVolume;
+        _revealBackdropOpacity = Math.Clamp(settings.RevealBackdropOpacity, 0.0, 0.95);
         _showExpectedValueToHost = settings.ShowExpectedValueToHost;
         _autoOpenAudienceDisplay = settings.AutoOpenAudienceDisplay;
         _webCastPort = settings.WebCastPort;
@@ -73,6 +79,7 @@ public partial class SettingsViewModel : ObservableObject
         _settings.AutoSaveInProgress = AutoSaveInProgress;
         _settings.EnableSoundEffects = EnableSoundEffects;
         _settings.SoundVolume = Math.Clamp(SoundVolume, 0.0, 1.0);
+        _settings.RevealBackdropOpacity = Math.Clamp(RevealBackdropOpacity, 0.0, 0.95);
         _settings.ShowExpectedValueToHost = ShowExpectedValueToHost;
         _settings.AutoOpenAudienceDisplay = AutoOpenAudienceDisplay;
         _settings.WebCastPort = WebCastPort is >= 1024 and <= 65535 ? WebCastPort : 8088;
@@ -130,7 +137,7 @@ public partial class HelpViewModel : ObservableObject
             AccentColor = "#10B981",
             Summary = "Built specifically for live hosts who need flexibility, drama, and zero mid-show panic.",
             Content =
-                "• Animated Charred-Oak Bourbon Barrels: Every opened barrel zooms onto center stage, pops its clasps, swings its oak lid upward with an amber bourbon glow, and lifts the dollar placard out with synchronized SFX (with a '⏭ Skip Animation' button if you ever want to move faster).\n\n" +
+                "• Animated Charred-Oak Bourbon Barrels: Every opened barrel zooms onto center stage, pops its clasps, swings its oak lid upward with an amber bourbon glow, and lifts the dollar placard out with synchronized SFX (with a '⏭ Skip Animation' button and a configurable 'Barrel Opening Backdrop Dimming' slider in Settings so remaining $ amounts show through behind the barrel).\n\n" +
                 "• Host Peek Mode: Toggle '👁️ Host Peek' to secretly view every unopened barrel's dollar amount on your Host Console — NEVER revealed on the Audience Display!\n\n" +
                 "• Full Undo Stack: Accidentally clicked Barrel #12 instead of Barrel #21? Press '↩ Undo' to step cleanly backward without breaking the board.\n\n" +
                 "• Optional 2-Step Suspense Reveal: Leave unchecked for instant 1-click barrel opening, or check '🎭 2-Step Suspense' to spotlight 'OPENING BARREL #14...' with a drumroll until you click the barrel again or press '💥 REVEAL BARREL'.\n\n" +
@@ -171,6 +178,7 @@ public partial class HelpViewModel : ObservableObject
             AccentColor = "#EC4899",
             Summary = "Never lose a game mid-round and track every payout across your venue.",
             Content =
+                "• Power-Failure & Crash Auto-Recovery: Every move is atomically flushed to disk (Data\\dealornodeal_recovery.json via FlushToDisk + SQLite PRAGMA synchronous=FULL). If power cuts out mid-game, relaunching Deal or No Deal automatically detects the interrupted game and offers a 1-click Restore right where you left off!\n\n" +
                 "• Auto-Save & Manual Save: Every move automatically checkpoints to SQLite (when Auto-Save is enabled), and you can click '💾 Save Game' anytime.\n\n" +
                 "• Resume Mid-Game: Open '🗂️ History & Saves', pick any In-Progress game, and click '▶ Resume / Load Game' to pick up on the exact round, barrels, and offers where you left off.\n\n" +
                 "• Beat The Banker Stats & CSV Export: Review every completed game's contestant, payout, highest Banker offer, play-by-play log, and export everything to CSV for venue accounting."

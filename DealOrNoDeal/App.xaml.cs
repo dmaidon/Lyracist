@@ -1,4 +1,4 @@
-// Edited on Nov 30, 2026 @ 23:30:00 -> Wire up SQLite database, game engine, synthesized soundboard, multi-monitor/casting manager, and FluentUI MainWindow
+// Edited on Dec 2, 2026 @ 10:11:00 -> Wire GameRecoveryService for automatic startup power-failure game restoration and clean-exit checkpointing
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
@@ -12,6 +12,7 @@ public partial class App : Application
 {
     private DealDisplayManager? _displayManager;
     private DealSoundService? _soundService;
+    private GameHostViewModel? _gameHostVm;
     private static DateTime _lastErrorDialogUtc = DateTime.MinValue;
 
     public App()
@@ -59,6 +60,7 @@ public partial class App : Application
             var audienceVm = new AudienceDisplayViewModel();
             var displayManager = new DealDisplayManager(audienceVm);
             _displayManager = displayManager;
+            var recovery = new GameRecoveryService();
 
             MainViewModel? mainVm = null;
             HistoryViewModel? historyVm = null;
@@ -68,7 +70,8 @@ public partial class App : Application
             // History reloads when its tab is opened (MainViewModel.NavigateToHistory), so saves need not refresh it.
             void OnHistoryChanged() { }
 
-            gameHostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, Notify, OnHistoryChanged);
+            gameHostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, Notify, OnHistoryChanged, recovery);
+            _gameHostVm = gameHostVm;
 
             var prizeBoardVm = new PrizeBoardEditorViewModel(
                 db,
@@ -124,6 +127,44 @@ public partial class App : Application
             {
                 displayManager.OpenSelectedMonitors(settings.SelectedMonitorDeviceNames);
             }
+
+            // Automatic Power-Failure / Crash Recovery check
+            if (recovery.HasPendingCheckpoint())
+            {
+                var checkpoint = recovery.TryLoadCheckpoint();
+                if (checkpoint != null)
+                {
+                    var snap = checkpoint.Snapshot;
+                    string contestant = string.IsNullOrWhiteSpace(snap.ContestantName) ? "Unnamed Contestant" : snap.ContestantName;
+                    int unopened = snap.Cases.Count(c => !c.IsOpened);
+                    string savedLocal = checkpoint.SavedUtc.ToLocalTime().ToString("MMM d, yyyy h:mm:ss tt");
+                    string reasonLine = checkpoint.WasCleanExit
+                        ? "An unfinished game from your previous session was found:"
+                        : "⚡ Unexpected shutdown / power failure detected! Your live game was safely checkpointed:";
+
+                    var result = MessageBox.Show(
+                        mainWindow,
+                        $"{reasonLine}\n\n" +
+                        $"  • Contestant: {contestant}\n" +
+                        $"  • Board: {snap.PresetName}\n" +
+                        $"  • Progress: Round {snap.CurrentRound} ({unopened}/{snap.Cases.Count} barrels remaining)\n" +
+                        $"  • Last Saved: {savedLocal}\n\n" +
+                        "Restore this game right where you left off?",
+                        "Deal or No Deal — Restore Unfinished Game",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question);
+
+                    if (result == MessageBoxResult.Yes)
+                    {
+                        gameHostVm.RestoreFromRecoveryCheckpoint(checkpoint);
+                    }
+                    else
+                    {
+                        recovery.ClearCheckpoint();
+                        mainVm.Notify("Started fresh (the previous game remains saved in History & Saves).");
+                    }
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -139,6 +180,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        try { _gameHostVm?.FlushOnCleanExit(); } catch { }
         try { _displayManager?.Dispose(); } catch { }
         try { _soundService?.Dispose(); } catch { }
         base.OnExit(e);

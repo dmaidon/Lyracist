@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 11:22:00 -> Preserve proper/mixed-case contestant names (McLamb, DeaR) on Smart TV BrowserCast header
+// Edited on Dec 2, 2026 @ 10:02:00 -> Apply configurable RevealBackdropOpacity on Smart TV BrowserCast barrel opening overlay
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -384,6 +384,8 @@ async function poll() {
 
     const rov = document.getElementById('revealOverlay');
     if (d.IsRevealAnimationVisible && d.EffectiveScene !== 'Blackout') {
+      const bgAlpha = typeof d.RevealBackdropOpacity === 'number' ? d.RevealBackdropOpacity : 0.55;
+      rov.style.background = `rgba(9, 5, 4, ${bgAlpha})`;
       if (d.RevealSequenceId !== lastRevealSeq) {
         lastRevealSeq = d.RevealSequenceId;
         const highCls = (d.RevealIsHighTier || d.RevealIsContestantCase) ? 'high' : '';
@@ -446,6 +448,7 @@ public class AudienceBroadcastPayload
     public string RevealMoodText { get; set; } = string.Empty;
     public bool RevealIsHighTier { get; set; }
     public bool RevealIsContestantCase { get; set; }
+    public double RevealBackdropOpacity { get; set; } = 0.55;
     public List<BroadcastSlotDto> LowSlots { get; set; } = [];
     public List<BroadcastSlotDto> HighSlots { get; set; } = [];
     public List<BroadcastCaseDto> Cases { get; set; } = [];

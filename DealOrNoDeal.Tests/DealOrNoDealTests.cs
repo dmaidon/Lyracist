@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 11:22:00 -> Add unit test verifying contestant name capitalization and preservation of McLamb, DeaR, and O'Neal
+// Edited on Dec 2, 2026 @ 10:11:00 -> Add unit test simulating mid-game power failure and automatic recovery checkpoint restore
 using System.IO;
 using System.Linq;
 using DealOrNoDeal.Models;
@@ -404,5 +404,84 @@ public sealed class DealOrNoDealTests : IDisposable
         audienceVm.SyncFromEngine(engine, new DealSettings(), AudienceSceneMode.Auto);
         Assert.Equal(expected, audienceVm.ContestantName);
         Assert.Contains(expected, audienceVm.ResultHeadline);
+    }
+
+    [Fact]
+    public void Settings_RevealBackdropOpacity_PersistsAndPropagatesToAudienceAndWebCast()
+    {
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+
+        var settings = db.LoadSettings();
+        Assert.Equal(0.55, settings.RevealBackdropOpacity, precision: 2);
+
+        settings.RevealBackdropOpacity = 0.35;
+        db.SaveSettings(settings);
+
+        var reloaded = db.LoadSettings();
+        Assert.Equal(0.35, reloaded.RevealBackdropOpacity, precision: 2);
+
+        var engine = new DealGameEngine();
+        engine.StartNewGame(db.GetActiveDefaultPreset(), "Chris", "Guest DJ", "Pub");
+        var audienceVm = new AudienceDisplayViewModel();
+        audienceVm.SyncFromEngine(engine, reloaded, AudienceSceneMode.Auto);
+
+        Assert.Equal(0.35, audienceVm.RevealBackdropOpacity, precision: 2);
+        Assert.Equal(0.35, audienceVm.ToBroadcastPayload().RevealBackdropOpacity, precision: 2);
+    }
+
+    [Fact]
+    public void PowerFailureRecovery_SavesAtomicCheckpointOnEveryMoveAndRestoresExactStateAfterCrash()
+    {
+        string recoveryPath = Path.Combine(_tempDir, "dealornodeal_recovery.json");
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+
+        // Session 1: play partway through a game, then simulate sudden power loss (no FlushOnCleanExit)
+        var recovery1 = new GameRecoveryService(recoveryPath);
+        var engine1 = new DealGameEngine();
+        var audience1 = new AudienceDisplayViewModel();
+        using var sound1 = new DealSoundService { IsEnabled = false };
+        var host1 = new GameHostViewModel(engine1, db, sound1, audience1, settings, _ => { }, () => { }, recovery1);
+
+        host1.ContestantName = "john mclamb";
+        host1.StartNewGame();
+        Assert.True(engine1.SelectContestantCase(9));
+        Assert.True(engine1.InteractWithCase(2, suspenseMode: false));
+        Assert.True(engine1.InteractWithCase(5, suspenseMode: false));
+        Assert.True(engine1.TriggerBankerCallNow());
+        Assert.True(engine1.PresentBankerOffer(350m, "Power-outage test offer"));
+
+        decimal expectedBarrel9Amount = engine1.ContestantCase!.Amount;
+        int expectedRound = engine1.CurrentRound;
+        int expectedOpenedCount = engine1.OpenedCasesCount;
+
+        // Session 2: brand-new process after power comes back on
+        var recovery2 = new GameRecoveryService(recoveryPath);
+        Assert.True(recovery2.HasPendingCheckpoint());
+        var cp = recovery2.TryLoadCheckpoint();
+        Assert.NotNull(cp);
+        Assert.False(cp!.WasCleanExit);
+        Assert.Equal("John McLamb", cp.Snapshot.ContestantName);
+
+        var engine2 = new DealGameEngine();
+        var audience2 = new AudienceDisplayViewModel();
+        using var sound2 = new DealSoundService { IsEnabled = false };
+        var host2 = new GameHostViewModel(engine2, db, sound2, audience2, settings, _ => { }, () => { }, recovery2);
+
+        host2.RestoreFromRecoveryCheckpoint(cp);
+
+        Assert.Equal("John McLamb", engine2.ContestantName);
+        Assert.Equal(9, engine2.ContestantCaseNumber);
+        Assert.Equal(expectedBarrel9Amount, engine2.ContestantCase!.Amount);
+        Assert.Equal(expectedRound, engine2.CurrentRound);
+        Assert.Equal(expectedOpenedCount, engine2.OpenedCasesCount);
+        Assert.Equal(GamePhase.BankerOffer, engine2.Phase);
+        Assert.Equal(350m, engine2.CurrentBankerOffer);
+
+        // Accepting the Deal finishes the game and clears the pending crash-recovery checkpoint
+        Assert.True(engine2.AcceptDeal());
+        Assert.False(recovery2.HasPendingCheckpoint());
     }
 }

@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 16:04:00 -> Use Barrel wording in GameOutcome display labels
+// Edited on Dec 2, 2026 @ 10:02:00 -> Add configurable RevealBackdropOpacity (default 0.55) so remaining dollar amounts remain visible during barrel openings
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lyracist.Shared;
@@ -182,6 +182,7 @@ public class DealSettings
     public bool AutoSaveInProgress { get; set; } = true;
     public bool EnableSoundEffects { get; set; } = true;
     public double SoundVolume { get; set; } = 0.85;
+    public double RevealBackdropOpacity { get; set; } = 0.55;
     public bool ShowExpectedValueToHost { get; set; } = true;
     public bool ShowCaseValuesOnProveout { get; set; } = true;
     public List<string> SelectedMonitorDeviceNames { get; set; } = [];

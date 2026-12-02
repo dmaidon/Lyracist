@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 11:21:00 -> Format contestant name via NameFormatting.ProperCase and preserve mixed-case names like McLamb and DeaR
+// Edited on Dec 2, 2026 @ 10:02:00 -> Expose configurable RevealBackdropOpacity to AudienceWindow and Smart TV WebCast payload
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -142,6 +142,9 @@ public partial class AudienceDisplayViewModel : ObservableObject
     [ObservableProperty]
     private bool _revealIsContestantCase;
 
+    [ObservableProperty]
+    private double _revealBackdropOpacity = 0.55;
+
     public void StartCaseReveal(CaseRevealEventArgs args, IDealSoundService? sound)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -284,6 +287,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
         ContestantCaseNumber = engine.ContestantCaseNumber;
         StagedCaseNumber = engine.StagedCaseNumber;
         FinalOtherCaseNumber = engine.FinalOtherCase?.CaseNumber;
+        RevealBackdropOpacity = Math.Clamp(settings.RevealBackdropOpacity, 0.0, 0.95);
 
         // Compute nice grid columns for case count
         int total = engine.Cases.Count;
@@ -521,6 +525,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
             RevealMoodText = RevealMoodText,
             RevealIsHighTier = RevealIsHighTier,
             RevealIsContestantCase = RevealIsContestantCase,
+            RevealBackdropOpacity = RevealBackdropOpacity,
             LowSlots = LowSlots.Select(s => new BroadcastSlotDto
             {
                 DisplayText = s.DisplayText,

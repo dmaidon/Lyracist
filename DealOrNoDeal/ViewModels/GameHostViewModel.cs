@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 16:06:00 -> Replace remaining case/cases notification strings and button defaults with barrel/barrels
+// Edited on Dec 2, 2026 @ 10:11:00 -> Integrate atomic power-failure crash recovery checkpointing on every state change and clean exit
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -16,6 +16,7 @@ public partial class GameHostViewModel : ObservableObject
     private readonly IDealDatabaseService _db;
     private readonly IDealSoundService _sound;
     private readonly AudienceDisplayViewModel _audienceVm;
+    private readonly IGameRecoveryService? _recovery;
     private readonly Action<string> _notify;
     private readonly Action _onHistoryChanged;
     private DealSettings _settings;
@@ -169,12 +170,14 @@ public partial class GameHostViewModel : ObservableObject
         AudienceDisplayViewModel audienceVm,
         DealSettings settings,
         Action<string> notify,
-        Action onHistoryChanged)
+        Action onHistoryChanged,
+        IGameRecoveryService? recovery = null)
     {
         _engine = engine;
         _db = db;
         _sound = sound;
         _audienceVm = audienceVm;
+        _recovery = recovery;
         _settings = settings;
         _notify = notify;
         _onHistoryChanged = onHistoryChanged;
@@ -267,6 +270,7 @@ public partial class GameHostViewModel : ObservableObject
             _audienceVm.CancelCaseReveal();
         }
         _audienceVm.SyncFromEngine(_engine, _settings, value);
+        _recovery?.SaveCheckpoint(_engine, value, isCleanExit: false);
         _notify($"Audience display scene set to: {value}");
     }
 
@@ -274,6 +278,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         _engine.ContestantName = NameFormatting.ProperCase(value?.Trim() ?? string.Empty);
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride);
+        _recovery?.SaveCheckpoint(_engine, SelectedSceneOverride, isCleanExit: false);
     }
 
     public void NormalizeContestantName()
@@ -288,6 +293,7 @@ public partial class GameHostViewModel : ObservableObject
     partial void OnGameNotesChanged(string value)
     {
         _engine.Notes = value;
+        _recovery?.SaveCheckpoint(_engine, SelectedSceneOverride, isCleanExit: false);
     }
 
     [RelayCommand]
@@ -353,6 +359,30 @@ public partial class GameHostViewModel : ObservableObject
         SelectedSceneOverride = AudienceSceneMode.Auto;
         _engine.RestoreFromSnapshot(snap);
         _notify($"Loaded game '{record.SaveTitle}' ({record.OutcomeLabel}).");
+    }
+
+    public void RestoreFromRecoveryCheckpoint(RecoveryCheckpoint checkpoint)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
+        ContestantName = checkpoint.Snapshot.ContestantName;
+        GameNotes = checkpoint.Snapshot.Notes;
+        SelectedSceneOverride = checkpoint.SceneOverride;
+        _engine.RestoreFromSnapshot(checkpoint.Snapshot);
+        AutoSaveIfEnabled();
+        _notify($"⚡ Restored game right where you left off (Round {_engine.CurrentRound}, {_engine.UnopenedCasesCount}/{_engine.Cases.Count} barrels left).");
+    }
+
+    public void FlushOnCleanExit()
+    {
+        if (_engine.Cases.Count > 0 && (_recovery?.IsRecoverablePhase(_engine.Phase) ?? false))
+        {
+            AutoSaveIfEnabled();
+            _recovery?.SaveCheckpoint(_engine, SelectedSceneOverride, isCleanExit: true);
+        }
+        else
+        {
+            _recovery?.ClearCheckpoint();
+        }
     }
 
     [RelayCommand]
@@ -483,6 +513,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.StartProveout())
         {
             SelectedSceneOverride = AudienceSceneMode.Auto;
+            AutoSaveIfEnabled();
             _notify("Proveout Mode active — open barrels to see what your offers would have been!");
         }
     }
@@ -493,6 +524,7 @@ public partial class GameHostViewModel : ObservableObject
         decimal? overrideAmt = TryParseDecimal(CustomOfferInput);
         if (_engine.ShowProveoutOfferNow(overrideAmt, BankerMessageInput))
         {
+            AutoSaveIfEnabled();
             _notify($"Proveout 'What If?' Offer shown: {CurrencyFormatter.Format(_engine.CurrentBankerOffer ?? 0m, _engine.CurrencySymbol)}");
         }
     }
@@ -502,6 +534,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         if (_engine.ContinueProveout())
         {
+            AutoSaveIfEnabled();
             _notify($"Continuing Proveout (Round {_engine.CurrentRound}) — open {_engine.CasesRemainingToOpenThisRound} {(_engine.CasesRemainingToOpenThisRound == 1 ? "barrel" : "barrels")}.");
         }
     }
@@ -753,6 +786,9 @@ public partial class GameHostViewModel : ObservableObject
         {
             ProveoutBannerSummary = string.Empty;
         }
+
+        // Persist atomic disk checkpoint on every state change so sudden power loss never loses a move
+        _recovery?.SaveCheckpoint(_engine, SelectedSceneOverride, isCleanExit: false);
     }
 
     private static void MirrorIfChanged<T>(ObservableCollection<T> target, IList<T> source) where T : class
