@@ -64,6 +64,9 @@ public sealed class DealGameEngine
     public int? LastRevealedCaseNumber { get; private set; }
     public DateTime StartedUtc { get; private set; } = DateTime.UtcNow;
 
+    /// <summary>Wildcard banker multiplier, re-rolled each time a barrel opens so host preview and actual offer always agree.</summary>
+    public double WildcardMultiplier { get; private set; } = BankerEngine.RollWildcardMultiplier();
+
     public List<int> RoundSchedule { get; private set; } = [];
     public List<PrizeSlotDefinition> PrizeSlotDefinitions { get; private set; } = [];
     public List<CaseSnapshot> Cases { get; private set; } = [];
@@ -326,6 +329,7 @@ public sealed class DealGameEngine
         StagedCaseNumber = null;
         LastRevealedCaseNumber = target.CaseNumber;
         LastRevealedAmount = target.Amount;
+        WildcardMultiplier = BankerEngine.RollWildcardMultiplier();
 
         RecalculateExpectedValue();
 
@@ -725,7 +729,8 @@ public sealed class DealGameEngine
             CurrentRound,
             BankerPersonality,
             LastRevealedAmount,
-            BoardTopPrize);
+            BoardTopPrize,
+            WildcardMultiplier);
 
         SuggestedBankerOffer = calc.SuggestedOffer;
         CurrentBankerOffer = calc.SuggestedOffer;

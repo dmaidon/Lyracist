@@ -1,6 +1,9 @@
 // Edited on Dec 1, 2026 @ 09:12:00 -> Add metallic PlayCaseLatch sound effect for animated briefcase opening sequence
+using System.Collections.Concurrent;
 using System.IO;
-using System.Media;
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Media;
 
 namespace DealOrNoDeal.Services;
 
@@ -23,6 +26,10 @@ public interface IDealSoundService : IDisposable
 
 public sealed class DealSoundService : IDealSoundService
 {
+    // WAVs are synthesized once at full gain and cached on disk; playback volume is applied per player.
+    private const double GenGain = 1.0;
+    private readonly ConcurrentDictionary<string, string> _cachedFiles = new();
+    private readonly string _cacheDir = Path.Combine(Path.GetTempPath(), $"DealOrNoDeal_sfx_{Environment.ProcessId}");
     private bool _disposed;
     private double _volume = 0.85;
 
@@ -93,18 +100,37 @@ public sealed class DealSoundService : IDealSoundService
         (1318.51, 360, 0.45)
     ]));
 
-    private void PlayAsync(Func<byte[]> wavFactory)
+    // The caller's method name is the cache key (PlayCaseSelect, PlayBankerRing, ...).
+    private void PlayAsync(Func<byte[]> wavFactory, [CallerMemberName] string cacheKey = "")
     {
         if (!IsEnabled || _disposed || _volume <= 0.001) return;
+
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null) return;
+        double volume = _volume;
 
         _ = Task.Run(() =>
         {
             try
             {
-                byte[] wav = wavFactory();
-                using var ms = new MemoryStream(wav, writable: false);
-                using var player = new SoundPlayer(ms);
-                player.PlaySync();
+                string path = _cachedFiles.GetOrAdd(cacheKey, key =>
+                {
+                    Directory.CreateDirectory(_cacheDir);
+                    string file = Path.Combine(_cacheDir, key + ".wav");
+                    File.WriteAllBytes(file, wavFactory());
+                    return file;
+                });
+
+                // MediaPlayer instances mix independently, so overlapping effects no longer cut each other off.
+                dispatcher.BeginInvoke(() =>
+                {
+                    if (_disposed) return;
+                    var player = new MediaPlayer { Volume = volume };
+                    player.MediaEnded += (_, _) => player.Close();
+                    player.MediaFailed += (_, _) => player.Close();
+                    player.Open(new Uri(path));
+                    player.Play();
+                });
             }
             catch
             {
@@ -136,7 +162,7 @@ public sealed class DealSoundService : IDealSoundService
                 double wave = (0.72 * Math.Sin(2.0 * Math.PI * freq * t))
                             + (0.20 * Math.Sin(2.0 * Math.PI * freq * 2.0 * t))
                             + (0.08 * Math.Sin(2.0 * Math.PI * freq * 3.0 * t));
-                double scaled = wave * gain * attack * release * _volume * short.MaxValue;
+                double scaled = wave * gain * attack * release * GenGain * short.MaxValue;
                 samples[offset++] = (short)Math.Clamp(scaled, short.MinValue, short.MaxValue);
             }
         }
@@ -165,7 +191,7 @@ public sealed class DealSoundService : IDealSoundService
             double carrier = (0.5 * Math.Sin(2.0 * Math.PI * 440.0 * t))
                            + (0.5 * Math.Sin(2.0 * Math.PI * 480.0 * t));
             double mod = 0.5 + (0.5 * Math.Sin(2.0 * Math.PI * 20.0 * t));
-            double scaled = carrier * mod * 0.42 * _volume * short.MaxValue;
+            double scaled = carrier * mod * 0.42 * GenGain * short.MaxValue;
             samples[i] = (short)Math.Clamp(scaled, short.MinValue, short.MaxValue);
         }
 
@@ -189,7 +215,7 @@ public sealed class DealSoundService : IDealSoundService
             double noise = (rng.NextDouble() * 2.0) - 1.0;
             double lowTom = Math.Sin(2.0 * Math.PI * (95.0 + (35.0 * progress)) * t);
             double crescendo = 0.25 + (0.75 * progress);
-            double scaled = ((noise * 0.55) + (lowTom * 0.45)) * beatEnv * crescendo * 0.36 * _volume * short.MaxValue;
+            double scaled = ((noise * 0.55) + (lowTom * 0.45)) * beatEnv * crescendo * 0.36 * GenGain * short.MaxValue;
             samples[i] = (short)Math.Clamp(scaled, short.MinValue, short.MaxValue);
         }
 
@@ -233,7 +259,7 @@ public sealed class DealSoundService : IDealSoundService
                 val += ((0.35 * Math.Sin(2.0 * Math.PI * freq * t)) + noise) * whooshEnv * 0.42;
             }
 
-            samples[i] = (short)Math.Clamp(val * _volume * short.MaxValue, short.MinValue, short.MaxValue);
+            samples[i] = (short)Math.Clamp(val * GenGain * short.MaxValue, short.MinValue, short.MaxValue);
         }
 
         return BuildWav(samples, sampleRate);
@@ -270,5 +296,6 @@ public sealed class DealSoundService : IDealSoundService
     public void Dispose()
     {
         _disposed = true;
+        try { if (Directory.Exists(_cacheDir)) Directory.Delete(_cacheDir, recursive: true); } catch { }
     }
 }

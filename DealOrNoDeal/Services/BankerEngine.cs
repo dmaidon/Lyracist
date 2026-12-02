@@ -23,7 +23,8 @@ public static class BankerEngine
         int currentRound,
         BankerPersonality personality,
         decimal? lastOpenedAmount = null,
-        decimal? boardTopPrize = null)
+        decimal? boardTopPrize = null,
+        double? wildcardMultiplier = null)
     {
         if (remainingAmounts == null || remainingAmounts.Count == 0)
         {
@@ -51,7 +52,7 @@ public static class BankerEngine
             BankerPersonality.Stingy => 0.84,
             BankerPersonality.Classic => 1.00,
             BankerPersonality.Generous => 1.14,
-            BankerPersonality.Wildcard => 0.82 + (RandomNumberGenerator.GetInt32(0, 37) / 100.0), // 0.82 .. 1.18
+            BankerPersonality.Wildcard => wildcardMultiplier ?? RollWildcardMultiplier(),
             _ => 1.00
         };
 
@@ -81,6 +82,9 @@ public static class BankerEngine
             RoundGenerosityFactor: Math.Round(effectiveFactor * 100.0, 1),
             SuggestedMessage: message);
     }
+
+    /// <summary>Random Wildcard multiplier in 0.82 .. 1.18. Roll once per round and reuse so previews match the real offer.</summary>
+    public static double RollWildcardMultiplier() => 0.82 + (RandomNumberGenerator.GetInt32(0, 37) / 100.0);
 
     public static decimal RoundForShow(decimal rawAmount, decimal scaleMax)
     {

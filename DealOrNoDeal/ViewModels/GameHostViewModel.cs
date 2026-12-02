@@ -230,6 +230,21 @@ public partial class GameHostViewModel : ObservableObject
     {
         _sound.Volume = value;
         _settings.SoundVolume = value;
+
+        // Persist after the slider settles instead of writing on every tick
+        _volumeSaveTimer ??= new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        _volumeSaveTimer.Tick -= OnVolumeSaveTick;
+        _volumeSaveTimer.Tick += OnVolumeSaveTick;
+        _volumeSaveTimer.Stop();
+        _volumeSaveTimer.Start();
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _volumeSaveTimer;
+
+    private void OnVolumeSaveTick(object? sender, EventArgs e)
+    {
+        _volumeSaveTimer?.Stop();
+        try { _db.SaveSettings(_settings); } catch { }
     }
 
     partial void OnSuspenseModeEnabledChanged(bool value)
@@ -708,7 +723,8 @@ public partial class GameHostViewModel : ObservableObject
                 Math.Max(1, _engine.CurrentRound),
                 _engine.BankerPersonality,
                 _engine.LastRevealedAmount,
-                _engine.BoardTopPrize);
+                _engine.BoardTopPrize,
+                _engine.WildcardMultiplier);
             SuggestedOfferText = CurrencyFormatter.Format(preview.SuggestedOffer, _engine.CurrencySymbol);
             CustomOfferInput = preview.SuggestedOffer.ToString(CultureInfo.InvariantCulture);
             BankerMessageInput = preview.SuggestedMessage;
