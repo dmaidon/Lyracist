@@ -1,0 +1,55 @@
+# Deal or No Deal — Host Edition: Changelog
+
+All notable changes to `DealOrNoDeal` are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Suite-wide entries (shared code, other apps) live in the repository root `CHANGELOG.md`; DOND changes are mirrored there too.
+
+## [1.0.0] - Unreleased
+
+### 2026-12-02 — Review pass: bugs, slowdowns, polish
+
+#### Fixed
+
+- **Banker crash on close-valued prizes (`BankerEngine.cs`)**: the offer clamp threw when the lowest remaining prizes were within 2% of each other (e.g. $99 and $100), leaving the round half-advanced.
+- **Smart TV / BrowserCast race (`DealDisplayManager.cs`)**: the broadcast payload is now built on the UI thread instead of a background thread, removing intermittent "collection modified" errors and torn boards.
+- **BrowserCast board stutter (`DealWebCastServer.cs`)**: the page redraws only when the game state actually changes, so pulse animations no longer restart every poll. Remaining "Case" wording changed to "Barrel".
+- **Stale state after Undo / Load (`DealGameEngine.cs`, `GameRecords.cs`)**: the last-revealed barrel is now stored in snapshots, so the banker's "top prize is gone" line and the just-revealed highlight are correct after Undo or loading a save.
+- **Undone finished game stayed "completed" (`GameHostViewModel.cs`)**: Undo now updates the saved record.
+- **Duplicate save at game end**: `RejectDeal` no longer saves twice when it ends the game.
+- **Esc closed the live audience window (`AudienceWindow.xaml.cs`)**: Esc now only leaves fullscreen.
+- **Error pop-ups mid-show (`App.xaml.cs`)**: unexpected errors go to the status bar (logged), with at most one dialog per 10 seconds. CSV export now catches write failures.
+- **Wildcard banker flicker**: the Wildcard multiplier is rolled once per opened barrel, so the host's suggested-offer preview matches the real offer.
+- **Volume slider not remembered**: volume is now saved to settings (debounced).
+
+#### Changed
+
+- **Confirmations** before starting a new game or loading a save over an unsaved live game, and before deleting a prize board or saved game.
+- **Sound (`DealSoundService.cs`)**: each effect is synthesized once and cached as a temp WAV, and plays through `MediaPlayer` so effects overlap instead of cutting each other off. Effects may start a few milliseconds later than before.
+- **Performance**:
+  - Undo history capped at 50 steps.
+  - History list queries no longer load each game's snapshot (read on demand), and History reloads only when its tab opens.
+  - Prize slots and barrels update in place instead of being rebuilt on every state change; host collections re-copy only when they actually change.
+  - The hidden capture window closes when the web cast stops.
+
+### 2026-12-01 — Bourbon Barrel theme, animated reveals, Proveout offers
+
+#### Added
+
+- **Bourbon Barrel visual theme** across the Audience Display, Host Console, BrowserCast board, reveal overlay and app icon (`Assets/dond.ico`, `dond_128.png`); all UI text, preset names, banker quips, CSV headers and event logs say Barrel / Barrels. Built-in preset names in existing `dealornodeal.db` files migrate non-destructively.
+- **Animated barrel opening (~4.1 s, 60 fps)** on every Audience Display monitor and the BrowserCast board: barrel zooms to center, clasps pop with latch/whoosh SFX, lid swings open, dollar placard rises, crowd-reaction banner holds ~2.4 s, then fades back. Host Console gets a **⏭ Skip Animation** button; next click, Undo, New Game or Blackout cancel it cleanly.
+- **Proveout "What If?" offers**: after a Deal, Proveout follows the round schedule and shows *"If you had said 'No Deal', then your offer would have been $XXX"* (no banker phone call), compares it to the accepted Deal, logs `WHAT IF` entries, and adds **💰 Show 'What If?' Offer** and **▶ Continue Proveout** controls.
+- **Contestant name capitalization** via shared `NameFormatting` (keeps `McLamb`, `DeaR`, `O'Neal`) on the host console, TV, results, BrowserCast and history.
+
+#### Fixed
+
+- **Instant 1-click opening is the default**; **🎭 2-Step Suspense** is opt-in. In 2-Step mode a second click on the spotlighted barrel reveals it, clicking another barrel moves the spotlight, and turning the mode off reveals any staged barrel.
+- **Banker Calling screen** shows the last opened barrel's amount.
+- **Blackout and scene buttons are true toggles** (clicking an active override restores the previous screen; active scene is highlighted).
+
+### 2026-11-30 — Initial build
+
+#### Added
+
+- **Standalone WPF + WPF-UI (FluentUI) Deal or No Deal host app** matching the Lyracist dark venue theme, with single-instance guard and centralized logging.
+- **SQLite persistence (`Data/dealornodeal.db`)**: prize board presets (amounts, currency, custom labels, 6–26 barrels, round schedules, default board), in-progress saves, completed-game history and stats, CSV export, DJ/venue settings.
+- **DJ command console**: Host Peek, Suspense reveal, unlimited Undo, Banker AI (Stingy / Classic / Generous / Wildcard) with live EV math and offer/message overrides, anytime Banker calls, TV scene switcher, Final Two keep-or-swap, Proveout mode, packing cheat sheet, pre-start swap, synthesized SFX soundboard.
+- **Multi-monitor and wireless casting**: multiple local monitors with per-monitor DPI, Monitor ID overlays, Miracast launcher, Chromecast discovery and casting, Smart TV / tablet BrowserCast server (default port 8088: `/board`, `/mjpeg`, QR code).

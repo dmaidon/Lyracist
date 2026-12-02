@@ -5,6 +5,12 @@ Last Edit: Dec 1, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `De
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] - 2026-12-02
+
+### Fixed
+
+- **Deal or No Deal review pass (`DealOrNoDeal`)** — full details in [`DealOrNoDeal/CHANGELOG.md`](DealOrNoDeal/CHANGELOG.md), user-facing summary in [`DealOrNoDeal/RELEASE_NOTES.md`](DealOrNoDeal/RELEASE_NOTES.md): banker offer clamp crash on close-valued prizes, BrowserCast thread race and animation stutter, stale last-revealed state after Undo/Load, Esc closing the live TV window, stacking error dialogs, Wildcard banker preview mismatch, unsaved volume; added delete/new-game confirmations; cached overlapping sound effects; in-place board updates, capped Undo, and snapshot-free History queries.
+
 ## [Unreleased] - 2026-12-01
 
 ### Added
