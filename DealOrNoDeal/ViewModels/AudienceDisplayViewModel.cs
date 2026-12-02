@@ -295,9 +295,14 @@ public partial class AudienceDisplayViewModel : ObservableObject
         };
 
         // Sync prize slots (split low / high)
-        LowSlots.Clear();
-        HighSlots.Clear();
         int half = engine.PrizeSlotDefinitions.Count / 2;
+        // Reuse existing items when the board shape is unchanged so bindings update in place (no full visual rebuild per click)
+        bool reuseSlots = LowSlots.Count == half && HighSlots.Count == engine.PrizeSlotDefinitions.Count - half;
+        if (!reuseSlots)
+        {
+            LowSlots.Clear();
+            HighSlots.Clear();
+        }
 
         // Track how many opened cases match each amount (handles duplicate custom amounts safely)
         var openedAmountCounts = engine.Cases
@@ -315,38 +320,40 @@ public partial class AudienceDisplayViewModel : ObservableObject
                 openedAmountCounts[def.Amount] = cnt - 1;
             }
 
-            var slot = new PrizeSlot
-            {
-                SortOrder = def.SortOrder,
-                Amount = def.Amount,
-                CustomLabel = def.CustomLabel,
-                CurrencySymbol = engine.CurrencySymbol,
-                Tier = i < half ? PrizeTier.Low : PrizeTier.High,
-                IsEliminated = eliminated,
-                IsJustRevealed = eliminated && engine.LastRevealedAmount.HasValue && engine.LastRevealedAmount.Value == def.Amount
-            };
+            var slot = reuseSlots ? (i < half ? LowSlots[i] : HighSlots[i - half]) : new PrizeSlot();
+            slot.SortOrder = def.SortOrder;
+            slot.Amount = def.Amount;
+            slot.CustomLabel = def.CustomLabel;
+            slot.CurrencySymbol = engine.CurrencySymbol;
+            slot.Tier = i < half ? PrizeTier.Low : PrizeTier.High;
+            slot.IsEliminated = eliminated;
+            slot.IsJustRevealed = eliminated && engine.LastRevealedAmount.HasValue && engine.LastRevealedAmount.Value == def.Amount;
 
-            if (i < half) LowSlots.Add(slot);
-            else HighSlots.Add(slot);
+            if (!reuseSlots)
+            {
+                if (i < half) LowSlots.Add(slot);
+                else HighSlots.Add(slot);
+            }
         }
 
-        // Sync cases
-        Cases.Clear();
-        foreach (var c in engine.Cases)
+        // Sync cases (in place when the count is unchanged)
+        bool reuseCases = Cases.Count == engine.Cases.Count;
+        if (!reuseCases) Cases.Clear();
+        for (int ci = 0; ci < engine.Cases.Count; ci++)
         {
-            Cases.Add(new BriefcaseItem
-            {
-                CaseNumber = c.CaseNumber,
-                Amount = c.Amount,
-                CustomLabel = c.CustomLabel,
-                CurrencySymbol = engine.CurrencySymbol,
-                Tier = c.Tier,
-                IsOpened = c.IsOpened,
-                IsContestantCase = c.IsContestantCase,
-                IsStagedForReveal = engine.StagedCaseNumber == c.CaseNumber,
-                IsFinalOtherCase = engine.Phase == GamePhase.FinalTwoDecision && !c.IsOpened && !c.IsContestantCase,
-                OpenedInRound = c.OpenedInRound
-            });
+            var c = engine.Cases[ci];
+            var item = reuseCases ? Cases[ci] : new BriefcaseItem();
+            item.CaseNumber = c.CaseNumber;
+            item.Amount = c.Amount;
+            item.CustomLabel = c.CustomLabel;
+            item.CurrencySymbol = engine.CurrencySymbol;
+            item.Tier = c.Tier;
+            item.IsOpened = c.IsOpened;
+            item.IsContestantCase = c.IsContestantCase;
+            item.IsStagedForReveal = engine.StagedCaseNumber == c.CaseNumber;
+            item.IsFinalOtherCase = engine.Phase == GamePhase.FinalTwoDecision && !c.IsOpened && !c.IsContestantCase;
+            item.OpenedInRound = c.OpenedInRound;
+            if (!reuseCases) Cases.Add(item);
         }
 
         // Status banner

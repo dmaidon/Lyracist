@@ -654,20 +654,17 @@ public partial class GameHostViewModel : ObservableObject
     {
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride);
 
-        LowSlots.Clear();
-        foreach (var s in _audienceVm.LowSlots) LowSlots.Add(s);
+        // The items are shared instances that update in place, so only re-copy when the set itself changed
+        MirrorIfChanged(LowSlots, _audienceVm.LowSlots);
+        MirrorIfChanged(HighSlots, _audienceVm.HighSlots);
+        MirrorIfChanged(Cases, _audienceVm.Cases);
 
-        HighSlots.Clear();
-        foreach (var s in _audienceVm.HighSlots) HighSlots.Add(s);
-
-        Cases.Clear();
-        foreach (var c in _audienceVm.Cases) Cases.Add(c);
-
+        // Offer records are mutated in place (Decision changes) and aren't observable, so always refresh that small list
         OfferHistory.Clear();
         foreach (var o in _engine.OfferHistory.AsEnumerable().Reverse()) OfferHistory.Add(o);
 
-        EventLog.Clear();
-        foreach (var e in _engine.EventLog.Take(60)) EventLog.Add(e);
+        // Event log entries are immutable, so skip the rebuild when nothing new was logged
+        MirrorIfChanged(EventLog, _engine.EventLog.Take(60).ToList());
 
         CaseGridColumns = _audienceVm.CaseGridColumns;
         IsGameActive = _engine.Phase != GamePhase.Ready;
@@ -756,6 +753,22 @@ public partial class GameHostViewModel : ObservableObject
         {
             ProveoutBannerSummary = string.Empty;
         }
+    }
+
+    private static void MirrorIfChanged<T>(ObservableCollection<T> target, IList<T> source) where T : class
+    {
+        if (target.Count == source.Count)
+        {
+            bool same = true;
+            for (int i = 0; i < source.Count; i++)
+            {
+                if (!ReferenceEquals(target[i], source[i])) { same = false; break; }
+            }
+            if (same) return;
+        }
+
+        target.Clear();
+        foreach (var item in source) target.Add(item);
     }
 
     private bool IsGameInProgress() =>
