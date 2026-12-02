@@ -98,7 +98,7 @@ public sealed class DealDatabaseService : IDealDatabaseService
         conn.Open();
         using (var pragma = conn.CreateCommand())
         {
-            pragma.CommandText = "PRAGMA synchronous = FULL; PRAGMA busy_timeout = 3000;";
+            pragma.CommandText = "PRAGMA busy_timeout = 3000;";
             pragma.ExecuteNonQuery();
         }
         return conn;
@@ -427,10 +427,15 @@ public sealed class DealDatabaseService : IDealDatabaseService
                 WHERE Id = $id;";
             BindSavedGameParameters(cmd, record);
             cmd.Parameters.AddWithValue("$id", record.Id);
-            cmd.ExecuteNonQuery();
-            return record.Id;
+            if (cmd.ExecuteNonQuery() > 0)
+            {
+                return record.Id;
+            }
+
+            // The row was deleted (e.g. removed from History): fall through and store it as a new record
+            record.Id = 0;
         }
-        else
+
         {
             if (record.StartedUtc == default) record.StartedUtc = now;
             using var cmd = conn.CreateCommand();

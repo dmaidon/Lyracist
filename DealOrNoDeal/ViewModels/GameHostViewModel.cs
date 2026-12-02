@@ -383,6 +383,30 @@ public partial class GameHostViewModel : ObservableObject
         {
             _recovery?.ClearCheckpoint();
         }
+
+        // Make sure the last queued background checkpoint is on disk before the process exits
+        _recovery?.WaitForPendingWrites();
+    }
+
+    /// <summary>
+    /// Stores an interrupted game in History &amp; Saves (used when the host declines to restore it), so
+    /// declining never loses the game even when auto-save is off. Does not touch the live engine.
+    /// </summary>
+    public void ArchiveRecoveryCheckpoint(RecoveryCheckpoint checkpoint)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
+        try
+        {
+            var temp = new DealGameEngine();
+            temp.RestoreFromSnapshot(checkpoint.Snapshot);
+            var record = temp.BuildSavedGameRecord();
+            // SaveGame inserts a new row if the original record no longer exists
+            _db.SaveGame(record);
+        }
+        catch (Exception ex)
+        {
+            Globals.LogError("DealOrNoDeal", "GameHostViewModel.ArchiveRecoveryCheckpoint", ex);
+        }
     }
 
     [RelayCommand]

@@ -16,6 +16,8 @@ A live game-show hosting console for DJs, KJs and venue hosts: run a full Deal o
 
 ### New in this release
 
+- **Power-failure recovery.** Every move is checkpointed to disk. If the laptop loses power or the app crashes, the next launch offers to restore the game exactly where you left off (choosing No saves it to History instead). Undo history doesn't carry over a restore.
+- **Barrel backdrop dimming** slider in Settings, so the remaining dollar amounts stay visible behind the opening barrel.
 - Safer live-show behavior: Esc no longer closes the TV window, error pop-ups can't stack up, and starting a new game or deleting a board or save asks you first.
 - Sound effects now overlap properly, and your volume setting is remembered.
 - Faster: the board updates in place instead of rebuilding on every click, and History opens quickly even with many saved games.

@@ -5,6 +5,19 @@ Suite-wide entries (shared code, other apps) live in the repository root `CHANGE
 
 ## [1.0.0] - Unreleased
 
+### 2026-12-02 — Power-failure recovery
+
+#### Added
+
+- **Crash / power-failure auto-recovery (`GameRecoveryService.cs`, `GameHostViewModel.cs`, `App.xaml.cs`)**: every state change (including Undo, name/notes edits and TV scene changes) writes `Data\dealornodeal_recovery.json` atomically (temp file → flush to disk → rename). On the next launch an unfinished game triggers a restore prompt showing contestant, board, round, barrels left and last-saved time. **Yes** restores the exact board, offers, event log and TV scene; **No** saves the game to History & Saves and starts fresh. The checkpoint clears when a game finishes.
+- **Barrel opening backdrop dimming** setting (`RevealBackdropOpacity`, default 55%) so the remaining dollar amounts show behind the barrel during a reveal.
+
+#### Changed
+
+- Checkpoints are written on a background thread (latest-wins), so clicks are never delayed by a disk flush; the last write is awaited on exit.
+- Saving a game whose History row was deleted now stores it as a new record instead of silently saving nothing.
+- Undo history and the Wildcard roll are not part of a checkpoint, so Undo is empty after a restore.
+
 ### 2026-12-02 — Review pass: bugs, slowdowns, polish
 
 #### Fixed

@@ -149,7 +149,7 @@ public partial class App : Application
                         $"  • Board: {snap.PresetName}\n" +
                         $"  • Progress: Round {snap.CurrentRound} ({unopened}/{snap.Cases.Count} barrels remaining)\n" +
                         $"  • Last Saved: {savedLocal}\n\n" +
-                        "Restore this game right where you left off?",
+                        "Restore this game right where you left off?\n(Choosing No saves it to History & Saves instead.)",
                         "Deal or No Deal — Restore Unfinished Game",
                         MessageBoxButton.YesNo,
                         MessageBoxImage.Question);
@@ -160,8 +160,9 @@ public partial class App : Application
                     }
                     else
                     {
+                        gameHostVm.ArchiveRecoveryCheckpoint(checkpoint);
                         recovery.ClearCheckpoint();
-                        mainVm.Notify("Started fresh (the previous game remains saved in History & Saves).");
+                        mainVm.Notify("Started fresh (the previous game was saved to History & Saves).");
                     }
                 }
             }
