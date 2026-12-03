@@ -1,4 +1,4 @@
-// Edited on Dec 2, 2026 @ 10:02:00 -> Add configurable RevealBackdropOpacity (default 0.55) so remaining dollar amounts remain visible during barrel openings
+// Edited on Dec 2, 2026 @ 11:17:00 -> Change default PreGameTopPrizeLabel from WIN UP TO to TOP PRIZE
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lyracist.Shared;
@@ -176,6 +176,13 @@ public class DealSettings
     public string VenueName { get; set; } = string.Empty;
     public string WelcomeTitle { get; set; } = "DEAL OR NO DEAL";
     public string WelcomeSubtitle { get; set; } = "Pick Your Bourbon Barrel • Beat The Banker";
+    public bool ShowPreGameBanner { get; set; } = true;
+    public string PreGameEditionBadge { get; set; } = "🥃 BOURBON BARREL EDITION";
+    public string PreGameTopPrizeLabel { get; set; } = "TOP PRIZE";
+    public string PreGamePromoMessage { get; set; } = "Sign up with your host for a chance to crack open a Bourbon Barrel!";
+    public bool ShowPreGameTopPrize { get; set; } = true;
+    public bool ShowPreGameHosts { get; set; } = true;
+    public bool ShowPreGameVenue { get; set; } = true;
     public BankerPersonality BankerPersonality { get; set; } = BankerPersonality.Classic;
     public bool SuspenseRevealMode { get; set; } = false;
     public bool AllowSwapAtFinalTwo { get; set; } = true;

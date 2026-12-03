@@ -1,4 +1,4 @@
-<!-- Edited on Dec 2, 2026 @ 10:02:00 -> Bind barrel reveal overlay backdrop opacity to configurable RevealBackdropOpacity so remaining dollar amounts show through -->
+<!-- Edited on Dec 2, 2026 @ 11:10:00 -> Upgrade Audience-only Pre-Game overlay to configurable Bourbon Barrel Banner with host name(s), venue, live top prize, and promo -->
 <Window x:Class="DealOrNoDeal.Views.AudienceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -348,22 +348,185 @@
                     </Border>
                 </Grid>
 
-                <!-- OVERLAY 1: TITLE / WELCOME SCREEN -->
+                <!-- OVERLAY 1: PRE-GAME BOURBON BARREL BANNER (AUDIENCE SCREENS ONLY) -->
                 <Grid Visibility="{Binding IsTitleScreenVisible, Converter={StaticResource BoolToVis}}">
                     <Grid.Background>
-                        <RadialGradientBrush Center="0.5,0.4" RadiusX="0.7" RadiusY="0.7">
-                            <GradientStop Color="#2B1D46" Offset="0" />
-                            <GradientStop Color="#0B0912" Offset="0.85" />
+                        <RadialGradientBrush Center="0.5,0.36" GradientOrigin="0.5,0.36" RadiusX="0.78" RadiusY="0.78">
+                            <GradientStop Color="#361A09" Offset="0" />
+                            <GradientStop Color="#170B06" Offset="0.58" />
+                            <GradientStop Color="#070507" Offset="1" />
                         </RadialGradientBrush>
                     </Grid.Background>
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                        <Image Source="{StaticResource DealLogo}" Width="168" Height="168" Margin="0,0,0,22" RenderOptions.BitmapScalingMode="HighQuality" />
-                        <TextBlock Text="{Binding VenueName}" FontSize="30" FontWeight="Bold" Foreground="#A78BFA" HorizontalAlignment="Center" Margin="0,0,0,12" />
-                        <Border BorderBrush="#F59E0B" BorderThickness="4" CornerRadius="22" Padding="64,24" Background="#CC161124">
-                            <TextBlock Text="{Binding WelcomeTitle}" FontSize="96" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+
+                    <!-- Warm Amber Marquee Frame -->
+                    <Border Margin="36" CornerRadius="28" BorderBrush="#66F59E0B" BorderThickness="2.5" IsHitTestVisible="False">
+                        <Border Margin="10" CornerRadius="22" BorderBrush="#33FDE047" BorderThickness="1" />
+                    </Border>
+
+                    <!-- 3-Column Stage: Left Barrel | Center Marquee | Right Barrel -->
+                    <Grid Margin="72,56">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="290" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="290" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left Charred White-Oak Bourbon Barrel -->
+                        <Border Grid.Column="0" Width="244" Height="450" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                CornerRadius="72,72,72,72" BorderBrush="#F59E0B" BorderThickness="4" ClipToBounds="True">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#3B1402" Offset="0" />
+                                    <GradientStop Color="#92400E" Offset="0.24" />
+                                    <GradientStop Color="#C26A1B" Offset="0.50" />
+                                    <GradientStop Color="#78350F" Offset="0.76" />
+                                    <GradientStop Color="#2A0E02" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Border.Effect>
+                                <DropShadowEffect Color="#F59E0B" BlurRadius="34" ShadowDepth="0" Opacity="0.32" />
+                            </Border.Effect>
+                            <Grid>
+                                <UniformGrid Columns="5" IsHitTestVisible="False" Opacity="0.34">
+                                    <Border BorderBrush="#240C02" BorderThickness="0,0,2,0" />
+                                    <Border BorderBrush="#240C02" BorderThickness="0,0,2,0" />
+                                    <Border BorderBrush="#240C02" BorderThickness="0,0,2,0" />
+                                    <Border BorderBrush="#240C02" BorderThickness="0,0,2,0" />
+                                    <Border />
+                                </UniformGrid>
+                                <Border Height="22" VerticalAlignment="Top" Margin="0,42,0,0" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,2,0,2" />
+                                <Border Height="18" VerticalAlignment="Top" Margin="0,84,0,0" Background="#1C1917" BorderBrush="#57534E" BorderThickness="0,1.5,0,1.5" />
+                                <Border Height="18" VerticalAlignment="Bottom" Margin="0,0,0,84" Background="#1C1917" BorderBrush="#57534E" BorderThickness="0,1.5,0,1.5" />
+                                <Border Height="22" VerticalAlignment="Bottom" Margin="0,0,0,42" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,2,0,2" />
+                                <Border HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="16" Padding="20,12"
+                                        Background="#E8140A05" BorderBrush="#F59E0B" BorderThickness="2.5">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="BOURBON" FontSize="17" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" />
+                                        <TextBlock Text="🥃" FontSize="48" HorizontalAlignment="Center" Margin="0,4" />
+                                        <TextBlock Text="BARREL" FontSize="17" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </Border>
-                        <TextBlock Text="{Binding WelcomeSubtitle}" FontSize="36" FontWeight="SemiBold" Foreground="#E5E7EB" HorizontalAlignment="Center" Margin="0,28,0,0" />
-                    </StackPanel>
+
+                        <!-- Center Pre-Game Marquee Banner -->
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="1160">
+                            <!-- Venue Pill -->
+                            <Border Visibility="{Binding ShowPreGameVenueLine, Converter={StaticResource BoolToVis}}"
+                                    Background="#5978350F" BorderBrush="#F59E0B" BorderThickness="2" CornerRadius="999"
+                                    Padding="36,10" HorizontalAlignment="Center" Margin="0,0,0,18">
+                                <TextBlock Text="{Binding PreGameVenueLine}" FontSize="26" FontWeight="Black" Foreground="#FDE68A"
+                                           HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </Border>
+
+                            <!-- Bourbon Barrel Edition Badge -->
+                            <TextBlock Text="{Binding PreGameEditionBadge}" FontSize="28" FontWeight="Black" Foreground="#FBBF24"
+                                       HorizontalAlignment="Center" Margin="0,0,0,16" />
+
+                            <!-- Logo + Main Marquee Title -->
+                            <Border BorderBrush="#F59E0B" BorderThickness="4" CornerRadius="24" Padding="54,20" HorizontalAlignment="Center">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#EB291307" Offset="0" />
+                                        <GradientStop Color="#F2120A08" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#F59E0B" BlurRadius="32" ShadowDepth="0" Opacity="0.35" />
+                                </Border.Effect>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <Image Source="{StaticResource DealLogo}" Width="88" Height="88" Margin="0,0,24,0"
+                                           VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <TextBlock Text="{Binding WelcomeTitle}" FontSize="86" FontWeight="Black" Foreground="#FDE047"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Subtitle -->
+                            <TextBlock Text="{Binding WelcomeSubtitle}" FontSize="32" FontWeight="SemiBold" Foreground="#F3F4F6"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,20,0,0" />
+
+                            <!-- Dynamic Top Prize Callout Card -->
+                            <Border Visibility="{Binding ShowPreGameTopPrizeBlock, Converter={StaticResource BoolToVis}}"
+                                    CornerRadius="22" BorderBrush="#FDE047" BorderThickness="3.5" Padding="68,18"
+                                    HorizontalAlignment="Center" Margin="0,28,0,0">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#B45309" Offset="0" />
+                                        <GradientStop Color="#92400E" Offset="0.55" />
+                                        <GradientStop Color="#78350F" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#F59E0B" BlurRadius="36" ShadowDepth="0" Opacity="0.48" />
+                                </Border.Effect>
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding PreGameTopPrizeLabel}" FontSize="24" FontWeight="Black" Foreground="#FEF08A"
+                                               HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding PreGameTopPrizeFormatted}" FontSize="106" FontWeight="Black" Foreground="White"
+                                               HorizontalAlignment="Center" Margin="0,-6,0,-4">
+                                        <TextBlock.Effect>
+                                            <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="4" Opacity="0.65" />
+                                        </TextBlock.Effect>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Hosted By Pill -->
+                            <Border Visibility="{Binding ShowPreGameHostLine, Converter={StaticResource BoolToVis}}"
+                                    Background="#E6140E18" BorderBrush="#D97706" BorderThickness="2" CornerRadius="999"
+                                    Padding="40,12" HorizontalAlignment="Center" Margin="0,26,0,0">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="🎙️ " FontSize="26" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding PreGameHostLine}" FontSize="28" FontWeight="Black" Foreground="#FEF08A"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Optional Pre-Game Promo / Sign-Up Footer -->
+                            <TextBlock Visibility="{Binding ShowPreGamePromoLine, Converter={StaticResource BoolToVis}}"
+                                       Text="{Binding PreGamePromoMessage}" FontSize="24" FontWeight="SemiBold" Foreground="#D6D3D1"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,22,0,0" />
+                        </StackPanel>
+
+                        <!-- Right Charred White-Oak Bourbon Barrel -->
+                        <Border Grid.Column="2" Width="244" Height="450" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                CornerRadius="72,72,72,72" BorderBrush="#F59E0B" BorderThickness="4" ClipToBounds="True">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#3B1402" Offset="0" />
+                                    <GradientStop Color="#92400E" Offset="0.24" />
+                                    <GradientStop Color="#C26A1B" Offset="0.50" />
+                                    <GradientStop Color="#78350F" Offset="0.76" />
+                                    <GradientStop Color="#2A0E02" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Border.Effect>
+                                <DropShadowEffect Color="#F59E0B" BlurRadius="34" ShadowDepth="0" Opacity="0.32" />
+                            </Border.Effect>
+                            <Grid>
+                                <UniformGrid Columns="5" IsHitTestVisible="False" Opacity="0.34">
+                                    <Border BorderBrush="#240C02" BorderThickness="0,0,2,0" />
+                                    <Border BorderBrush="#240C02" BorderThickness="0,0,2,0" />
+                                    <Border BorderBrush="#240C02" BorderThickness="0,0,2,0" />
+                                    <Border BorderBrush="#240C02" BorderThickness="0,0,2,0" />
+                                    <Border />
+                                </UniformGrid>
+                                <Border Height="22" VerticalAlignment="Top" Margin="0,42,0,0" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,2,0,2" />
+                                <Border Height="18" VerticalAlignment="Top" Margin="0,84,0,0" Background="#1C1917" BorderBrush="#57534E" BorderThickness="0,1.5,0,1.5" />
+                                <Border Height="18" VerticalAlignment="Bottom" Margin="0,0,0,84" Background="#1C1917" BorderBrush="#57534E" BorderThickness="0,1.5,0,1.5" />
+                                <Border Height="22" VerticalAlignment="Bottom" Margin="0,0,0,42" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,2,0,2" />
+                                <Border HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="16" Padding="20,12"
+                                        Background="#E8140A05" BorderBrush="#F59E0B" BorderThickness="2.5">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="BOURBON" FontSize="17" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" />
+                                        <TextBlock Text="🥃" FontSize="48" HorizontalAlignment="Center" Margin="0,4" />
+                                        <TextBlock Text="BARREL" FontSize="17" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
                 </Grid>
 
                 <!-- OVERLAY 2: BANKER CALLING -->

@@ -1,4 +1,4 @@
-// Edited on Dec 2, 2026 @ 10:02:00 -> Apply configurable RevealBackdropOpacity on Smart TV BrowserCast barrel opening overlay
+// Edited on Dec 2, 2026 @ 11:17:00 -> Default WebCast Pre-Game Top Prize label fallback to TOP PRIZE
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -278,6 +278,25 @@ public sealed class DealWebCastServer : IDisposable
   .ov-pills { display: flex; gap: 3vw; margin-top: 3.5vh; }
   .pill-deal { padding: 1.8vh 4vw; border-radius: 14px; font-size: 3.8vh; font-weight: 900; background: linear-gradient(180deg, #10b981, #047857); color: #fff; border: 2px solid #6ee7b7; }
   .pill-nodeal { padding: 1.8vh 4vw; border-radius: 14px; font-size: 3.8vh; font-weight: 900; background: linear-gradient(180deg, #ef4444, #991b1b); color: #fff; border: 2px solid #fca5a5; }
+  .pg-wrap { display: flex; align-items: center; justify-content: center; gap: 3.5vw; width: 100%; max-width: 92vw; }
+  .pg-barrel { width: 13vw; height: 42vh; border-radius: 42px / 70px; background: linear-gradient(90deg, #3b1402 0%, #92400e 24%, #c26a1b 50%, #78350f 76%, #2a0e02 100%); border: 3px solid #f59e0b; box-shadow: 0 18px 46px rgba(0,0,0,0.75), 0 0 38px rgba(217,119,6,0.28); position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+  .pg-barrel::before { content: ''; position: absolute; left: 0; right: 0; top: 15%; height: 14px; background: #1c1917; border-top: 1.5px solid #78716c; border-bottom: 1.5px solid #57534e; box-shadow: 0 4.5vh 0 #1c1917; }
+  .pg-barrel::after { content: ''; position: absolute; left: 0; right: 0; bottom: 15%; height: 14px; background: #1c1917; border-top: 1.5px solid #57534e; border-bottom: 1.5px solid #78716c; box-shadow: 0 -4.5vh 0 #1c1917; }
+  .pg-barrel-crest { position: relative; z-index: 2; background: rgba(19,10,5,0.92); border: 2px solid #f59e0b; border-radius: 14px; padding: 1.4vh 1.1vw; text-align: center; }
+  .pg-barrel-crest-top { font-size: 1.35vh; font-weight: 900; letter-spacing: 1.5px; color: #f59e0b; }
+  .pg-barrel-crest-main { font-size: 3.8vh; font-weight: 900; color: #fde047; line-height: 1.05; margin-top: 2px; }
+  .pg-center { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; max-width: 58vw; }
+  .pg-venue { padding: 0.9vh 2.2vw; border-radius: 999px; background: rgba(120,53,15,0.45); border: 1.5px solid #f59e0b; color: #fde68a; font-size: 2.3vh; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 1.6vh; }
+  .pg-edition { font-size: 2.4vh; font-weight: 900; letter-spacing: 4px; color: #fbbf24; text-transform: uppercase; margin-bottom: 1.4vh; }
+  .pg-title-box { border: 4px solid #f59e0b; border-radius: 22px; padding: 1.8vh 3.8vw; background: linear-gradient(180deg, rgba(38,18,7,0.92), rgba(16,9,7,0.95)); box-shadow: 0 0 42px rgba(245,158,11,0.3); }
+  .pg-title { font-size: 7.4vh; font-weight: 900; letter-spacing: 2px; background: linear-gradient(180deg, #fef9c3, #f59e0b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1.08; }
+  .pg-sub { font-size: 2.6vh; font-weight: 600; color: #f3f4f6; margin-top: 1.8vh; }
+  .pg-prize { margin-top: 2.8vh; padding: 1.6vh 4.2vw; border-radius: 20px; background: linear-gradient(135deg, rgba(180,83,9,0.92), rgba(120,53,15,0.96)); border: 3px solid #fde047; box-shadow: 0 10px 36px rgba(245,158,11,0.35); }
+  .pg-prize-lbl { font-size: 2vh; font-weight: 900; letter-spacing: 4px; color: #fef08a; }
+  .pg-prize-amt { font-size: 8.6vh; font-weight: 900; color: #fff; text-shadow: 0 4px 16px rgba(0,0,0,0.55); line-height: 1.05; }
+  .pg-host { margin-top: 2.4vh; padding: 1vh 2.6vw; border-radius: 999px; background: rgba(20,14,24,0.9); border: 2px solid #d97706; color: #fef08a; font-size: 2.5vh; font-weight: 800; letter-spacing: 1px; }
+  .pg-promo { margin-top: 2vh; font-size: 2.15vh; font-weight: 600; color: #d6d3d1; max-width: 54vw; }
+  @media (max-width: 900px) { .pg-barrel { display: none; } .pg-center { max-width: 92vw; } }
   .pulse { animation: pulse 1.1s infinite ease-in-out; }
   @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
   .reveal-ov { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(6,4,13,0.92); z-index: 80; perspective: 1400px; }
@@ -359,8 +378,14 @@ async function poll() {
       ov.innerHTML = '';
     } else if (d.EffectiveScene === 'TitleScreen') {
       ov.className = 'overlay show';
-      ov.style.background = 'radial-gradient(circle at 50% 35%, #271b3d, #07060c 80%)';
-      ov.innerHTML = `<div class="ov-badge">${esc(d.VenueName || 'LIVE GAME SHOW')}</div><div class="ov-big">${esc(d.WelcomeTitle || 'DEAL OR NO DEAL')}</div><div class="ov-sub">${esc(d.WelcomeSubtitle || 'Pick Your Bourbon Barrel • Beat The Banker')}</div>`;
+      ov.style.background = 'radial-gradient(circle at 50% 35%, #321808 0%, #140a06 58%, #070507 100%)';
+      const venueHtml = d.PreGameVenueLine ? `<div class="pg-venue">${esc(d.PreGameVenueLine)}</div>` : '';
+      const editionHtml = d.PreGameEditionBadge ? `<div class="pg-edition">${esc(d.PreGameEditionBadge)}</div>` : '';
+      const prizeHtml = d.PreGameTopPrizeFormatted ? `<div class="pg-prize"><div class="pg-prize-lbl">${esc(d.PreGameTopPrizeLabel || 'TOP PRIZE')}</div><div class="pg-prize-amt">${esc(d.PreGameTopPrizeFormatted)}</div></div>` : '';
+      const hostHtml = d.PreGameHostLine ? `<div class="pg-host">🎙️ ${esc(d.PreGameHostLine)}</div>` : '';
+      const promoHtml = d.PreGamePromoMessage ? `<div class="pg-promo">${esc(d.PreGamePromoMessage)}</div>` : '';
+      const barrelHtml = (num) => `<div class="pg-barrel"><div class="pg-barrel-crest"><div class="pg-barrel-crest-top">BOURBON BARREL</div><div class="pg-barrel-crest-main">${num}</div></div></div>`;
+      ov.innerHTML = `<div class="pg-wrap">${barrelHtml('🥃')}<div class="pg-center">${venueHtml}${editionHtml}<div class="pg-title-box"><div class="pg-title">${esc(d.WelcomeTitle || 'DEAL OR NO DEAL')}</div></div>${d.WelcomeSubtitle ? `<div class="pg-sub">${esc(d.WelcomeSubtitle)}</div>` : ''}${prizeHtml}${hostHtml}${promoHtml}</div>${barrelHtml('🥃')}</div>`;
     } else if (d.EffectiveScene === 'BankerCalling') {
       ov.className = 'overlay show';
       ov.style.background = 'rgba(10,6,18,0.93)';
@@ -428,6 +453,12 @@ public class AudienceBroadcastPayload
     public string WelcomeTitle { get; set; } = "DEAL OR NO DEAL";
     public string WelcomeSubtitle { get; set; } = string.Empty;
     public string VenueName { get; set; } = string.Empty;
+    public string PreGameEditionBadge { get; set; } = string.Empty;
+    public string PreGameVenueLine { get; set; } = string.Empty;
+    public string PreGameHostLine { get; set; } = string.Empty;
+    public string PreGameTopPrizeLabel { get; set; } = string.Empty;
+    public string PreGameTopPrizeFormatted { get; set; } = string.Empty;
+    public string PreGamePromoMessage { get; set; } = string.Empty;
     public string ContestantName { get; set; } = string.Empty;
     public string StatusBanner { get; set; } = string.Empty;
     public string LastRevealBanner { get; set; } = string.Empty;

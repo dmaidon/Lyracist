@@ -1,5 +1,5 @@
-<!-- Edited on Dec 2, 2026 @ 10:20:00 -> Update Last Edit header for DealOrNoDeal power-failure auto-recovery, configurable backdrop opacity, and full Barrel/Barrels terminology -->
-Last Edit: Dec 2, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `DealOrNoDeal.Tests`)**: Power-failure & unexpected shutdown auto-recovery (`GameRecoveryService` atomic flush-to-disk checkpoints + SQLite `PRAGMA synchronous=FULL` + 1-click startup restore prompt), configurable **Barrel Opening Backdrop Dimming (`0%`–`95%`, default `55%`)** so remaining `$` prize boards show through on both `AudienceWindow` and Smart TV BrowserCast, and 100% **Barrel / Barrels** terminology standardization across all UI, presets, Banker quips, CSV headers, and Help docs.
+<!-- Edited on Dec 3, 2026 @ 08:17:00 -> Record live Venue Name Pre-Game banner sync fix and LUCY deploy/publish scripts -->
+Last Edit: Dec 3, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `DealOrNoDeal.Tests`, `Deploy`)**: Configurable **Pre-Game Bourbon Barrel Banner** on Audience Monitors & Smart TVs (Host Name(s), live-updating Venue, live Top Prize labeled `TOP PRIZE`, Edition badge, flanking barrels, promo footer — never on the Host screen), standalone `win-x64` publish installer (`DealOrNoDeal_Publish.iss`), LUCY LAN deployment script (`DealOrNoDeal_Deploy.ps1`), power-failure auto-recovery, and configurable backdrop dimming.
 
 # Changelog
 
@@ -9,18 +9,27 @@ All notable changes to the Lyracist project are documented here. The format is b
 
 ### Fixed
 
+- **Pre-Game Banner Live Venue Name Updates (`DealOrNoDeal/ViewModels/GameHostViewModel.cs`, `AudienceDisplayViewModel.cs`)**:
+  - Updated `ApplySettings` to unconditionally sync `_engine.VenueName = settings.VenueName` and updated `SyncFromEngine` to prioritize `settings.VenueName` over stale `engine.VenueName`, so changing or clearing the Venue Name in Settings immediately updates both the Audience Pre-Game Bourbon Barrel Banner and Smart TV WebCast display.
 - **Deal or No Deal review pass (`DealOrNoDeal`)** — full details in [`DealOrNoDeal/CHANGELOG.md`](DealOrNoDeal/CHANGELOG.md), user-facing summary in [`DealOrNoDeal/RELEASE_NOTES.md`](DealOrNoDeal/RELEASE_NOTES.md): banker offer clamp crash on close-valued prizes, BrowserCast thread race and animation stutter, stale last-revealed state after Undo/Load, Esc closing the live TV window, stacking error dialogs, Wildcard banker preview mismatch, unsaved volume; added delete/new-game confirmations; cached overlapping sound effects; in-place board updates, capped Undo, and snapshot-free History queries.
 
 ## [Unreleased] - 2026-12-02
 
 ### Added
 
+- **Configurable Pre-Game Bourbon Barrel Banner (Audience Monitors & Smart TV Only) (`DealOrNoDeal/Models/GameRecords.cs`, `AudienceWindow.xaml`, `AudienceDisplayViewModel.cs`, `DealWebCastServer.cs`, `SettingsView.xaml`, `GameHostView.xaml`, `GameHostViewModel.cs`, `MainViewModel.cs`)**:
+  - Upgraded the Audience-only `TitleScreen` overlay (and Smart TV BrowserCast `/board`) into a full charred-oak **Pre-Game Bourbon Barrel Banner** flanked by decorative oak Bourbon Barrels, showcasing **Venue (`LIVE AT ...`)**, **Edition Badge (`🥃 BOURBON BARREL EDITION`)**, **Title & Subtitle**, **Dynamic Top Prize Card (`TOP PRIZE $...` — updates automatically whenever the Host switches Prize Board presets)**, **Host Name(s) (`🎙️ HOSTED BY ...`)**, and an optional **Promo / Sign-Up Footer**.
+  - Added full configuration in **Settings** (`ShowPreGameBanner`, `PreGameEditionBadge`, `PreGameTopPrizeLabel`, `PreGamePromoMessage`, and individual `Venue` / `Host Name(s)` / `Top Prize Amount` checkboxes), plus renamed the Host TV Scene override button to **`🎬 Pre-Game`**. Never displayed on the Host Console so controls stay completely unobstructed.
 - **Configurable Barrel Opening Backdrop Opacity (`DealOrNoDeal/Models/GameRecords.cs`, `AudienceWindow.xaml`, `AudienceDisplayViewModel.cs`, `DealWebCastServer.cs`, `SettingsView.xaml`, `MainViewModel.cs`)**:
   - Lowered the animated barrel-opening overlay backdrop dimming from `92%` to **`55%`** by default so the remaining left/right `$` prize columns clearly show through behind the opening barrel.
   - Added a persistent **Barrel Opening Backdrop Dimming (`0%`–`95%`)** slider in **Settings** that updates both `AudienceWindow` and the Smart TV / BrowserCast HTML5 display live.
 - **Power-Failure & Unexpected Shutdown Auto-Recovery (`DealOrNoDeal/Services/GameRecoveryService.cs`, `DealDatabaseService.cs`, `GameHostViewModel.cs`, `App.xaml.cs`)**:
   - Added dual-layer crash resilience: every state change atomically writes `Data/dealornodeal_recovery.json` via `AtomicJsonFile.Serialize` (`Flush(flushToDisk: true)` + atomic rename) alongside SQLite `PRAGMA synchronous = FULL` auto-saves.
   - On startup, if an unfinished game checkpoint is detected after a power outage, crash, or paused exit, Deal or No Deal automatically prompts the host with the contestant, round, barrels remaining, and last-saved timestamp to restore the exact game state in 1 click (and clears the recovery checkpoint once a game completes).
+- **Standalone Deal or No Deal Publish Installer & LUCY Deployment (`C:\VB26\Publish\DealOrNoDeal_Publish.iss`, `Deploy/Build-DealOrNoDeal-Release.ps1`, `Deploy/DealOrNoDeal_Deploy.ps1`)**:
+  - Added a 1-click PowerShell release publisher (`Deploy/Build-DealOrNoDeal-Release.ps1`) that publishes a self-contained, ReadyToRun `win-x64` release to `C:\VB26\Release\DOND\Publish\win-x64` and compiles the standalone Inno Setup 6 installer (`C:\VB26\Publish\DealOrNoDeal_Publish.iss` → `C:\VB26\Publish\DealOrNoDeal_Setup-1.0.0.exe`).
+  - Added `Deploy/DealOrNoDeal_Deploy.ps1` to publish and deploy Deal or No Deal directly to `\\LUCY\C_Lucy\DealOrNoDeal` (mirroring `Deploy-Lyracist.ps1`), overwriting core binaries while copying only changed runtime DLLs and preserving LUCY's live `Data\dealornodeal.db*`, `Data\dealornodeal_recovery.json`, `Settings\*`, `Logs\*`, and uninstaller files.
+  - Uses a dedicated standalone `AppId`, installs independently under `Program Files\DealOrNoDeal` (or `C:\DealOrNoDeal`), grants `users-modify` permissions on `Data\`, `Settings\`, and `Logs\`, preserves existing `dealornodeal.db` across upgrades, and bundles `LICENSE` + `THIRD-PARTY-NOTICES.txt`.
 
 ## [Unreleased] - 2026-12-01
 

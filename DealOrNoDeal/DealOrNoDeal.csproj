@@ -18,13 +18,26 @@
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.0</Version>
     <PackageVersion>1.0.0</PackageVersion>
-    <AssemblyVersion>26.12.2.18</AssemblyVersion>
-    <FileVersion>26.12.2.18</FileVersion>
+    <AssemblyVersion>26.12.2.23</AssemblyVersion>
+    <FileVersion>26.12.2.23</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
-    <BaseOutputPath>C:\VB26\Release\Lyracist</BaseOutputPath>
+    <BaseOutputPath>C:\VB26\Release\DOND</BaseOutputPath>
     <PackageIcon>dond_128.png</PackageIcon>
     <PackageTags>deal-or-no-deal; pub-games; dj-games; game-show</PackageTags>
+    <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+    <ShouldCreateLogs>True</ShouldCreateLogs>
+    <AdvancedSettingsExpanded>True</AdvancedSettingsExpanded>
+    <UpdateAssemblyVersion>False</UpdateAssemblyVersion>
+    <UpdateAssemblyFileVersion>False</UpdateAssemblyFileVersion>
+    <UpdateAssemblyInfoVersion>False</UpdateAssemblyInfoVersion>
+    <UpdatePackageVersion>False</UpdatePackageVersion>
+    <AssemblyInfoVersionType>SettingsVersion</AssemblyInfoVersionType>
+    <InheritWinAppVersionFrom>None</InheritWinAppVersionFrom>
+    <PrimaryVersionType>AssemblyVersionAttribute</PrimaryVersionType>
   </PropertyGroup>
 
   <ItemGroup>

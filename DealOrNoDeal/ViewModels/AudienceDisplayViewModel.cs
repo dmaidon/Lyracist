@@ -1,4 +1,4 @@
-// Edited on Dec 2, 2026 @ 10:02:00 -> Expose configurable RevealBackdropOpacity to AudienceWindow and Smart TV WebCast payload
+// Edited on Dec 2, 2026 @ 11:36:00 -> Prioritize current settings.VenueName over stale engine.VenueName so Venue Name updates immediately on Pre-Game Banner and Audience header
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -35,6 +35,36 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
     [ObservableProperty]
     private string _venueName = string.Empty;
+
+    [ObservableProperty]
+    private string _preGameEditionBadge = "🥃 BOURBON BARREL EDITION";
+
+    [ObservableProperty]
+    private string _preGameHostLine = string.Empty;
+
+    [ObservableProperty]
+    private string _preGameVenueLine = string.Empty;
+
+    [ObservableProperty]
+    private string _preGameTopPrizeLabel = "TOP PRIZE";
+
+    [ObservableProperty]
+    private string _preGameTopPrizeFormatted = "$1,000,000";
+
+    [ObservableProperty]
+    private string _preGamePromoMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _showPreGameVenueLine;
+
+    [ObservableProperty]
+    private bool _showPreGameHostLine;
+
+    [ObservableProperty]
+    private bool _showPreGameTopPrizeBlock = true;
+
+    [ObservableProperty]
+    private bool _showPreGamePromoLine;
 
     [ObservableProperty]
     private string _contestantName = string.Empty;
@@ -277,13 +307,45 @@ public partial class AudienceDisplayViewModel : ObservableObject
         }
     }
 
-    public void SyncFromEngine(DealGameEngine engine, DealSettings settings, AudienceSceneMode sceneOverride)
+    public void SyncFromEngine(DealGameEngine engine, DealSettings settings, AudienceSceneMode sceneOverride, PrizeBoardPreset? selectedPreset = null)
     {
         SceneOverride = sceneOverride;
         WelcomeTitle = string.IsNullOrWhiteSpace(settings.WelcomeTitle) ? "DEAL OR NO DEAL" : settings.WelcomeTitle;
         WelcomeSubtitle = string.IsNullOrWhiteSpace(settings.WelcomeSubtitle) ? "Pick Your Bourbon Barrel • Beat The Banker" : settings.WelcomeSubtitle;
-        VenueName = string.IsNullOrWhiteSpace(engine.VenueName) ? settings.VenueName : engine.VenueName;
+        VenueName = !string.IsNullOrWhiteSpace(settings.VenueName)
+            ? settings.VenueName.Trim()
+            : (engine.VenueName?.Trim() ?? string.Empty);
         ContestantName = NameFormatting.ProperCase(engine.ContestantName?.Trim() ?? string.Empty);
+
+        // Pre-Game Bourbon Barrel Banner fields (Audience Displays & Smart TV WebCast only)
+        PreGameEditionBadge = string.IsNullOrWhiteSpace(settings.PreGameEditionBadge)
+            ? "🥃 BOURBON BARREL EDITION"
+            : settings.PreGameEditionBadge.Trim();
+
+        string activeVenue = VenueName?.Trim() ?? string.Empty;
+        PreGameVenueLine = string.IsNullOrWhiteSpace(activeVenue) ? string.Empty : $"LIVE AT {activeVenue.ToUpperInvariant()}";
+        ShowPreGameVenueLine = settings.ShowPreGameVenue && !string.IsNullOrWhiteSpace(activeVenue);
+
+        string activeHosts = !string.IsNullOrWhiteSpace(settings.HostName)
+            ? settings.HostName.Trim()
+            : (!string.IsNullOrWhiteSpace(engine.HostName) ? engine.HostName.Trim() : "Guest DJ");
+        PreGameHostLine = $"HOSTED BY  {activeHosts}";
+        ShowPreGameHostLine = settings.ShowPreGameHosts && !string.IsNullOrWhiteSpace(activeHosts);
+
+        decimal topPrizeVal = engine.BoardTopPrize > 0m
+            ? engine.BoardTopPrize
+            : (selectedPreset?.TopPrize ?? 1000000m);
+        string curSym = engine.BoardTopPrize > 0m
+            ? engine.CurrencySymbol
+            : (selectedPreset?.CurrencySymbol ?? "$");
+        PreGameTopPrizeLabel = string.IsNullOrWhiteSpace(settings.PreGameTopPrizeLabel)
+            ? "TOP PRIZE"
+            : settings.PreGameTopPrizeLabel.Trim().ToUpperInvariant();
+        PreGameTopPrizeFormatted = CurrencyFormatter.Format(topPrizeVal, curSym);
+        ShowPreGameTopPrizeBlock = settings.ShowPreGameTopPrize && topPrizeVal > 0m;
+
+        PreGamePromoMessage = settings.PreGamePromoMessage?.Trim() ?? string.Empty;
+        ShowPreGamePromoLine = !string.IsNullOrWhiteSpace(PreGamePromoMessage);
         ContestantCaseNumber = engine.ContestantCaseNumber;
         StagedCaseNumber = engine.StagedCaseNumber;
         FinalOtherCaseNumber = engine.FinalOtherCase?.CaseNumber;
@@ -480,7 +542,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
             ? sceneOverride
             : engine.Phase switch
             {
-                GamePhase.Ready => AudienceSceneMode.TitleScreen,
+                GamePhase.Ready => settings.ShowPreGameBanner ? AudienceSceneMode.TitleScreen : AudienceSceneMode.GameBoard,
                 GamePhase.BankerCalling => AudienceSceneMode.BankerCalling,
                 GamePhase.BankerOffer => AudienceSceneMode.BankerOffer,
                 GamePhase.ProveoutOffer => AudienceSceneMode.ProveoutOffer,
@@ -505,6 +567,12 @@ public partial class AudienceDisplayViewModel : ObservableObject
             WelcomeTitle = WelcomeTitle,
             WelcomeSubtitle = WelcomeSubtitle,
             VenueName = VenueName,
+            PreGameEditionBadge = PreGameEditionBadge,
+            PreGameVenueLine = ShowPreGameVenueLine ? PreGameVenueLine : string.Empty,
+            PreGameHostLine = ShowPreGameHostLine ? PreGameHostLine : string.Empty,
+            PreGameTopPrizeLabel = ShowPreGameTopPrizeBlock ? PreGameTopPrizeLabel : string.Empty,
+            PreGameTopPrizeFormatted = ShowPreGameTopPrizeBlock ? PreGameTopPrizeFormatted : string.Empty,
+            PreGamePromoMessage = ShowPreGamePromoLine ? PreGamePromoMessage : string.Empty,
             ContestantName = ContestantName,
             StatusBanner = StatusBanner,
             LastRevealBanner = LastRevealBanner,

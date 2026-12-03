@@ -1,4 +1,4 @@
-// Edited on Dec 2, 2026 @ 10:02:00 -> Add configurable RevealBackdropOpacity slider property to SettingsViewModel
+// Edited on Dec 2, 2026 @ 11:17:00 -> Default PreGameTopPrizeLabel fallback to TOP PRIZE
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -22,6 +22,13 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _venueName;
     [ObservableProperty] private string _welcomeTitle;
     [ObservableProperty] private string _welcomeSubtitle;
+    [ObservableProperty] private bool _showPreGameBanner;
+    [ObservableProperty] private string _preGameEditionBadge;
+    [ObservableProperty] private string _preGameTopPrizeLabel;
+    [ObservableProperty] private string _preGamePromoMessage;
+    [ObservableProperty] private bool _showPreGameTopPrize;
+    [ObservableProperty] private bool _showPreGameHosts;
+    [ObservableProperty] private bool _showPreGameVenue;
     [ObservableProperty] private int _bankerPersonalityIndex;
     [ObservableProperty] private bool _suspenseRevealMode;
     [ObservableProperty] private bool _allowSwapAtFinalTwo;
@@ -54,6 +61,13 @@ public partial class SettingsViewModel : ObservableObject
         _venueName = settings.VenueName;
         _welcomeTitle = settings.WelcomeTitle;
         _welcomeSubtitle = settings.WelcomeSubtitle;
+        _showPreGameBanner = settings.ShowPreGameBanner;
+        _preGameEditionBadge = settings.PreGameEditionBadge;
+        _preGameTopPrizeLabel = settings.PreGameTopPrizeLabel;
+        _preGamePromoMessage = settings.PreGamePromoMessage;
+        _showPreGameTopPrize = settings.ShowPreGameTopPrize;
+        _showPreGameHosts = settings.ShowPreGameHosts;
+        _showPreGameVenue = settings.ShowPreGameVenue;
         _bankerPersonalityIndex = (int)settings.BankerPersonality;
         _suspenseRevealMode = settings.SuspenseRevealMode;
         _allowSwapAtFinalTwo = settings.AllowSwapAtFinalTwo;
@@ -73,6 +87,13 @@ public partial class SettingsViewModel : ObservableObject
         _settings.VenueName = VenueName?.Trim() ?? string.Empty;
         _settings.WelcomeTitle = string.IsNullOrWhiteSpace(WelcomeTitle) ? "DEAL OR NO DEAL" : WelcomeTitle.Trim();
         _settings.WelcomeSubtitle = WelcomeSubtitle?.Trim() ?? string.Empty;
+        _settings.ShowPreGameBanner = ShowPreGameBanner;
+        _settings.PreGameEditionBadge = string.IsNullOrWhiteSpace(PreGameEditionBadge) ? "🥃 BOURBON BARREL EDITION" : PreGameEditionBadge.Trim();
+        _settings.PreGameTopPrizeLabel = string.IsNullOrWhiteSpace(PreGameTopPrizeLabel) ? "TOP PRIZE" : PreGameTopPrizeLabel.Trim();
+        _settings.PreGamePromoMessage = PreGamePromoMessage?.Trim() ?? string.Empty;
+        _settings.ShowPreGameTopPrize = ShowPreGameTopPrize;
+        _settings.ShowPreGameHosts = ShowPreGameHosts;
+        _settings.ShowPreGameVenue = ShowPreGameVenue;
         _settings.BankerPersonality = (BankerPersonality)Math.Clamp(BankerPersonalityIndex, 0, 3);
         _settings.SuspenseRevealMode = SuspenseRevealMode;
         _settings.AllowSwapAtFinalTwo = AllowSwapAtFinalTwo;
@@ -142,7 +163,8 @@ public partial class HelpViewModel : ObservableObject
                 "• Full Undo Stack: Accidentally clicked Barrel #12 instead of Barrel #21? Press '↩ Undo' to step cleanly backward without breaking the board.\n\n" +
                 "• Optional 2-Step Suspense Reveal: Leave unchecked for instant 1-click barrel opening, or check '🎭 2-Step Suspense' to spotlight 'OPENING BARREL #14...' with a drumroll until you click the barrel again or press '💥 REVEAL BARREL'.\n\n" +
                 "• Banker Overrides & Anytime Calls: Accept the mathematically calculated Banker offer, nudge +/-10%, match EV, or type ANY custom dollar figure and message. You can also ring the Banker early at any time.\n\n" +
-                "• Toggleable TV Scene Switcher: Flip the TV between Auto, Title Marquee, Live Board, Banker Ringing, Offer, Result, or Blackout. Clicking '⬛ Blackout ON' (or any active override) a second time immediately restores the previous screen!\n\n" +
+                "• Pre-Game Bourbon Barrel Banner (Audience Monitors Only): Before a game starts (or anytime via the '🎬 Pre-Game' TV Scene button), Audience Monitors and Smart TVs display a themed Bourbon Barrel welcome banner showcasing your Host Name(s), Venue, live Top Prize (auto-updated from the selected Prize Board), Edition Badge, and optional promo/sign-up message — configurable in Settings and never shown on the Host screen.\n\n" +
+                "• Toggleable TV Scene Switcher: Flip the TV between Auto, Pre-Game Banner, Live Board, Banker Ringing, Offer, Result, or Blackout. Clicking '⬛ Blackout ON' (or any active override) a second time immediately restores the previous screen!\n\n" +
                 "• Physical Barrel Support: Click '📄 Cheat Sheet' to copy the shuffled Barrel # → Dollar Value list, or swap two barrels manually before play begins.\n\n" +
                 "• Proveout ('What If?') Mode: After a contestant takes a DEAL, launch Proveout Mode to open remaining barrels and automatically display 'If you had said No Deal, then your offer would have been $...' after each round (without ringing the Banker phone) plus reveal the contestant's barrel at the end!"
         });

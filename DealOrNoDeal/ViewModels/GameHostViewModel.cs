@@ -1,4 +1,4 @@
-// Edited on Dec 2, 2026 @ 10:11:00 -> Integrate atomic power-failure crash recovery checkpointing on every state change and clean exit
+// Edited on Dec 2, 2026 @ 11:36:00 -> Always sync _engine.VenueName in ApplySettings so changing or clearing Venue Name in Settings updates Audience and Pre-Game screens immediately
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -203,11 +203,13 @@ public partial class GameHostViewModel : ObservableObject
         ShowExpectedValue = settings.ShowExpectedValueToHost;
         _engine.BankerPersonality = settings.BankerPersonality;
         _engine.HostName = settings.HostName;
-        if (string.IsNullOrWhiteSpace(_engine.VenueName))
-        {
-            _engine.VenueName = settings.VenueName;
-        }
-        _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride);
+        _engine.VenueName = settings.VenueName;
+        _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
+    }
+
+    partial void OnSelectedPresetChanged(PrizeBoardPreset? value)
+    {
+        _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, value);
     }
 
     public void ReloadPresets(long? preferredPresetId = null)
@@ -269,7 +271,7 @@ public partial class GameHostViewModel : ObservableObject
         {
             _audienceVm.CancelCaseReveal();
         }
-        _audienceVm.SyncFromEngine(_engine, _settings, value);
+        _audienceVm.SyncFromEngine(_engine, _settings, value, SelectedPreset);
         _recovery?.SaveCheckpoint(_engine, value, isCleanExit: false);
         _notify($"Audience display scene set to: {value}");
     }
@@ -277,7 +279,7 @@ public partial class GameHostViewModel : ObservableObject
     partial void OnContestantNameChanged(string value)
     {
         _engine.ContestantName = NameFormatting.ProperCase(value?.Trim() ?? string.Empty);
-        _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride);
+        _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
         _recovery?.SaveCheckpoint(_engine, SelectedSceneOverride, isCleanExit: false);
     }
 
@@ -709,7 +711,7 @@ public partial class GameHostViewModel : ObservableObject
 
     private void RefreshFromEngine()
     {
-        _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride);
+        _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
 
         // The items are shared instances that update in place, so only re-copy when the set itself changed
         MirrorIfChanged(LowSlots, _audienceVm.LowSlots);

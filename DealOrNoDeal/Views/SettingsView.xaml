@@ -1,4 +1,4 @@
-<!-- Edited on Dec 2, 2026 @ 10:02:00 -> Add Barrel Opening Backdrop Dimming opacity slider to SettingsView -->
+<!-- Edited on Dec 2, 2026 @ 11:17:00 -> Update Pre-Game Top Prize label placeholder to TOP PRIZE -->
 <UserControl x:Class="DealOrNoDeal.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -37,8 +37,8 @@
                     <StackPanel>
                         <TextBlock Text="🎙️ Host &amp; Venue Branding" FontSize="15" FontWeight="Bold" Foreground="#10B981" Margin="0,0,0,12" />
 
-                        <TextBlock Text="DJ / Host Name (Default: Guest DJ)" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4" />
-                        <ui:TextBox Text="{Binding HostName, UpdateSourceTrigger=PropertyChanged}" Height="34" Margin="0,0,0,12" />
+                        <TextBlock Text="DJ / Host Name(s) (e.g., DJ Dennis or DJ Dennis &amp; Sarah)" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4" />
+                        <ui:TextBox Text="{Binding HostName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="e.g., DJ Dennis &amp; Sarah" Height="34" Margin="0,0,0,12" />
 
                         <TextBlock Text="Venue / Bar / Event Name" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4" />
                         <ui:TextBox Text="{Binding VenueName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="e.g., O'Malley's Pub &amp; Grill" Height="34" Margin="0,0,0,12" />
@@ -47,7 +47,38 @@
                         <ui:TextBox Text="{Binding WelcomeTitle, UpdateSourceTrigger=PropertyChanged}" Height="34" Margin="0,0,0,12" />
 
                         <TextBlock Text="Audience Screen Subtitle" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4" />
-                        <ui:TextBox Text="{Binding WelcomeSubtitle, UpdateSourceTrigger=PropertyChanged}" Height="34" Margin="0,0,0,18" />
+                        <ui:TextBox Text="{Binding WelcomeSubtitle, UpdateSourceTrigger=PropertyChanged}" Height="34" Margin="0,0,0,16" />
+
+                        <!-- Pre-Game Audience Banner Configuration -->
+                        <Border Background="#1B1526" BorderBrush="#452710" BorderThickness="1.5" CornerRadius="8" Padding="12" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="🥃 Pre-Game Bourbon Barrel Banner (Audience Screens Only)" FontSize="13.5" FontWeight="Bold" Foreground="#FBBF24" Margin="0,0,0,4" />
+                                <TextBlock Text="Displayed on Audience Monitors &amp; Smart TVs before a game starts (or anytime via the '🎬 Pre-Game' TV Scene button). Never shown on the Host screen."
+                                           FontSize="11" Foreground="#9CA3AF" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                <CheckBox Content="Show Pre-Game Banner automatically before starting a game"
+                                          IsChecked="{Binding ShowPreGameBanner}" Foreground="#FEF08A" FontWeight="SemiBold" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Edition Badge" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4" />
+                                <ui:TextBox Text="{Binding PreGameEditionBadge, UpdateSourceTrigger=PropertyChanged}"
+                                            PlaceholderText="e.g., 🥃 BOURBON BARREL EDITION" Height="34" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Top Prize Prefix Label (amount updates automatically from selected Prize Board)" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4" />
+                                <ui:TextBox Text="{Binding PreGameTopPrizeLabel, UpdateSourceTrigger=PropertyChanged}"
+                                            PlaceholderText="e.g., TOP PRIZE" Height="34" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Pre-Game Promo / Sign-Up Message (optional)" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4" />
+                                <ui:TextBox Text="{Binding PreGamePromoMessage, UpdateSourceTrigger=PropertyChanged}"
+                                            PlaceholderText="e.g., Sign up with your host for a chance to crack open a Bourbon Barrel!" Height="34" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Show on Pre-Game Banner:" FontSize="11.5" FontWeight="SemiBold" Foreground="#D1D5DB" Margin="0,0,0,6" />
+                                <WrapPanel>
+                                    <CheckBox Content="Venue" IsChecked="{Binding ShowPreGameVenue}" Foreground="#E5E7EB" Margin="0,0,14,4" />
+                                    <CheckBox Content="Host Name(s)" IsChecked="{Binding ShowPreGameHosts}" Foreground="#E5E7EB" Margin="0,0,14,4" />
+                                    <CheckBox Content="Top Prize Amount" IsChecked="{Binding ShowPreGameTopPrize}" Foreground="#E5E7EB" Margin="0,0,0,4" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
 
                         <TextBlock Text="💾 SQLite Database Location" FontSize="14" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,6" />
                         <ui:TextBox Text="{Binding DatabasePath, Mode=OneWay}" IsReadOnly="True" Height="34" FontSize="11.5" Margin="0,0,0,8" />

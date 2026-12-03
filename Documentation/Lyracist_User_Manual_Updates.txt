@@ -3336,3 +3336,23 @@ Section: Deal or No Deal — Full Barrel Terminology, Configurable Backdrop Dimm
 3. Power-Failure & Crash Auto-Recovery:
    - Every game move atomically flushes Data\dealornodeal_recovery.json to disk (write-to-temp + FlushToDisk + atomic rename) alongside SQLite PRAGMA synchronous = FULL saves.
    - Relaunching after a power outage or crash automatically detects the unfinished checkpoint and prompts for 1-click restoration right where you left off.
+
+
+
+================================================================================
+Date: December 3, 2026
+Section: Deal or No Deal — Configurable Pre-Game Bourbon Barrel Banner (Audience Monitors Only) & Standalone Packaging
+================================================================================
+
+[Update Details]
+1. Pre-Game Bourbon Barrel Banner (Audience Monitors & Smart TV BrowserCast Only):
+   - Added a full-screen charred white-oak Bourbon Barrel welcome banner displayed exclusively on Audience Monitors and Smart TV / BrowserCast displays (never shown on the Host Console so host controls stay unobstructed).
+   - Features decorative flanking charred-oak Bourbon Barrels, live Venue pill ('LIVE AT ...'), Bourbon Barrel Edition badge ('BOURBON BARREL EDITION'), Title & Subtitle, glowing Top Prize card ('TOP PRIZE $...') that updates automatically whenever you switch Prize Board presets before starting, Host Name(s) pill ('HOSTED BY ...' supporting single or multiple hosts), and an optional Pre-Game Promo / Sign-Up footer.
+
+2. Settings Configuration & Live Host Controls:
+   - Added full configuration in Settings: auto-display toggle before game start, customizable Edition Badge, Top Prize Prefix Label (default 'TOP PRIZE'), optional Promo message, and individual Venue / Host Name(s) / Top Prize visibility checkboxes stored in SQLite (Data\dealornodeal.db). Changing Venue Name or Host Name(s) updates Audience screens immediately on Save.
+   - Renamed the Host TV Scene switcher button to 'Pre-Game' so hosts can toggle the Pre-Game Banner onto Audience displays anytime between contestants.
+
+3. Standalone Release Installer & Show Laptop Deployment:
+   - Configured standalone win-x64 self-contained publishing (no .NET runtime install required on target PCs) via Deploy\Build-DealOrNoDeal-Release.ps1 and C:\VB26\Publish\DealOrNoDeal_Publish.iss.
+   - Added Deploy\DealOrNoDeal_Deploy.ps1 for fast LAN deployment to \\LUCY\C_Lucy\DealOrNoDeal while preserving LUCY's live SQLite database, crash-recovery checkpoint, settings, logs, and uninstaller.

@@ -1,4 +1,4 @@
-// Edited on Dec 2, 2026 @ 10:11:00 -> Add unit test simulating mid-game power failure and automatic recovery checkpoint restore
+// Edited on Dec 2, 2026 @ 11:36:00 -> Assert live Venue Name updates and clearing via ApplySettings propagate immediately to Pre-Game Banner
 using System.IO;
 using System.Linq;
 using DealOrNoDeal.Models;
@@ -483,5 +483,84 @@ public sealed class DealOrNoDealTests : IDisposable
         // Accepting the Deal finishes the game and clears the pending crash-recovery checkpoint
         Assert.True(engine2.AcceptDeal());
         Assert.False(recovery2.HasPendingCheckpoint());
+    }
+
+    [Fact]
+    public void PreGameBanner_PersistsSettings_UpdatesTopPrizeWithSelectedPreset_AndRespectsVisibilityToggles()
+    {
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+
+        var settings = db.LoadSettings();
+        settings.HostName = "DJ Dennis & Sarah";
+        settings.VenueName = "The Barrel Room";
+        settings.ShowPreGameBanner = true;
+        settings.PreGameEditionBadge = "🥃 KENTUCKY BOURBON BARREL EDITION";
+        settings.PreGameTopPrizeLabel = "GRAND PRIZE UP TO";
+        settings.PreGamePromoMessage = "Grab a ticket at the DJ booth!";
+        settings.ShowPreGameVenue = true;
+        settings.ShowPreGameHosts = true;
+        settings.ShowPreGameTopPrize = true;
+        db.SaveSettings(settings);
+
+        var reloaded = db.LoadSettings();
+        Assert.Equal("DJ Dennis & Sarah", reloaded.HostName);
+        Assert.Equal("The Barrel Room", reloaded.VenueName);
+        Assert.Equal("🥃 KENTUCKY BOURBON BARREL EDITION", reloaded.PreGameEditionBadge);
+        Assert.Equal("GRAND PRIZE UP TO", reloaded.PreGameTopPrizeLabel);
+        Assert.Equal("Grab a ticket at the DJ booth!", reloaded.PreGamePromoMessage);
+
+        var engine = new DealGameEngine();
+        var audienceVm = new AudienceDisplayViewModel();
+        using var sound = new DealSoundService { IsEnabled = false };
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, reloaded, _ => { }, () => { });
+
+        // In Ready phase, Audience Display shows Pre-Game Banner with Host(s), Venue, and Top Prize of active preset
+        Assert.True(audienceVm.IsTitleScreenVisible);
+        Assert.Equal("LIVE AT THE BARREL ROOM", audienceVm.PreGameVenueLine);
+        Assert.Equal("HOSTED BY  DJ Dennis & Sarah", audienceVm.PreGameHostLine);
+        Assert.Equal("GRAND PRIZE UP TO", audienceVm.PreGameTopPrizeLabel);
+        Assert.Equal("$1,000,000", audienceVm.PreGameTopPrizeFormatted);
+        Assert.True(audienceVm.ShowPreGameVenueLine);
+        Assert.True(audienceVm.ShowPreGameHostLine);
+        Assert.True(audienceVm.ShowPreGameTopPrizeBlock);
+        Assert.True(audienceVm.ShowPreGamePromoLine);
+
+        // Switching selected preset on Host Console updates the Audience Pre-Game Top Prize immediately
+        var pubPreset = hostVm.AvailablePresets.First(p => p.TopPrize == 100m);
+        hostVm.SelectedPreset = pubPreset;
+        Assert.Equal("$100", audienceVm.PreGameTopPrizeFormatted);
+
+        // Changing Venue Name in Settings after engine already has a venue updates Pre-Game Banner immediately
+        engine.VenueName = "The Barrel Room";
+        reloaded.VenueName = "Kentucky Oak Tavern";
+        hostVm.ApplySettings(reloaded);
+        Assert.Equal("Kentucky Oak Tavern", audienceVm.VenueName);
+        Assert.Equal("LIVE AT KENTUCKY OAK TAVERN", audienceVm.PreGameVenueLine);
+
+        var payload = audienceVm.ToBroadcastPayload();
+        Assert.Equal("TitleScreen", payload.EffectiveScene);
+        Assert.Equal("LIVE AT KENTUCKY OAK TAVERN", payload.PreGameVenueLine);
+        Assert.Equal("HOSTED BY  DJ Dennis & Sarah", payload.PreGameHostLine);
+        Assert.Equal("$100", payload.PreGameTopPrizeFormatted);
+        Assert.Equal("Grab a ticket at the DJ booth!", payload.PreGamePromoMessage);
+
+        // Disabling individual fields hides them in Audience VM and omits them from WebCast payload
+        reloaded.ShowPreGameVenue = false;
+        reloaded.ShowPreGameHosts = false;
+        reloaded.ShowPreGameTopPrize = false;
+        reloaded.ShowPreGameBanner = false;
+        audienceVm.SyncFromEngine(engine, reloaded, AudienceSceneMode.Auto, pubPreset);
+
+        Assert.False(audienceVm.IsTitleScreenVisible);
+        Assert.Equal(AudienceSceneMode.GameBoard, audienceVm.EffectiveScene);
+        Assert.False(audienceVm.ShowPreGameVenueLine);
+        Assert.False(audienceVm.ShowPreGameHostLine);
+        Assert.False(audienceVm.ShowPreGameTopPrizeBlock);
+
+        var hiddenPayload = audienceVm.ToBroadcastPayload();
+        Assert.Equal(string.Empty, hiddenPayload.PreGameVenueLine);
+        Assert.Equal(string.Empty, hiddenPayload.PreGameHostLine);
+        Assert.Equal(string.Empty, hiddenPayload.PreGameTopPrizeFormatted);
     }
 }
