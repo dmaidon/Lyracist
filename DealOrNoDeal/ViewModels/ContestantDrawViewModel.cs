@@ -236,12 +236,15 @@ public partial class ContestantDrawViewModel : ObservableObject
     {
         IsServerRunning = _displayManager?.IsWebCastRunning ?? false;
         ApplyUrl = IsServerRunning && _displayManager != null ? _displayManager.WebCastApplyUrl : string.Empty;
-        ApplyQrImage = IsServerRunning && !string.IsNullOrWhiteSpace(ApplyUrl)
-            ? DealDisplayManager.GenerateQrCodeImage(ApplyUrl)
-            : null;
-        ApplyQrDataUri = IsServerRunning && !string.IsNullOrWhiteSpace(ApplyUrl)
-            ? DealDisplayManager.GenerateQrCodeDataUri(ApplyUrl)
-            : string.Empty;
+        if (IsServerRunning && !string.IsNullOrWhiteSpace(ApplyUrl))
+        {
+            (ApplyQrImage, ApplyQrDataUri) = DealDisplayManager.GenerateQrCodeBoth(ApplyUrl);
+        }
+        else
+        {
+            ApplyQrImage = null;
+            ApplyQrDataUri = string.Empty;
+        }
         SyncAudienceQrState();
     }
 
@@ -355,9 +358,7 @@ public partial class ContestantDrawViewModel : ObservableObject
             if (existing != null && (!existing.IsEligible || existing.HasWon))
             {
                 existing.HasWon = false;
-                existing.IsEligible = true;
-                _db.UpdateApplicant(existing);
-                UpdateCounts();
+                existing.IsEligible = true; // AttachApplicantListener saves and UpdateCounts
                 _notify($"Re-enabled '{existing.Name}' in the Bourbon Barrel.");
             }
             else
@@ -516,21 +517,24 @@ public partial class ContestantDrawViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public void ShufflePool()
+    private void ShufflePoolInPlace()
     {
-        if (Applicants.Count <= 1 || IsSpinning) return;
-
         var list = Applicants.ToList();
         for (int i = list.Count - 1; i > 0; i--)
         {
             int j = RandomNumberGenerator.GetInt32(i + 1);
             (list[i], list[j]) = (list[j], list[i]);
         }
-
         Applicants.Clear();
         foreach (var item in list) Applicants.Add(item);
+    }
+
+    public void ShufflePool()
+    {
+        if (Applicants.Count <= 1 || IsSpinning) return;
+        ShufflePoolInPlace();
         _sound?.PlayCaseSelect();
-        _notify($"Shuffled {list.Count} names in the Bourbon Barrel.");
+        _notify($"Shuffled {Applicants.Count} names in the Bourbon Barrel.");
     }
 
     [RelayCommand]
@@ -543,12 +547,6 @@ public partial class ContestantDrawViewModel : ObservableObject
     {
         var eligible = Applicants.Where(a => a.IsEligible && !a.HasWon).ToList();
         if (eligible.Count == 0) return null;
-
-        for (int i = eligible.Count - 1; i > 0; i--)
-        {
-            int j = RandomNumberGenerator.GetInt32(i + 1);
-            (eligible[i], eligible[j]) = (eligible[j], eligible[i]);
-        }
 
         var winner = eligible[RandomNumberGenerator.GetInt32(eligible.Count)];
         SelectedWinner = winner;
@@ -602,7 +600,7 @@ public partial class ContestantDrawViewModel : ObservableObject
         var token = cts.Token;
 
         // Cryptographic shuffle + unbiased winner pick + randomized 5.0s–10.0s computer thinking duration
-        ShufflePool();
+        ShufflePoolInPlace();
         eligible = Applicants.Where(a => a.IsEligible && !a.HasWon).ToList();
         int winnerIndex = RandomNumberGenerator.GetInt32(eligible.Count);
         var winner = eligible[winnerIndex];

@@ -376,6 +376,27 @@ public sealed class DealDisplayManager : IDisposable
         return pngBytes != null ? $"data:image/png;base64,{Convert.ToBase64String(pngBytes)}" : string.Empty;
     }
 
+    public static (BitmapImage? Image, string DataUri) GenerateQrCodeBoth(string url)
+    {
+        byte[]? pngBytes = GenerateQrCodePngBytes(url);
+        if (pngBytes == null) return (null, string.Empty);
+        try
+        {
+            using var ms = new MemoryStream(pngBytes);
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.StreamSource = ms;
+            bmp.EndInit();
+            bmp.Freeze();
+            return (bmp, $"data:image/png;base64,{Convert.ToBase64String(pngBytes)}");
+        }
+        catch
+        {
+            return (null, string.Empty);
+        }
+    }
+
     private static byte[]? GenerateQrCodePngBytes(string url)
     {
         if (string.IsNullOrWhiteSpace(url)) return null;
