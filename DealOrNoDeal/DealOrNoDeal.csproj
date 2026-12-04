@@ -16,9 +16,9 @@
     <Title>Deal or No Deal — Host Edition</Title>
     <Product>Deal or No Deal — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
-    <Version>1.0.1</Version>
-    <AssemblyVersion>26.12.4.34</AssemblyVersion>
-    <FileVersion>26.12.4.34</FileVersion>
+    <Version>1.0.2</Version>
+    <AssemblyVersion>26.12.4.36</AssemblyVersion>
+    <FileVersion>26.12.4.36</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\DOND</BaseOutputPath>

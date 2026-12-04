@@ -513,6 +513,7 @@ public partial class ContestantDrawViewModel : ObservableObject
     {
         _setSceneOverride(AudienceSceneMode.ContestantDraw);
         SyncAudienceQrState();
+        _displayManager?.EnsureAudienceOpenIfSecondaryMonitorExists(_settings.SelectedMonitorDeviceNames);
         _notify("Showing Contestant Draw & Phone QR screen on Audience Displays.");
     }
 
