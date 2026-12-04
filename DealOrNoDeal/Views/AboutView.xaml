@@ -1,9 +1,10 @@
-<!-- Edited on Nov 30, 2026 @ 22:53:00 -> Match KnockoutTrivia AboutView branding card with glowing logo, Company/Author, SQLite storage card, and GPL v3.0 notice -->
+<!-- Edited on Dec 3, 2026 @ 11:27:00 -> Add Check for Updates button and live update status line on AboutView -->
 <UserControl x:Class="DealOrNoDeal.Views.AboutView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              mc:Ignorable="d"
              d:DesignHeight="650" d:DesignWidth="950"
              Background="#0B0A0E">
@@ -19,7 +20,16 @@
 
                 <TextBlock Text="{Binding AppTitle}" FontSize="27" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
                 <TextBlock Text="{Binding CompanyText}" FontSize="14" FontWeight="Bold" Foreground="#F59E0B" HorizontalAlignment="Center" Margin="0,4,0,0" />
-                <TextBlock Text="{Binding VersionText}" FontSize="12" Foreground="#9CA3AF" HorizontalAlignment="Center" Margin="0,2,0,14" />
+                <TextBlock Text="{Binding VersionText}" FontSize="12" Foreground="#9CA3AF" HorizontalAlignment="Center" Margin="0,2,0,10" />
+
+                <!-- Software Update Check Controls -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
+                    <ui:Button Content="🔄 Check for Updates" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
+                               Command="{Binding CheckForUpdatesCommand}" IsEnabled="{Binding CanCheckForUpdates}"
+                               Height="34" Padding="16,4" />
+                </StackPanel>
+                <TextBlock Text="{Binding UpdateStatusText}" FontSize="11.5" Foreground="#38BDF8" HorizontalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                 <Separator Background="#2F2942" Margin="0,0,0,14" />
 

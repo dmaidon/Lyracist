@@ -1,9 +1,10 @@
-// Edited on Dec 2, 2026 @ 11:36:00 -> Assert live Venue Name updates and clearing via ApplySettings propagate immediately to Pre-Game Banner
+// Edited on Dec 3, 2026 @ 11:31:00 -> Add unit tests for AppUpdateService version comparison, manifest parsing, SHA-256 verification, and update settings persistence
 using System.IO;
 using System.Linq;
 using DealOrNoDeal.Models;
 using DealOrNoDeal.Services;
 using DealOrNoDeal.ViewModels;
+using Lyracist.Shared;
 
 namespace DealOrNoDeal.Tests;
 
@@ -562,5 +563,78 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.Equal(string.Empty, hiddenPayload.PreGameVenueLine);
         Assert.Equal(string.Empty, hiddenPayload.PreGameHostLine);
         Assert.Equal(string.Empty, hiddenPayload.PreGameTopPrizeFormatted);
+    }
+
+    [Fact]
+    public void AboutViewModel_ShowsFullFourPartVersionAndPackageVersion()
+    {
+        var about = new AboutViewModel();
+        Assert.Contains("Version ", about.VersionText);
+        Assert.Contains("Package Version ", about.VersionText);
+
+        // Extract the build version segment before the bullet and verify it has all 4 dot-separated parts
+        string buildPart = about.VersionText.Split('•')[0].Replace("Version ", string.Empty).Trim();
+        Assert.Equal(4, buildPart.Split('.').Length);
+    }
+
+    [Theory]
+    [InlineData("1.0.0", "1.0.1", true)]
+    [InlineData("1.0.1", "1.1.0", true)]
+    [InlineData("1.2.0", "1.10.0", true)]
+    [InlineData("v1.0.1+abc123", "v1.0.2", true)]
+    [InlineData("1.0.1", "1.0.1", false)]
+    [InlineData("1.0.2", "1.0.1", false)]
+    [InlineData("2.0.0", "1.9.9", false)]
+    public void AppUpdateService_IsNewerVersion_ComparesPackageVersionsAccurately(string current, string remote, bool expectedNewer)
+    {
+        Assert.Equal(expectedNewer, AppUpdateService.IsNewerVersion(current, remote));
+    }
+
+    [Fact]
+    public void AppUpdateService_ManifestParsing_Sha256Verification_AndSettingsPersistenceWork()
+    {
+        string sampleJson = """
+            {
+              "version": "1.0.2",
+              "buildVersion": "26.12.3.30",
+              "downloadUrl": "https://maidonww.com/downloads/DealOrNoDeal_Setup-1.0.2.exe",
+              "sha256": "deadbeef",
+              "releaseNotes": "• Added website updater",
+              "publishedUtc": "2026-12-03T16:30:00Z"
+            }
+            """;
+
+        Assert.True(AppUpdateService.TryParseManifest(sampleJson, out var manifest, out string err));
+        Assert.NotNull(manifest);
+        Assert.Equal(string.Empty, err);
+        Assert.Equal("1.0.2", manifest!.Version);
+        Assert.Equal("26.12.3.30", manifest.BuildVersion);
+
+        // Reject manifest missing valid URL
+        Assert.False(AppUpdateService.TryParseManifest("{\"version\":\"1.0.2\",\"downloadUrl\":\"not-a-url\"}", out _, out _));
+
+        // Verify SHA-256 helper passes on exact match and rejects mismatch
+        string sampleFile = Path.Combine(_tempDir, "sample_installer.bin");
+        File.WriteAllText(sampleFile, "DealOrNoDeal-Setup-Payload");
+        string realHash = AppUpdateService.ComputeFileSha256(sampleFile);
+        Assert.True(AppUpdateService.VerifyFileSha256(sampleFile, realHash, out _));
+        Assert.False(AppUpdateService.VerifyFileSha256(sampleFile, "00000000000000000000000000000000", out _));
+
+        // Verify SQLite DealSettings persists update preferences
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+        Assert.True(settings.AutoCheckForUpdates);
+        Assert.Equal(AppUpdateService.DefaultDealOrNoDealManifestUrl, settings.UpdateManifestUrl);
+
+        settings.AutoCheckForUpdates = false;
+        settings.SkippedUpdateVersion = "1.0.2";
+        settings.UpdateManifestUrl = "https://maidonww.com/custom/dond-version.json";
+        db.SaveSettings(settings);
+
+        var reloaded = db.LoadSettings();
+        Assert.False(reloaded.AutoCheckForUpdates);
+        Assert.Equal("1.0.2", reloaded.SkippedUpdateVersion);
+        Assert.Equal("https://maidonww.com/custom/dond-version.json", reloaded.UpdateManifestUrl);
     }
 }

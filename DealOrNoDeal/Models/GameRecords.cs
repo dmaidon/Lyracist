@@ -1,4 +1,4 @@
-// Edited on Dec 2, 2026 @ 11:17:00 -> Change default PreGameTopPrizeLabel from WIN UP TO to TOP PRIZE
+// Edited on Dec 3, 2026 @ 11:25:00 -> Add AutoCheckForUpdates, SkippedUpdateVersion, and UpdateManifestUrl to DealSettings
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lyracist.Shared;
@@ -196,6 +196,9 @@ public class DealSettings
     public DisplayTarget PreferredCastTarget { get; set; } = DisplayTarget.Monitor;
     public int WebCastPort { get; set; } = 8088;
     public bool AutoOpenAudienceDisplay { get; set; }
+    public bool AutoCheckForUpdates { get; set; } = true;
+    public string SkippedUpdateVersion { get; set; } = string.Empty;
+    public string UpdateManifestUrl { get; set; } = AppUpdateService.DefaultDealOrNoDealManifestUrl;
 }
 
 public partial class DisplayMonitorItem : ObservableObject

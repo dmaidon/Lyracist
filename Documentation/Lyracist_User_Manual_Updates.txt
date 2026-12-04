@@ -3356,3 +3356,22 @@ Section: Deal or No Deal — Configurable Pre-Game Bourbon Barrel Banner (Audien
 3. Standalone Release Installer & Show Laptop Deployment:
    - Configured standalone win-x64 self-contained publishing (no .NET runtime install required on target PCs) via Deploy\Build-DealOrNoDeal-Release.ps1 and C:\VB26\Publish\DealOrNoDeal_Publish.iss.
    - Added Deploy\DealOrNoDeal_Deploy.ps1 for fast LAN deployment to \\LUCY\C_Lucy\DealOrNoDeal while preserving LUCY's live SQLite database, crash-recovery checkpoint, settings, logs, and uninstaller.
+
+
+================================================================================
+Date: December 4, 2026
+Section: Deal or No Deal & Suite — Website Auto-Updates, 1-Click Silent Upgrade & Full Version Display
+================================================================================
+
+[Update Details]
+1. Full 4-Part Build Version & Package Version on About Pages (DealOrNoDeal, Lyracist, KnockoutTrivia):
+   - Embedded PackageVersion assembly metadata tied directly to <Version> across DealOrNoDeal, Lyracist, and KnockoutTrivia.
+   - Updated the About screens so they display both the complete 4-part build version (including sequential build/revision) and the Package Version (e.g., Version 26.12.3.27 • Package Version 1.0.1).
+
+2. Website-Hosted Automatic Software Updates & 1-Click Silent Upgrade (DealOrNoDeal):
+   - Added reusable Shared/AppUpdateService.cs checking https://maidonww.com/downloads/dond-version.json (configurable in Settings) by comparing Package Version.
+   - Runs quietly in the background on startup (failing silently when a venue has no internet, never interrupting an active game, and honoring 'Skip This Version'), with manual 'Check for Updates' buttons in both the About and Settings tabs.
+   - Displays a themed Update Available dialog with What's New release notes, live download progress bar, SHA-256 integrity verification, and 1-click silent Inno Setup upgrade (/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS) that preserves Data\dealornodeal.db.
+
+3. Automated Website Manifest & FTP Staging:
+   - Updated Deploy\Build-DealOrNoDeal-Release.ps1 and C:\VB26\Publish\DealOrNoDeal_Publish.iss to read Version and AssemblyVersion from DealOrNoDeal.csproj, compute the installer SHA-256 hash, generate dond-version.json, and automatically stage both files into C:\MaidonWW\downloads and C:\MaidonWW_upload\downloads (keeping C:\MaidonWW_upload_code code-only).

@@ -1,4 +1,4 @@
-<!-- Edited on Dec 1, 2026 @ 11:21:00 -> Link Shared/NameFormatting.cs for intelligent contestant name capitalization (McLamb, DeaR, O'Neal) -->
+<!-- Edited on Dec 3, 2026 @ 11:25:00 -> Link Shared/AppUpdateService.cs for website-hosted update checking and 1-click silent installer upgrades -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -16,10 +16,9 @@
     <Title>Deal or No Deal — Host Edition</Title>
     <Product>Deal or No Deal — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
-    <Version>1.0.0</Version>
-    <PackageVersion>1.0.0</PackageVersion>
-    <AssemblyVersion>26.12.2.23</AssemblyVersion>
-    <FileVersion>26.12.2.23</FileVersion>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>26.12.3.28</AssemblyVersion>
+    <FileVersion>26.12.3.28</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\DOND</BaseOutputPath>
@@ -39,6 +38,10 @@
     <InheritWinAppVersionFrom>None</InheritWinAppVersionFrom>
     <PrimaryVersionType>AssemblyVersionAttribute</PrimaryVersionType>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="PackageVersion" Value="$(Version)" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
@@ -73,6 +76,7 @@
     <Compile Include="..\Shared\SingleInstanceHelper.cs" Link="Shared\SingleInstanceHelper.cs" />
     <Compile Include="..\Shared\LocalNetworkHelper.cs" Link="Shared\LocalNetworkHelper.cs" />
     <Compile Include="..\Shared\AtomicJsonFile.cs" Link="Shared\AtomicJsonFile.cs" />
+    <Compile Include="..\Shared\AppUpdateService.cs" Link="Shared\AppUpdateService.cs" />
     <Compile Include="..\Shared\DisplayTarget.cs" Link="Shared\DisplayTarget.cs" />
     <Compile Include="..\Shared\ICaptureSource.cs" Link="Shared\ICaptureSource.cs" />
     <Compile Include="..\Shared\IRotationRenderer.cs" Link="Shared\IRotationRenderer.cs" />

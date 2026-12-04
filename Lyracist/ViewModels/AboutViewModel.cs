@@ -1,4 +1,4 @@
-// Edited on Jul 16, 2026 @ 12:00:00 -> Standardize versioning info
+// Edited on Dec 3, 2026 @ 08:57:00 -> Display full 4-part version and Package Version on About page and dialog
 using System.Reflection;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,8 +23,14 @@ public partial class AboutViewModel : BaseViewModel
     {
         get
         {
-            var fileVersion = _assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
-            return !string.IsNullOrEmpty(fileVersion) ? $"Version {fileVersion}" : "Version 1.0.0";
+            string buildVersion = _assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version
+                ?? _assembly.GetName().Version?.ToString()
+                ?? "1.0.0.0";
+            string? packageVersion = _assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(a => string.Equals(a.Key, "PackageVersion", StringComparison.OrdinalIgnoreCase))?.Value;
+            return !string.IsNullOrWhiteSpace(packageVersion)
+                ? $"Version {buildVersion}  •  Package Version {packageVersion}"
+                : $"Version {buildVersion}";
         }
     }
 

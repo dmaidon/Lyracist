@@ -1,5 +1,6 @@
-// Edited on Aug 27, 2026 @ 15:36:00 -> Updated branding and description to reflect membership in the Lyracist Suite
+// Edited on Dec 3, 2026 @ 08:57:00 -> Display full 4-part version and Package Version on About page
 using System;
+using System.Linq;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -31,10 +32,13 @@ public partial class AboutViewModel : ViewModelBase
     public AboutViewModel()
     {
         var asm = Assembly.GetExecutingAssembly();
-        var ver = asm.GetName().Version;
-        if (ver != null)
-        {
-            Version = ver.ToString();
-        }
+        string buildVersion = asm.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version
+            ?? asm.GetName().Version?.ToString()
+            ?? "1.0.0.0";
+        string? packageVersion = asm.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => string.Equals(a.Key, "PackageVersion", StringComparison.OrdinalIgnoreCase))?.Value;
+        Version = !string.IsNullOrWhiteSpace(packageVersion)
+            ? $"{buildVersion}  •  Package Version {packageVersion}"
+            : buildVersion;
     }
 }

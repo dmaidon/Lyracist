@@ -1,9 +1,12 @@
-// Edited on Dec 2, 2026 @ 10:11:00 -> Wire GameRecoveryService for automatic startup power-failure game restoration and clean-exit checkpointing
+// Edited on Dec 3, 2026 @ 11:28:00 -> Wire automatic & manual maidonww.com software update checking, SHA-256 verification, and 1-click silent Inno Setup upgrade handoff
+using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
+using DealOrNoDeal.Models;
 using DealOrNoDeal.Services;
 using DealOrNoDeal.ViewModels;
+using DealOrNoDeal.Views;
 using Lyracist.Shared;
 
 namespace DealOrNoDeal;
@@ -13,6 +16,8 @@ public partial class App : Application
     private DealDisplayManager? _displayManager;
     private DealSoundService? _soundService;
     private GameHostViewModel? _gameHostVm;
+    private readonly AppUpdateService _updateService = new();
+    private bool _isCheckingForUpdates;
     private static DateTime _lastErrorDialogUtc = DateTime.MinValue;
 
     public App()
@@ -65,10 +70,18 @@ public partial class App : Application
             MainViewModel? mainVm = null;
             HistoryViewModel? historyVm = null;
             GameHostViewModel? gameHostVm = null;
+            AboutViewModel? aboutVm = null;
 
             void Notify(string msg) => mainVm?.Notify(msg);
             // History reloads when its tab is opened (MainViewModel.NavigateToHistory), so saves need not refresh it.
             void OnHistoryChanged() { }
+
+            Task CheckUpdatesManualAsync() => RunUpdateCheckAsync(
+                db,
+                settings,
+                isManual: true,
+                aboutVm,
+                Notify);
 
             gameHostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, Notify, OnHistoryChanged, recovery);
             _gameHostVm = gameHostVm;
@@ -103,10 +116,11 @@ public partial class App : Application
                     sound.IsEnabled = updated.EnableSoundEffects;
                     sound.Volume = updated.SoundVolume;
                 },
-                Notify);
+                Notify,
+                CheckUpdatesManualAsync);
 
             var helpVm = new HelpViewModel();
-            var aboutVm = new AboutViewModel();
+            aboutVm = new AboutViewModel(CheckUpdatesManualAsync);
 
             mainVm = new MainViewModel(
                 displayManager,
@@ -166,6 +180,16 @@ public partial class App : Application
                     }
                 }
             }
+            // Silent background update check on startup (never interrupts an active or restored game, silent when offline)
+            if (settings.AutoCheckForUpdates && !gameHostVm.IsGameActive)
+            {
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(2500).ConfigureAwait(false);
+                    await Dispatcher.InvokeAsync(() =>
+                        RunUpdateCheckAsync(db, settings, isManual: false, aboutVm, Notify));
+                });
+            }
         }
         catch (Exception ex)
         {
@@ -176,6 +200,120 @@ public partial class App : Application
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown();
+        }
+    }
+
+    private async Task RunUpdateCheckAsync(
+        IDealDatabaseService db,
+        DealSettings settings,
+        bool isManual,
+        AboutViewModel? aboutVm,
+        Action<string> notify)
+    {
+        if (_isCheckingForUpdates) return;
+        _isCheckingForUpdates = true;
+
+        try
+        {
+            string url = string.IsNullOrWhiteSpace(settings.UpdateManifestUrl)
+                ? AppUpdateService.DefaultDealOrNoDealManifestUrl
+                : settings.UpdateManifestUrl.Trim();
+
+            var result = await _updateService.CheckForUpdateAsync(url, Assembly.GetExecutingAssembly());
+
+            if (result.Status == UpdateCheckStatus.Error)
+            {
+                Globals.LogInfo("DealOrNoDeal", $"Update check skipped/failed ({url}): {result.ErrorMessage}");
+                if (isManual)
+                {
+                    string msg = $"Could not check for updates: {result.ErrorMessage}";
+                    if (aboutVm != null) aboutVm.UpdateStatusText = msg;
+                    notify(msg);
+                    MessageBox.Show(
+                        MainWindow,
+                        $"Unable to reach the update server:\n\n{result.ErrorMessage}\n\nCheck your internet connection or Update Manifest URL in Settings.",
+                        "Deal or No Deal — Update Check",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+                return;
+            }
+
+            if (result.Status == UpdateCheckStatus.UpToDate)
+            {
+                string msg = $"You're up to date! (Package Version {result.CurrentVersion})";
+                if (aboutVm != null) aboutVm.UpdateStatusText = msg;
+                if (isManual)
+                {
+                    notify(msg);
+                    MessageBox.Show(
+                        MainWindow,
+                        $"Deal or No Deal is up to date!\n\nInstalled Package Version: {result.CurrentVersion}\nBuild: {result.CurrentBuildVersion}",
+                        "Deal or No Deal — Up to Date",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+                return;
+            }
+
+            // Update available!
+            var manifest = result.Manifest!;
+            if (aboutVm != null)
+            {
+                aboutVm.UpdateStatusText = $"Update available: Package Version {manifest.Version}";
+            }
+
+            // On automatic startup checks, respect "Skip This Version" and never interrupt an active game
+            if (!isManual)
+            {
+                if (string.Equals(settings.SkippedUpdateVersion?.Trim(), manifest.Version.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+                if (_gameHostVm != null && _gameHostVm.IsGameActive)
+                {
+                    return;
+                }
+            }
+
+            notify($"Update available: v{manifest.Version}!");
+
+            var dialog = new UpdateAvailableWindow(
+                _updateService,
+                result.CurrentVersion,
+                manifest,
+                installerPath =>
+                {
+                    try { _gameHostVm?.FlushOnCleanExit(); } catch { }
+                    try { _displayManager?.Dispose(); } catch { }
+                    try { _soundService?.Dispose(); } catch { }
+
+                    AppUpdateService.LaunchInnoInstaller(installerPath, silent: true);
+                    Shutdown();
+                });
+
+            if (MainWindow != null && MainWindow.IsLoaded)
+            {
+                dialog.Owner = MainWindow;
+            }
+
+            dialog.ShowDialog();
+
+            if (dialog.SkipVersionRequested)
+            {
+                settings.SkippedUpdateVersion = manifest.Version.Trim();
+                db.SaveSettings(settings);
+                if (aboutVm != null) aboutVm.UpdateStatusText = $"Skipped update v{manifest.Version}.";
+                notify($"Skipped update v{manifest.Version}. You can still install it anytime via Check for Updates.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Globals.LogError("DealOrNoDeal", "App.RunUpdateCheckAsync", ex);
+        }
+        finally
+        {
+            _isCheckingForUpdates = false;
         }
     }
 

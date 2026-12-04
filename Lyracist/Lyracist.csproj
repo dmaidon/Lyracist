@@ -1,4 +1,4 @@
-<!-- Edited on Nov 30, 2026 @ 23:12:00 -> Update NuGet packages to latest compatible versions -->
+<!-- Edited on Dec 3, 2026 @ 09:01:00 -> Remove duplicate PackageVersion property and bind PackageVersion metadata directly to Version -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -12,9 +12,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Version>1.1.1</Version>
-    <PackageVersion>1.1.1</PackageVersion>
-    <AssemblyVersion>26.11.29.645</AssemblyVersion>
-    <FileVersion>26.11.29.645</FileVersion>
+    <AssemblyVersion>26.12.3.646</AssemblyVersion>
+    <FileVersion>26.12.3.646</FileVersion>
     <ApplicationIcon>Assets\LyracistIcon.ico</ApplicationIcon>
     <PackageIcon>mic_128.png</PackageIcon>
     <!-- Report each monitor's true physical resolution/DPI on mixed-DPI multi-monitor setups. -->
@@ -29,6 +28,10 @@
     <Copyright>Copyright © 2026 PAROLE Software</Copyright>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="PackageVersion" Value="$(Version)" />
+  </ItemGroup>
 
   <ItemGroup>
     <ApplicationDefinition Include="App\App.xaml" />

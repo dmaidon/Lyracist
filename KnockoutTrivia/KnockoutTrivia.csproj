@@ -1,4 +1,4 @@
-<!-- Edited on Nov 30, 2026 @ 23:12:00 -> Update NuGet packages to latest compatible versions -->
+<!-- Edited on Dec 3, 2026 @ 09:01:00 -> Remove duplicate PackageVersion property and bind PackageVersion metadata directly to Version -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -13,15 +13,18 @@
     <Title>Knockout Trivia</Title>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.1.1</Version>
-    <PackageVersion>1.1.1</PackageVersion>
-    <AssemblyVersion>26.11.29.130</AssemblyVersion>
-    <FileVersion>26.11.29.130</FileVersion>
+    <AssemblyVersion>26.12.3.131</AssemblyVersion>
+    <FileVersion>26.12.3.131</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>glove.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\Lyracist</BaseOutputPath>
     <PackageIcon>Glove-128.png</PackageIcon>
     <PackageTags>pub-trivia; trivia; pub-games</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="PackageVersion" Value="$(Version)" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />

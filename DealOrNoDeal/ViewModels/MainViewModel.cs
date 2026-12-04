@@ -1,4 +1,4 @@
-// Edited on Dec 2, 2026 @ 11:17:00 -> Default PreGameTopPrizeLabel fallback to TOP PRIZE
+// Edited on Dec 3, 2026 @ 11:28:00 -> Wire Check for Updates command, status text, and update settings into SettingsViewModel and AboutViewModel
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -17,6 +17,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly DealSettings _settings;
     private readonly Action<DealSettings> _onSettingsApplied;
     private readonly Action<string> _notify;
+    private readonly Func<Task>? _checkForUpdatesAsync;
 
     [ObservableProperty] private string _hostName;
     [ObservableProperty] private string _venueName;
@@ -41,6 +42,8 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _showExpectedValueToHost;
     [ObservableProperty] private bool _autoOpenAudienceDisplay;
     [ObservableProperty] private int _webCastPort;
+    [ObservableProperty] private bool _autoCheckForUpdates;
+    [ObservableProperty] private string _updateManifestUrl;
 
     public string RevealBackdropOpacityLabel => $"{Math.Round(RevealBackdropOpacity * 100)}%";
 
@@ -50,12 +53,14 @@ public partial class SettingsViewModel : ObservableObject
         IDealDatabaseService db,
         DealSettings settings,
         Action<DealSettings> onSettingsApplied,
-        Action<string> notify)
+        Action<string> notify,
+        Func<Task>? checkForUpdatesAsync = null)
     {
         _db = db;
         _settings = settings;
         _onSettingsApplied = onSettingsApplied;
         _notify = notify;
+        _checkForUpdatesAsync = checkForUpdatesAsync;
 
         _hostName = settings.HostName;
         _venueName = settings.VenueName;
@@ -78,6 +83,10 @@ public partial class SettingsViewModel : ObservableObject
         _showExpectedValueToHost = settings.ShowExpectedValueToHost;
         _autoOpenAudienceDisplay = settings.AutoOpenAudienceDisplay;
         _webCastPort = settings.WebCastPort;
+        _autoCheckForUpdates = settings.AutoCheckForUpdates;
+        _updateManifestUrl = string.IsNullOrWhiteSpace(settings.UpdateManifestUrl)
+            ? AppUpdateService.DefaultDealOrNoDealManifestUrl
+            : settings.UpdateManifestUrl;
     }
 
     [RelayCommand]
@@ -104,10 +113,23 @@ public partial class SettingsViewModel : ObservableObject
         _settings.ShowExpectedValueToHost = ShowExpectedValueToHost;
         _settings.AutoOpenAudienceDisplay = AutoOpenAudienceDisplay;
         _settings.WebCastPort = WebCastPort is >= 1024 and <= 65535 ? WebCastPort : 8088;
+        _settings.AutoCheckForUpdates = AutoCheckForUpdates;
+        _settings.UpdateManifestUrl = string.IsNullOrWhiteSpace(UpdateManifestUrl)
+            ? AppUpdateService.DefaultDealOrNoDealManifestUrl
+            : UpdateManifestUrl.Trim();
 
         _db.SaveSettings(_settings);
         _onSettingsApplied(_settings);
         _notify("Settings saved to database and applied live.");
+    }
+
+    [RelayCommand]
+    private async Task CheckForUpdatesNowAsync()
+    {
+        if (_checkForUpdatesAsync != null)
+        {
+            await _checkForUpdatesAsync();
+        }
     }
 
     [RelayCommand]
@@ -203,7 +225,8 @@ public partial class HelpViewModel : ObservableObject
                 "• Power-Failure & Crash Auto-Recovery: Every move is atomically flushed to disk (Data\\dealornodeal_recovery.json via FlushToDisk + SQLite PRAGMA synchronous=FULL). If power cuts out mid-game, relaunching Deal or No Deal automatically detects the interrupted game and offers a 1-click Restore right where you left off!\n\n" +
                 "• Auto-Save & Manual Save: Every move automatically checkpoints to SQLite (when Auto-Save is enabled), and you can click '💾 Save Game' anytime.\n\n" +
                 "• Resume Mid-Game: Open '🗂️ History & Saves', pick any In-Progress game, and click '▶ Resume / Load Game' to pick up on the exact round, barrels, and offers where you left off.\n\n" +
-                "• Beat The Banker Stats & CSV Export: Review every completed game's contestant, payout, highest Banker offer, play-by-play log, and export everything to CSV for venue accounting."
+                "• Beat The Banker Stats & CSV Export: Review every completed game's contestant, payout, highest Banker offer, play-by-play log, and export everything to CSV for venue accounting.\n\n" +
+                "• Automatic Software Updates (maidonww.com): Deal or No Deal checks maidonww.com quietly on startup (failing silently if the venue has no internet) and lets you check anytime from Settings or the About tab. When a newer Package Version is published, you can view What's New and perform a 1-click SHA-256-verified silent upgrade while keeping all prize boards, saved games, and settings intact."
         });
 
         SelectedTopic = HelpTopics[0];
@@ -212,14 +235,31 @@ public partial class HelpViewModel : ObservableObject
 
 public partial class AboutViewModel : ObservableObject
 {
+    private readonly Func<Task>? _checkForUpdatesAsync;
+
+    [ObservableProperty]
+    private bool _canCheckForUpdates = true;
+
+    [ObservableProperty]
+    private string _updateStatusText = string.Empty;
+
+    public AboutViewModel(Func<Task>? checkForUpdatesAsync = null)
+    {
+        _checkForUpdatesAsync = checkForUpdatesAsync;
+    }
+
     public string AppTitle => "Deal or No Deal — Host Edition";
     public string CompanyText => $"{Globals.CompanyName}  •  Created by {Globals.AuthorName}";
     public string VersionText
     {
         get
         {
-            var ver = Assembly.GetExecutingAssembly().GetName().Version;
-            return ver != null ? $"Version {ver.Major}.{ver.Minor}.{ver.Build}" : "Version 1.0.0";
+            var asm = Assembly.GetExecutingAssembly();
+            string buildVersion = AppUpdateService.GetCurrentBuildVersion(asm);
+            string packageVersion = AppUpdateService.GetCurrentPackageVersion(asm);
+            return !string.IsNullOrWhiteSpace(packageVersion)
+                ? $"Version {buildVersion}  •  Package Version {packageVersion}"
+                : $"Version {buildVersion}";
         }
     }
     public string CopyrightText => Globals.Copyright;
@@ -227,6 +267,22 @@ public partial class AboutViewModel : ObservableObject
         "All prize board presets, custom dollar amounts, saved in-progress games, completed history, and venue settings are stored locally in Data\\dealornodeal.db (SQLite) inside the unified Lyracist suite directory — keeping your boards and history ready from show to show.";
     public string DescriptionText =>
         "A professional WPF + FluentUI live game-show hosting console built for DJs, KJs, pubs, and live event hosts as part of the Lyracist / PAROLE Software entertainment suite. Engineered to replace brittle PowerPoint decks with full SQLite prize-board persistence, lossless game saving & resuming, intelligent Banker AI with instant DJ overrides, multi-monitor projection, Chromecast, Miracast, and Smart TV BrowserCast.";
+
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_checkForUpdatesAsync == null || !CanCheckForUpdates) return;
+        CanCheckForUpdates = false;
+        UpdateStatusText = "Checking maidonww.com for updates...";
+        try
+        {
+            await _checkForUpdatesAsync();
+        }
+        finally
+        {
+            CanCheckForUpdates = true;
+        }
+    }
 }
 
 public partial class MainViewModel : ObservableObject
