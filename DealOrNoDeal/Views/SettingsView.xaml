@@ -1,4 +1,4 @@
-<!-- Edited on Dec 3, 2026 @ 11:37:00 -> Update default Update Manifest URL placeholder to https://maidonww.com/downloads/dond-version.json -->
+<!-- Edited on Dec 4, 2026 @ 13:06:00 -> Add AllowPhoneSignIn checkbox to Pre-Game Bourbon Barrel Banner settings -->
 <UserControl x:Class="DealOrNoDeal.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -77,6 +77,9 @@
                                     <CheckBox Content="Host Name(s)" IsChecked="{Binding ShowPreGameHosts}" Foreground="#E5E7EB" Margin="0,0,14,4" />
                                     <CheckBox Content="Top Prize Amount" IsChecked="{Binding ShowPreGameTopPrize}" Foreground="#E5E7EB" Margin="0,0,0,4" />
                                 </WrapPanel>
+
+                                <CheckBox Content="📱 Allow Phone Sign-In (incorporates QR code &amp; phone login steps into Pre-Game Screen when server is running)"
+                                          IsChecked="{Binding AllowPhoneSignIn}" Foreground="#6EE7B7" FontWeight="SemiBold" Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
 

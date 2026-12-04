@@ -1,9 +1,21 @@
-<!-- Edited on Dec 4, 2026 @ 09:25:00 -> Document website auto-updater, 4-part + Package Version on About pages, and auto-staging to C:\MaidonWW\downloads & C:\MaidonWW_upload\downloads -->
-Last Edit: Dec 4, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `Shared`, `DealOrNoDeal.Tests`, `Deploy`)**: Website-hosted **Auto-Update Checker & 1-Click Silent Upgrade** (`maidonww.com/downloads/dond-version.json` with SHA-256 verification, startup check, About/Settings Check Now button, Skip Version, and automated manifest generation + auto-staging to `C:\MaidonWW\downloads` & `C:\MaidonWW_upload\downloads`), full 4-part version + Package Version on About pages (`DealOrNoDeal`, `Lyracist`, `KnockoutTrivia`), configurable **Pre-Game Bourbon Barrel Banner**, standalone publish installer, and LUCY deploy script.
+<!-- Edited on Dec 4, 2026 @ 12:41:00 -> Add Contestant Draw & Mobile Phone QR Sign-Up tab (/apply) to changelog -->
+Last Edit: Dec 4, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `Shared`, `DealOrNoDeal.Tests`, `Deploy`)**: **Contestant Draw & Phone QR Sign-Ups Tab (`🎟️ Contestants` + `/apply`)** with manual/bulk entry, mobile Wi-Fi QR portal, cryptographic Bourbon Barrel shuffle on Audience & Smart TV displays, and 1-click Send Winner to Game; **$1,000 Venue Jackpot** built-in board; website-hosted **Auto-Update Checker & 1-Click Silent Upgrade**; and configurable **Pre-Game Bourbon Barrel Banner**.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-04
+
+### Added
+
+- **Contestant Draw & Mobile Phone QR Sign-Up Tab (`DealOrNoDeal/Views/ContestantDrawView.xaml`, `ContestantDrawViewModel.cs`, `DealWebCastServer.cs`, `DealDatabaseService.cs`, `AudienceWindow.xaml`, `AudienceDisplayViewModel.cs`)**:
+  - Added the **`🎟️ Contestants`** navigation tab where hosts can enter applicant names manually (1-by-1 or multi-line/comma bulk paste), click **`🧪 Add 25 Test Names`** to populate 25 random realistic test names, or click **`📡 Start Phone Sign-Up Server`** (`http://<ip>:8088/apply`).
+  - **Integrated Pre-Game Announcement QR & Phone Login Instructions**: Starting the Phone Sign-Up Server (when **`📱 Allow Phone Sign-In`** is enabled in Settings or the Contestants tab) automatically opens/switches the Audience Monitors & Smart TV BrowserCast (`/board`) to the **Pre-Game Announcement Banner**, seamlessly replacing the right decorative barrel with a high-contrast scannable **QR Code**, URL pill, **numbered 1-2-3 phone login instructions**, and a live **`🥃 X PLAYERS IN THE BARREL`** counter (when Phone Sign-In is disabled or stopped, the symmetrical right Bourbon Barrel returns automatically).
+  - Guests scan the QR code on venue Wi-Fi to submit their name directly into SQLite (`ContestantApplicants`, with smart proper-casing, case-insensitive duplicate filtering, and a live `Accepting New Phone Sign-Ups` lock toggle).
+  - Clicking **`🎲 SHUFFLE & DRAW WINNER`** runs a **randomized 5–10 second "Computer Thinking" selection spectacle** across the Host Console, Audience Monitors, and Smart TV BrowserCast (`/board`) — featuring 28 flashing marquee chase lights, tumbling charred-oak Bourbon Barrels, a decelerating 3-row rolling name drum, 8-channel bouncing analyzer bars, live RNG telemetry & progress meter, and synchronized drumroll/tick/winner SFX before locking onto the cryptographically chosen winner, followed by **`🚀 Send Winner to Game & Open Host Console`** (or **`🔄 No-Show — Draw Again`**).
+- **$1,000 Top Prize Built-In Board (`DealOrNoDeal/Models/PrizeBoardPreset.cs`, `DealDatabaseService.cs`)**:
+  - Added **`Venue Jackpot — 26 Barrels ($0.01 – $1,000)`** (`$0.01` up to `$1,000` across 26 barrels) and updated `DealDatabaseService.Initialize()` to automatically insert any newly added built-in presets into existing `dealornodeal.db` databases on startup without overriding the user's active default board.
 
 ## [Unreleased] - 2026-12-02
 
@@ -18,7 +30,6 @@ All notable changes to the Lyracist project are documented here. The format is b
 ### Added
 
 - **Website-Hosted Automatic Software Updates & 1-Click Silent Upgrade (`Shared/AppUpdateService.cs`, `DealOrNoDeal/Views/UpdateAvailableWindow.xaml`, `AboutView.xaml`, `SettingsView.xaml`, `App.xaml.cs`, `Deploy/Build-DealOrNoDeal-Release.ps1`, `C:\VB26\Publish\DealOrNoDeal_Publish.iss`)**:
-  - Added reusable `AppUpdateService` checking `https://maidonww.com/Lyracist/downloads/dond-version.json` (configurable in Settings) by comparing Package Version (`<Version>`).
   - Added reusable `AppUpdateService` checking `https://maidonww.com/downloads/dond-version.json` (configurable in Settings) by comparing Package Version (`<Version>`).
   - Performs a silent background check on startup (failing quietly when offline and never interrupting an active game) plus manual **`🔄 Check for Updates`** buttons in both **About** and **Settings**.
   - Added the Bourbon Barrel themed **Update Available** dialog showing installed vs. available version, What's New release notes, **Skip This Version** persistence, live download progress bar, **SHA-256** integrity verification, and clean handoff to Inno Setup (`/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`) while preserving `Data\dealornodeal.db`.

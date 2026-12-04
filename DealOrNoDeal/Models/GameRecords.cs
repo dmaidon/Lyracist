@@ -1,4 +1,4 @@
-// Edited on Dec 3, 2026 @ 11:25:00 -> Add AutoCheckForUpdates, SkippedUpdateVersion, and UpdateManifestUrl to DealSettings
+// Edited on Dec 4, 2026 @ 13:04:00 -> Add AllowPhoneSignIn setting to DealSettings for integrated Pre-Game Announcement QR & phone login instructions
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lyracist.Shared;
@@ -183,6 +183,7 @@ public class DealSettings
     public bool ShowPreGameTopPrize { get; set; } = true;
     public bool ShowPreGameHosts { get; set; } = true;
     public bool ShowPreGameVenue { get; set; } = true;
+    public bool AllowPhoneSignIn { get; set; } = true;
     public BankerPersonality BankerPersonality { get; set; } = BankerPersonality.Classic;
     public bool SuspenseRevealMode { get; set; } = false;
     public bool AllowSwapAtFinalTwo { get; set; } = true;
@@ -227,4 +228,54 @@ public class HelpTopic
     public string AccentColor { get; set; } = "#F59E0B";
     public string Summary { get; set; } = string.Empty;
     public string Content { get; set; } = string.Empty;
+}
+
+public partial class ContestantApplicant : ObservableObject
+{
+    public long Id { get; set; }
+
+    [ObservableProperty]
+    private string _name = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SourceBadge))]
+    private string _source = "Host";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusBadge))]
+    private bool _isEligible = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusBadge))]
+    private bool _hasWon;
+
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+
+    public string SourceBadge => string.Equals(Source, "Phone", StringComparison.OrdinalIgnoreCase)
+        ? "📱 Phone"
+        : "🎙️ Host";
+
+    public string StatusBadge => HasWon
+        ? "🏆 Drawn"
+        : (IsEligible ? "✅ In Barrel" : "⏸ Paused");
+
+    public string TimeDisplay => CreatedUtc.ToLocalTime().ToString("h:mm tt");
+}
+
+public sealed class ApplicantPortalInfo
+{
+    public bool IsOpen { get; set; } = true;
+    public string VenueName { get; set; } = string.Empty;
+    public string HostName { get; set; } = string.Empty;
+    public string TopPrize { get; set; } = "$1,000,000";
+    public int ApplicantCount { get; set; }
+}
+
+public sealed class ApplicantSubmitResult
+{
+    public bool Ok { get; set; }
+    public bool AlreadyEntered { get; set; }
+    public string FormattedName { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+    public int ApplicantCount { get; set; }
 }

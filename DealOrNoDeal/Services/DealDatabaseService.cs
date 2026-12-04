@@ -1,4 +1,4 @@
-// Edited on Dec 2, 2026 @ 10:09:00 -> Enable PRAGMA synchronous = FULL for power-failure durability on SQLite transactions
+// Edited on Dec 4, 2026 @ 12:33:00 -> Add ContestantApplicants SQLite table and CRUD methods for host/phone contestant sign-ups
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -37,6 +37,13 @@ public interface IDealDatabaseService
     // App settings
     DealSettings LoadSettings();
     void SaveSettings(DealSettings settings);
+
+    // Contestant draw & phone sign-up pool
+    List<ContestantApplicant> GetApplicants();
+    ContestantApplicant? AddApplicant(string rawName, string source, out bool alreadyExists);
+    void UpdateApplicant(ContestantApplicant applicant);
+    bool DeleteApplicant(long id);
+    void ClearApplicants(bool drawnWinnersOnly = false);
 }
 
 public sealed class DealDatabaseService : IDealDatabaseService
@@ -159,6 +166,15 @@ public sealed class DealDatabaseService : IDealDatabaseService
                 ValueJson  TEXT NOT NULL,
                 UpdatedUtc TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS ContestantApplicants (
+                Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                Name        TEXT    NOT NULL,
+                Source      TEXT    NOT NULL DEFAULT 'Host',
+                IsEligible  INTEGER NOT NULL DEFAULT 1,
+                HasWon      INTEGER NOT NULL DEFAULT 0,
+                CreatedUtc  TEXT    NOT NULL
+            );
         ";
         cmd.ExecuteNonQuery();
 
@@ -185,6 +201,27 @@ public sealed class DealDatabaseService : IDealDatabaseService
                 WHERE IsBuiltIn = 1
                   AND (Name LIKE '%Case%' OR Description LIKE '%-case %');";
             migCmd.ExecuteNonQuery();
+
+            // Non-destructively insert any newly introduced built-in presets on existing databases
+            var existingNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var namesCmd = conn.CreateCommand())
+            {
+                namesCmd.CommandText = "SELECT Name FROM PrizeBoardPresets;";
+                using var r = namesCmd.ExecuteReader();
+                while (r.Read())
+                {
+                    existingNames.Add(r.GetString(0));
+                }
+            }
+
+            foreach (var builtIn in PrizeBoardPreset.CreateBuiltInPresets())
+            {
+                if (!existingNames.Contains(builtIn.Name))
+                {
+                    builtIn.IsDefault = false;
+                    SavePresetInternal(conn, builtIn);
+                }
+            }
         }
     }
 
@@ -668,6 +705,134 @@ public sealed class DealDatabaseService : IDealDatabaseService
             ON CONFLICT(Key) DO UPDATE SET ValueJson = excluded.ValueJson, UpdatedUtc = excluded.UpdatedUtc;";
         cmd.Parameters.AddWithValue("$val", JsonSerializer.Serialize(settings, JsonOptions));
         cmd.Parameters.AddWithValue("$upd", DateTime.UtcNow.ToString("O"));
+        cmd.ExecuteNonQuery();
+    }
+
+    public List<ContestantApplicant> GetApplicants()
+    {
+        var list = new List<ContestantApplicant>();
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT Id, Name, Source, IsEligible, HasWon, CreatedUtc
+            FROM ContestantApplicants
+            ORDER BY Id ASC;";
+
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            list.Add(new ContestantApplicant
+            {
+                Id = r.GetInt64(0),
+                Name = r.GetString(1),
+                Source = r.GetString(2),
+                IsEligible = r.GetInt32(3) != 0,
+                HasWon = r.GetInt32(4) != 0,
+                CreatedUtc = DateTime.TryParse(r.GetString(5), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dt)
+                    ? dt
+                    : DateTime.UtcNow
+            });
+        }
+
+        return list;
+    }
+
+    public ContestantApplicant? AddApplicant(string rawName, string source, out bool alreadyExists)
+    {
+        alreadyExists = false;
+        string cleaned = NameFormatting.ProperCase(rawName?.Trim() ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(cleaned)) return null;
+        if (cleaned.Length > 60) cleaned = cleaned[..60].Trim();
+
+        using var conn = OpenConnection();
+
+        // Case-insensitive deduplication so a patron tapping Submit twice on their phone only gets 1 ticket in the barrel
+        using (var checkCmd = conn.CreateCommand())
+        {
+            checkCmd.CommandText = @"
+                SELECT Id, Name, Source, IsEligible, HasWon, CreatedUtc
+                FROM ContestantApplicants
+                WHERE LOWER(Name) = LOWER($name)
+                LIMIT 1;";
+            checkCmd.Parameters.AddWithValue("$name", cleaned);
+            using var r = checkCmd.ExecuteReader();
+            if (r.Read())
+            {
+                alreadyExists = true;
+                return new ContestantApplicant
+                {
+                    Id = r.GetInt64(0),
+                    Name = r.GetString(1),
+                    Source = r.GetString(2),
+                    IsEligible = r.GetInt32(3) != 0,
+                    HasWon = r.GetInt32(4) != 0,
+                    CreatedUtc = DateTime.TryParse(r.GetString(5), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dt)
+                        ? dt
+                        : DateTime.UtcNow
+                };
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        string safeSource = string.IsNullOrWhiteSpace(source) ? "Host" : source.Trim();
+
+        using var insCmd = conn.CreateCommand();
+        insCmd.CommandText = @"
+            INSERT INTO ContestantApplicants (Name, Source, IsEligible, HasWon, CreatedUtc)
+            VALUES ($name, $src, 1, 0, $created);
+            SELECT last_insert_rowid();";
+        insCmd.Parameters.AddWithValue("$name", cleaned);
+        insCmd.Parameters.AddWithValue("$src", safeSource);
+        insCmd.Parameters.AddWithValue("$created", now.ToString("O"));
+
+        long newId = Convert.ToInt64(insCmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        return new ContestantApplicant
+        {
+            Id = newId,
+            Name = cleaned,
+            Source = safeSource,
+            IsEligible = true,
+            HasWon = false,
+            CreatedUtc = now
+        };
+    }
+
+    public void UpdateApplicant(ContestantApplicant applicant)
+    {
+        ArgumentNullException.ThrowIfNull(applicant);
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            UPDATE ContestantApplicants
+            SET Name = $name,
+                Source = $src,
+                IsEligible = $elig,
+                HasWon = $won
+            WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$name", NameFormatting.ProperCase(applicant.Name?.Trim() ?? string.Empty));
+        cmd.Parameters.AddWithValue("$src", applicant.Source ?? "Host");
+        cmd.Parameters.AddWithValue("$elig", applicant.IsEligible ? 1 : 0);
+        cmd.Parameters.AddWithValue("$won", applicant.HasWon ? 1 : 0);
+        cmd.Parameters.AddWithValue("$id", applicant.Id);
+        cmd.ExecuteNonQuery();
+    }
+
+    public bool DeleteApplicant(long id)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM ContestantApplicants WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$id", id);
+        return cmd.ExecuteNonQuery() > 0;
+    }
+
+    public void ClearApplicants(bool drawnWinnersOnly = false)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = drawnWinnersOnly
+            ? "DELETE FROM ContestantApplicants WHERE HasWon = 1;"
+            : "DELETE FROM ContestantApplicants;";
         cmd.ExecuteNonQuery();
     }
 

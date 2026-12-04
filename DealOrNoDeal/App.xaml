@@ -1,4 +1,4 @@
-<!-- Edited on Nov 30, 2026 @ 23:30:00 -> Configure FluentUI dark theme, shared DarkVenueButtons style, DealLogo resource, and MVVM View DataTemplates -->
+<!-- Edited on Dec 4, 2026 @ 12:38:00 -> Register ContestantDrawViewModel -> ContestantDrawView DataTemplate -->
 <Application x:Class="DealOrNoDeal.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -19,6 +19,9 @@
             <!-- MVVM ViewModel -> View DataTemplates -->
             <DataTemplate DataType="{x:Type vm:GameHostViewModel}">
                 <views:GameHostView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ContestantDrawViewModel}">
+                <views:ContestantDrawView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:PrizeBoardEditorViewModel}">
                 <views:PrizeBoardEditorView />

@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:55:00 -> Multi-monitor projection, Monitor Identification overlay, Miracast, Chromecast, and Smart TV WebCast manager
+// Edited on Dec 4, 2026 @ 13:04:00 -> Add GenerateQrCodeDataUri and secondary-monitor auto-open helper for Phone Sign-Up Audience announcement
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -39,6 +39,7 @@ public sealed class DealDisplayManager : IDisposable
     public bool IsChromecastActive => _activeChromecast != null;
     public string? ActiveChromecastName => _activeChromecast?.Name;
     public string WebCastBoardUrl => _webCastServer.BoardUrl;
+    public string WebCastApplyUrl => _webCastServer.ApplyUrl;
     public string WebCastMjpegUrl => _webCastServer.MjpegUrl;
 
     public DealDisplayManager(AudienceDisplayViewModel audienceVm)
@@ -56,6 +57,13 @@ public sealed class DealDisplayManager : IDisposable
         _webCastServer = new DealWebCastServer(BuildPayloadOnUiThread, renderer);
 
         MonitorEnumerator.MonitorsChanged += OnSystemMonitorsChanged;
+    }
+
+    public void SetApplicantCallbacks(
+        Func<ApplicantPortalInfo> infoProvider,
+        Func<string, ApplicantSubmitResult> submitHandler)
+    {
+        _webCastServer.SetApplicantCallbacks(infoProvider, submitHandler);
     }
 
     public List<DisplayMonitorItem> GetMonitors(IEnumerable<string>? selectedDeviceNames = null, bool forceRefresh = false)
@@ -343,14 +351,10 @@ public sealed class DealDisplayManager : IDisposable
 
     public static BitmapImage? GenerateQrCodeImage(string url)
     {
-        if (string.IsNullOrWhiteSpace(url)) return null;
+        byte[]? pngBytes = GenerateQrCodePngBytes(url);
+        if (pngBytes == null) return null;
         try
         {
-            using var qrGen = new QRCodeGenerator();
-            using var data = qrGen.CreateQrCode(url, QRCodeGenerator.ECCLevel.Q);
-            using var pngQr = new PngByteQRCode(data);
-            byte[] pngBytes = pngQr.GetGraphic(10);
-
             using var ms = new MemoryStream(pngBytes);
             var bmp = new BitmapImage();
             bmp.BeginInit();
@@ -364,6 +368,39 @@ public sealed class DealDisplayManager : IDisposable
         {
             return null;
         }
+    }
+
+    public static string GenerateQrCodeDataUri(string url)
+    {
+        byte[]? pngBytes = GenerateQrCodePngBytes(url);
+        return pngBytes != null ? $"data:image/png;base64,{Convert.ToBase64String(pngBytes)}" : string.Empty;
+    }
+
+    private static byte[]? GenerateQrCodePngBytes(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        try
+        {
+            using var qrGen = new QRCodeGenerator();
+            using var data = qrGen.CreateQrCode(url, QRCodeGenerator.ECCLevel.Q);
+            using var pngQr = new PngByteQRCode(data);
+            return pngQr.GetGraphic(10);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Ensures at least one Audience Display window is open when secondary monitors exist so starting
+    /// the Phone Sign-Up Server immediately displays the QR code & instructions on the Audience screen.
+    /// </summary>
+    public int EnsureAudienceOpenIfSecondaryMonitorExists(IEnumerable<string>? preferredDeviceNames)
+    {
+        if (HasActiveLocalDisplays) return ActiveLocalDisplayCount;
+        if (Screen.AllScreens.Length <= 1) return 0;
+        return OpenSelectedMonitors(preferredDeviceNames ?? []);
     }
 
     // The view model's collections are mutated on the UI thread; read them there to avoid torn state.

@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 09:45:00 -> Add ProveoutOffer game phase and audience scene mode for "What If?" Banker offers
+// Edited on Dec 4, 2026 @ 12:33:00 -> Add ContestantDraw audience scene mode for live Bourbon Barrel contestant shuffle & phone sign-up display
 namespace DealOrNoDeal.Models;
 
 public enum GamePhase
@@ -24,7 +24,8 @@ public enum AudienceSceneMode
     BankerOffer = 4,
     FinalResult = 5,
     Blackout = 6,
-    ProveoutOffer = 7
+    ProveoutOffer = 7,
+    ContestantDraw = 8
 }
 
 public enum BankerPersonality

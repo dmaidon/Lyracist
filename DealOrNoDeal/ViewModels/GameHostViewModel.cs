@@ -1,4 +1,4 @@
-// Edited on Dec 2, 2026 @ 11:36:00 -> Always sync _engine.VenueName in ApplySettings so changing or clearing Venue Name in Settings updates Audience and Pre-Game screens immediately
+// Edited on Dec 4, 2026 @ 12:38:00 -> Add IsSceneDraw property for ContestantDraw TV scene button on GameHostView
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -49,6 +49,7 @@ public partial class GameHostViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSceneAuto))]
     [NotifyPropertyChangedFor(nameof(IsSceneTitle))]
+    [NotifyPropertyChangedFor(nameof(IsSceneDraw))]
     [NotifyPropertyChangedFor(nameof(IsSceneBoard))]
     [NotifyPropertyChangedFor(nameof(IsSceneRinging))]
     [NotifyPropertyChangedFor(nameof(IsSceneOffer))]
@@ -58,6 +59,7 @@ public partial class GameHostViewModel : ObservableObject
 
     public bool IsSceneAuto => SelectedSceneOverride == AudienceSceneMode.Auto;
     public bool IsSceneTitle => SelectedSceneOverride == AudienceSceneMode.TitleScreen;
+    public bool IsSceneDraw => SelectedSceneOverride == AudienceSceneMode.ContestantDraw;
     public bool IsSceneBoard => SelectedSceneOverride == AudienceSceneMode.GameBoard;
     public bool IsSceneRinging => SelectedSceneOverride == AudienceSceneMode.BankerCalling;
     public bool IsSceneOffer => SelectedSceneOverride == AudienceSceneMode.BankerOffer;

@@ -1,4 +1,4 @@
-// Edited on Dec 3, 2026 @ 11:28:00 -> Wire Check for Updates command, status text, and update settings into SettingsViewModel and AboutViewModel
+// Edited on Dec 4, 2026 @ 13:06:00 -> Add AllowPhoneSignIn to SettingsViewModel for integrated Pre-Game Announcement QR & phone login instructions
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -30,6 +30,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _showPreGameTopPrize;
     [ObservableProperty] private bool _showPreGameHosts;
     [ObservableProperty] private bool _showPreGameVenue;
+    [ObservableProperty] private bool _allowPhoneSignIn;
     [ObservableProperty] private int _bankerPersonalityIndex;
     [ObservableProperty] private bool _suspenseRevealMode;
     [ObservableProperty] private bool _allowSwapAtFinalTwo;
@@ -73,6 +74,7 @@ public partial class SettingsViewModel : ObservableObject
         _showPreGameTopPrize = settings.ShowPreGameTopPrize;
         _showPreGameHosts = settings.ShowPreGameHosts;
         _showPreGameVenue = settings.ShowPreGameVenue;
+        _allowPhoneSignIn = settings.AllowPhoneSignIn;
         _bankerPersonalityIndex = (int)settings.BankerPersonality;
         _suspenseRevealMode = settings.SuspenseRevealMode;
         _allowSwapAtFinalTwo = settings.AllowSwapAtFinalTwo;
@@ -103,6 +105,7 @@ public partial class SettingsViewModel : ObservableObject
         _settings.ShowPreGameTopPrize = ShowPreGameTopPrize;
         _settings.ShowPreGameHosts = ShowPreGameHosts;
         _settings.ShowPreGameVenue = ShowPreGameVenue;
+        _settings.AllowPhoneSignIn = AllowPhoneSignIn;
         _settings.BankerPersonality = (BankerPersonality)Math.Clamp(BankerPersonalityIndex, 0, 3);
         _settings.SuspenseRevealMode = SuspenseRevealMode;
         _settings.AllowSwapAtFinalTwo = AllowSwapAtFinalTwo;
@@ -164,9 +167,10 @@ public partial class HelpViewModel : ObservableObject
             Content =
                 "1. Connect Your Audience Display:\n" +
                 "   • Click '📺 Audience Screen' in the top bar (or open the '📺 Monitors & Casting' tab) to project the 16:9 Bourbon Barrel board to any secondary monitor, projector, Chromecast, Miracast display, or Smart TV browser.\n\n" +
-                "2. Pick a Prize Board & Start a Game:\n" +
-                "   • Select any saved dollar board (e.g., Classic $1M TV Show, Bar & Pub Night $100, or Quick 16-Barrel Blitz) in the '🎮 Game Host' tab.\n" +
-                "   • Enter the Contestant's Name (auto-capitalizes properly while preserving names like McLamb, DeaR, and O'Neal) and click '🚀 New Game'.\n\n" +
+                "2. Pick or Draw Your Contestant & Start a Game:\n" +
+                "   • Open '🎟️ Contestants' to enter applicant names manually or start the Phone Sign-Up Portal so guests scan a QR code on their phones, then click '🎲 SHUFFLE & DRAW WINNER' and '🚀 Send Winner to Game'!\n" +
+                "   • Select any saved dollar board (e.g., Classic $1M TV Show, Venue Jackpot $1,000, Bar & Pub Night $100, or Quick 16-Barrel Blitz) in the '🎮 Game Host' tab.\n" +
+                "   • Enter or confirm the Contestant's Name (auto-capitalizes properly while preserving names like McLamb, DeaR, and O'Neal) and click '🚀 New Game'.\n\n" +
                 "3. Run the Show:\n" +
                 "   • Step 1: Click the Bourbon Barrel the contestant picks as their Personal Barrel.\n" +
                 "   • Step 2: Click barrels to open each round — each barrel plays a 4-second animated oak barrel-head opening sequence with synchronized SFX! (Optionally check '🎭 2-Step Suspense' to spotlight first, then click again or press REVEAL BARREL.)\n" +
@@ -227,6 +231,18 @@ public partial class HelpViewModel : ObservableObject
                 "• Resume Mid-Game: Open '🗂️ History & Saves', pick any In-Progress game, and click '▶ Resume / Load Game' to pick up on the exact round, barrels, and offers where you left off.\n\n" +
                 "• Beat The Banker Stats & CSV Export: Review every completed game's contestant, payout, highest Banker offer, play-by-play log, and export everything to CSV for venue accounting.\n\n" +
                 "• Automatic Software Updates (maidonww.com): Deal or No Deal checks maidonww.com quietly on startup (failing silently if the venue has no internet) and lets you check anytime from Settings or the About tab. When a newer Package Version is published, you can view What's New and perform a 1-click SHA-256-verified silent upgrade while keeping all prize boards, saved games, and settings intact."
+        });
+
+        HelpTopics.Add(new HelpTopic
+        {
+            Title = "6. Contestant Draw & Phone QR Sign-Ups",
+            AccentColor = "#F97316",
+            Summary = "Let guests enter from their phones or add names manually, then randomly draw tonight's player on the big screen.",
+            Content =
+                "• Host Entry, Bulk Paste & 25-Name Test Generator: Open the '🎟️ Contestants' tab to type applicant names one-by-one (press Enter), click '📋 Bulk' to paste a list of names, or click '🧪 Add 25 Test Names' to populate 25 realistic random names for testing. All entries persist in SQLite (Data\\dealornodeal.db).\n\n" +
+                "• Smartphone QR Sign-Up Portal (/apply): Click '📡 Start Phone Sign-Up Server' to generate a scannable QR code for http://<your-ip>:8088/apply. Guests on the venue Wi-Fi scan the code with their phone camera and drop their name straight into the Bourbon Barrel! Duplicate submissions are filtered automatically, and you can uncheck '🔓 Accepting New Phone Sign-Ups' anytime before drawing.\n\n" +
+                "• 5–10 Second 'Computer Thinking' Audience Light Show: Check '📺 Show Join QR Code on Audience Screens' to display the scannable QR code on the Pre-Game & Contestant Draw TV screens. When ready, click '🎲 SHUFFLE & DRAW WINNER' — for a randomized 5–10 seconds, Audience Monitors and Smart TVs display flashing marquee chase lights, tumbling oak barrels, a 3-slot rolling name drum, bouncing 8-channel analyzer bars, and live RNG telemetry before locking onto a cryptographically random winner!\n\n" +
+                "• 1-Click Send to Game & Redraw: Click '🚀 Send Winner to Game & Open Host Console' to load the winner's name into the Host Console (marking them drawn so future rounds draw from the remaining players), or click '🔄 No-Show — Draw Again' if they stepped away."
         });
 
         SelectedTopic = HelpTopics[0];
@@ -291,6 +307,7 @@ public partial class MainViewModel : ObservableObject
     private readonly DealSettings _settings;
 
     public GameHostViewModel GameHostVM { get; }
+    public ContestantDrawViewModel ContestantDrawVM { get; }
     public PrizeBoardEditorViewModel PrizeBoardVM { get; }
     public DisplayCastViewModel DisplayCastVM { get; }
     public HistoryViewModel HistoryVM { get; }
@@ -314,6 +331,9 @@ public partial class MainViewModel : ObservableObject
     private bool _isHostTabActive = true;
 
     [ObservableProperty]
+    private bool _isContestantsTabActive;
+
+    [ObservableProperty]
     private bool _isPrizeTabActive;
 
     [ObservableProperty]
@@ -335,6 +355,7 @@ public partial class MainViewModel : ObservableObject
         DealDisplayManager displayManager,
         DealSettings settings,
         GameHostViewModel gameHostVM,
+        ContestantDrawViewModel contestantDrawVM,
         PrizeBoardEditorViewModel prizeBoardVM,
         DisplayCastViewModel displayCastVM,
         HistoryViewModel historyVM,
@@ -345,6 +366,7 @@ public partial class MainViewModel : ObservableObject
         _displayManager = displayManager;
         _settings = settings;
         GameHostVM = gameHostVM;
+        ContestantDrawVM = contestantDrawVM;
         PrizeBoardVM = prizeBoardVM;
         DisplayCastVM = displayCastVM;
         HistoryVM = historyVM;
@@ -391,6 +413,16 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public void NavigateToContestants()
+    {
+        ClearActiveTabs();
+        IsContestantsTabActive = true;
+        ActiveTabTitle = "Contestant Draw & Phone Sign-Up Portal";
+        ContestantDrawVM.RefreshServerState();
+        CurrentView = ContestantDrawVM;
+    }
+
+    [RelayCommand]
     private void NavigateToPrizes()
     {
         ClearActiveTabs();
@@ -425,6 +457,7 @@ public partial class MainViewModel : ObservableObject
         ClearActiveTabs();
         IsSettingsTabActive = true;
         ActiveTabTitle = "DJ, Venue & Game Settings";
+        SettingsVM.AllowPhoneSignIn = _settings.AllowPhoneSignIn;
         CurrentView = SettingsVM;
     }
 
@@ -449,6 +482,7 @@ public partial class MainViewModel : ObservableObject
     private void ClearActiveTabs()
     {
         IsHostTabActive = false;
+        IsContestantsTabActive = false;
         IsPrizeTabActive = false;
         IsDisplayTabActive = false;
         IsHistoryTabActive = false;

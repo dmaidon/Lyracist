@@ -1,8 +1,9 @@
-// Edited on Dec 2, 2026 @ 11:36:00 -> Prioritize current settings.VenueName over stale engine.VenueName so Venue Name updates immediately on Pre-Game Banner and Audience header
+// Edited on Dec 4, 2026 @ 13:04:00 -> Integrate Phone Sign-Up QR code, data URI, and step-by-step login instructions into Pre-Game Announcement Banner
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DealOrNoDeal.Models;
 using DealOrNoDeal.Services;
@@ -128,6 +129,99 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isBlackoutVisible;
+
+    [ObservableProperty]
+    private bool _isContestantDrawVisible;
+
+    [ObservableProperty]
+    private bool _isDrawSpinning;
+
+    [ObservableProperty]
+    private bool _isDrawWinnerSelected;
+
+    [ObservableProperty]
+    private string _drawStatusBadge = "🎟️ CONTESTANT DRAW";
+
+    [ObservableProperty]
+    private string _drawPrevName = string.Empty;
+
+    [ObservableProperty]
+    private string _drawCurrentName = "SCAN TO ENTER!";
+
+    [ObservableProperty]
+    private string _drawNextName = string.Empty;
+
+    [ObservableProperty]
+    private string _drawSubtitle = string.Empty;
+
+    [ObservableProperty]
+    private string _drawThinkingPhaseText = string.Empty;
+
+    [ObservableProperty]
+    private string _drawTelemetryText = string.Empty;
+
+    [ObservableProperty]
+    private double _drawProgressPercent;
+
+    [ObservableProperty]
+    private bool _drawChasePhase;
+
+    [ObservableProperty]
+    private bool _drawChasePhaseInverse = true;
+
+    [ObservableProperty]
+    private string _drawAccentHex = "#F59E0B";
+
+    [ObservableProperty]
+    private double _drawBarrelTiltAngle;
+
+    [ObservableProperty]
+    private double _drawBar1 = 18;
+
+    [ObservableProperty]
+    private double _drawBar2 = 34;
+
+    [ObservableProperty]
+    private double _drawBar3 = 52;
+
+    [ObservableProperty]
+    private double _drawBar4 = 28;
+
+    [ObservableProperty]
+    private double _drawBar5 = 60;
+
+    [ObservableProperty]
+    private double _drawBar6 = 40;
+
+    [ObservableProperty]
+    private double _drawBar7 = 24;
+
+    [ObservableProperty]
+    private double _drawBar8 = 46;
+
+    [ObservableProperty]
+    private int _drawApplicantCount;
+
+    [ObservableProperty]
+    private string _joinApplyUrl = string.Empty;
+
+    [ObservableProperty]
+    private string _joinQrDataUri = string.Empty;
+
+    [ObservableProperty]
+    private BitmapImage? _joinQrImage;
+
+    [ObservableProperty]
+    private bool _showJoinQrCard;
+
+    [ObservableProperty]
+    private bool _showSymmetricRightBarrel = true;
+
+    [ObservableProperty]
+    private bool _showDrawQrCard;
+
+    [ObservableProperty]
+    private string _drawEntriesBadgeText = "0 PLAYERS IN THE BARREL";
 
     [ObservableProperty]
     private bool _isStagedBannerVisible;
@@ -551,12 +645,114 @@ public partial class AudienceDisplayViewModel : ObservableObject
             };
 
         IsTitleScreenVisible = EffectiveScene == AudienceSceneMode.TitleScreen;
+        IsContestantDrawVisible = EffectiveScene == AudienceSceneMode.ContestantDraw;
         IsBankerCallingVisible = EffectiveScene == AudienceSceneMode.BankerCalling;
         IsBankerOfferVisible = EffectiveScene == AudienceSceneMode.BankerOffer;
         IsProveoutOfferVisible = EffectiveScene == AudienceSceneMode.ProveoutOffer;
         IsFinalTwoVisible = EffectiveScene == AudienceSceneMode.GameBoard && engine.Phase == GamePhase.FinalTwoDecision;
         IsFinalResultVisible = EffectiveScene == AudienceSceneMode.FinalResult;
         IsBlackoutVisible = EffectiveScene == AudienceSceneMode.Blackout;
+        RefreshJoinQrVisibility();
+    }
+
+    public void UpdateJoinPortalState(bool showQr, string applyUrl, BitmapImage? qrImage, int eligibleCount, string qrDataUri = "")
+    {
+        DrawApplicantCount = eligibleCount;
+        DrawEntriesBadgeText = eligibleCount == 1
+            ? "🥃 1 PLAYER IN THE BARREL"
+            : $"🥃 {eligibleCount} PLAYERS IN THE BARREL";
+        JoinApplyUrl = showQr ? (applyUrl ?? string.Empty) : string.Empty;
+        JoinQrImage = showQr ? qrImage : null;
+        JoinQrDataUri = showQr ? (qrDataUri ?? string.Empty) : string.Empty;
+        if (!IsDrawSpinning && !IsDrawWinnerSelected)
+        {
+            DrawStatusBadge = "🎟️ CONTESTANT DRAW";
+            DrawPrevName = string.Empty;
+            DrawCurrentName = eligibleCount > 0
+                ? $"{eligibleCount} {(eligibleCount == 1 ? "PLAYER" : "PLAYERS")} IN THE BARREL"
+                : "SCAN TO ENTER!";
+            DrawNextName = string.Empty;
+            DrawThinkingPhaseText = "BOURBON BARREL SELECTION COMPUTER  •  STANDBY";
+            DrawTelemetryText = eligibleCount > 0 ? $"POOL READY: {eligibleCount} VERIFIED ENTRIES" : "WAITING FOR CONTESTANT ENTRIES";
+            DrawProgressPercent = 0;
+            DrawBarrelTiltAngle = 0;
+            DrawAccentHex = "#F59E0B";
+            DrawSubtitle = showQr && !string.IsNullOrWhiteSpace(applyUrl)
+                ? $"Scan the QR code or visit {applyUrl} on your phone to enter!"
+                : "Give your name to the host to drop your ticket in the Bourbon Barrel!";
+        }
+        RefreshJoinQrVisibility();
+    }
+
+    private static readonly string[] ThinkingPalette = ["#FDE047", "#38BDF8", "#F97316", "#A78BFA", "#EC4899", "#22D3EE"];
+
+    public void UpdateContestantDrawFrame(
+        bool isSpinning,
+        bool isWinnerSelected,
+        string displayName,
+        string subtitle,
+        int eligibleCount,
+        string prevName = "",
+        string nextName = "",
+        double progressPercent = 0,
+        string phaseText = "",
+        string telemetryText = "",
+        int tickIndex = 0)
+    {
+        IsDrawSpinning = isSpinning;
+        IsDrawWinnerSelected = isWinnerSelected;
+        DrawApplicantCount = eligibleCount;
+        DrawPrevName = isSpinning ? prevName : string.Empty;
+        DrawCurrentName = displayName;
+        DrawNextName = isSpinning ? nextName : string.Empty;
+        DrawSubtitle = subtitle;
+        DrawProgressPercent = isWinnerSelected ? 100.0 : Math.Clamp(progressPercent, 0.0, 100.0);
+        DrawThinkingPhaseText = phaseText;
+        DrawTelemetryText = telemetryText;
+
+        if (isSpinning)
+        {
+            DrawStatusBadge = "🤖 COMPUTER ANALYZING & SHUFFLING BARREL...";
+            DrawChasePhase = (tickIndex % 2) == 0;
+            DrawChasePhaseInverse = !DrawChasePhase;
+            DrawAccentHex = ThinkingPalette[Math.Abs(tickIndex) % ThinkingPalette.Length];
+            DrawBarrelTiltAngle = (tickIndex % 2 == 0 ? 1 : -1) * (10.0 + (tickIndex % 3) * 4.0);
+
+            // Dynamic 8-channel analyzer bar heights
+            DrawBar1 = 18 + ((tickIndex * 23) % 52);
+            DrawBar2 = 18 + ((tickIndex * 37 + 11) % 52);
+            DrawBar3 = 18 + ((tickIndex * 19 + 29) % 52);
+            DrawBar4 = 18 + ((tickIndex * 43 + 7) % 52);
+            DrawBar5 = 18 + ((tickIndex * 31 + 17) % 52);
+            DrawBar6 = 18 + ((tickIndex * 29 + 3) % 52);
+            DrawBar7 = 18 + ((tickIndex * 41 + 23) % 52);
+            DrawBar8 = 18 + ((tickIndex * 17 + 31) % 52);
+        }
+        else if (isWinnerSelected)
+        {
+            DrawStatusBadge = "🏆 TARGET LOCKED — NEXT CONTESTANT!";
+            DrawChasePhase = true;
+            DrawChasePhaseInverse = true;
+            DrawAccentHex = "#34D399";
+            DrawBarrelTiltAngle = 0;
+            DrawBar1 = DrawBar2 = DrawBar3 = DrawBar4 = DrawBar5 = DrawBar6 = DrawBar7 = DrawBar8 = 64;
+        }
+        else
+        {
+            DrawStatusBadge = "🎟️ CONTESTANT DRAW";
+            DrawAccentHex = "#F59E0B";
+            DrawBarrelTiltAngle = 0;
+        }
+
+        RefreshJoinQrVisibility();
+    }
+
+    private void RefreshJoinQrVisibility()
+    {
+        bool hasQr = !string.IsNullOrWhiteSpace(JoinApplyUrl) && (JoinQrImage != null || !string.IsNullOrWhiteSpace(JoinQrDataUri));
+        ShowJoinQrCard = hasQr;
+        ShowSymmetricRightBarrel = !hasQr;
+        ShowDrawQrCard = hasQr && !IsDrawSpinning && !IsDrawWinnerSelected;
     }
 
     public AudienceBroadcastPayload ToBroadcastPayload()
@@ -594,6 +790,19 @@ public partial class AudienceDisplayViewModel : ObservableObject
             RevealIsHighTier = RevealIsHighTier,
             RevealIsContestantCase = RevealIsContestantCase,
             RevealBackdropOpacity = RevealBackdropOpacity,
+            IsDrawSpinning = IsDrawSpinning,
+            IsDrawWinnerSelected = IsDrawWinnerSelected,
+            DrawPrevName = DrawPrevName,
+            DrawCurrentName = DrawCurrentName,
+            DrawNextName = DrawNextName,
+            DrawSubtitle = DrawSubtitle,
+            DrawThinkingPhaseText = DrawThinkingPhaseText,
+            DrawTelemetryText = DrawTelemetryText,
+            DrawProgressPercent = DrawProgressPercent,
+            DrawAccentHex = DrawAccentHex,
+            DrawApplicantCount = DrawApplicantCount,
+            JoinApplyUrl = JoinApplyUrl,
+            JoinQrDataUri = JoinQrDataUri,
             LowSlots = LowSlots.Select(s => new BroadcastSlotDto
             {
                 DisplayText = s.DisplayText,

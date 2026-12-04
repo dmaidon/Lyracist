@@ -1,4 +1,5 @@
-// Edited on Dec 2, 2026 @ 11:17:00 -> Default WebCast Pre-Game Top Prize label fallback to TOP PRIZE
+// Edited on Dec 4, 2026 @ 13:06:00 -> Incorporate Phone Sign-Up QR code & 1-2-3 login instructions into Smart TV TitleScreen when Phone Sign-In is active
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -16,8 +17,14 @@ namespace DealOrNoDeal.Services;
 public sealed class DealWebCastServer : IDisposable
 {
     private const string MjpegBoundary = "dondframe";
+    private static readonly JsonSerializerOptions WebJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
     private readonly Func<AudienceBroadcastPayload> _stateProvider;
     private readonly IRotationRenderer? _captureRenderer;
+    private Func<ApplicantPortalInfo>? _applicantInfoProvider;
+    private Func<string, ApplicantSubmitResult>? _applicantSubmitHandler;
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
 
@@ -30,6 +37,15 @@ public sealed class DealWebCastServer : IDisposable
         {
             string ip = LocalNetworkHelper.GetLocalIPv4();
             return $"http://{ip}:{Port}/board";
+        }
+    }
+
+    public string ApplyUrl
+    {
+        get
+        {
+            string ip = LocalNetworkHelper.GetLocalIPv4();
+            return $"http://{ip}:{Port}/apply";
         }
     }
 
@@ -46,6 +62,14 @@ public sealed class DealWebCastServer : IDisposable
     {
         _stateProvider = stateProvider ?? throw new ArgumentNullException(nameof(stateProvider));
         _captureRenderer = captureRenderer;
+    }
+
+    public void SetApplicantCallbacks(
+        Func<ApplicantPortalInfo> infoProvider,
+        Func<string, ApplicantSubmitResult> submitHandler)
+    {
+        _applicantInfoProvider = infoProvider;
+        _applicantSubmitHandler = submitHandler;
     }
 
     public bool Start(int port)
@@ -121,17 +145,61 @@ public sealed class DealWebCastServer : IDisposable
                 client.NoDelay = true;
                 await using var stream = client.GetStream();
 
-                string? requestLine = await ReadRequestLineAsync(stream, ct);
-                if (string.IsNullOrWhiteSpace(requestLine)) return;
+                var req = await ReadHttpRequestAsync(stream, ct);
+                if (req == null) return;
 
-                string[] parts = requestLine.Split(' ');
-                string path = parts.Length >= 2 ? parts[1].Split('?')[0].ToLowerInvariant() : "/";
+                string method = req.Value.Method;
+                string path = req.Value.Path;
 
-                if (path == "/api/state")
+                if (method == "OPTIONS")
+                {
+                    await WriteOptionsResponseAsync(stream, ct);
+                }
+                else if (path == "/api/state")
                 {
                     var payload = _stateProvider();
                     byte[] body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload));
                     await WriteResponseAsync(stream, "application/json; charset=utf-8", body, ct);
+                }
+                else if (path == "/api/apply-info")
+                {
+                    var info = _applicantInfoProvider?.Invoke() ?? new ApplicantPortalInfo { IsOpen = false };
+                    byte[] body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(info));
+                    await WriteResponseAsync(stream, "application/json; charset=utf-8", body, ct);
+                }
+                else if (path == "/api/apply" && method == "POST")
+                {
+                    ApplicantSubmitResult res;
+                    if (_applicantSubmitHandler == null)
+                    {
+                        res = new ApplicantSubmitResult { Ok = false, Message = "Contestant sign-ups are not active right now." };
+                    }
+                    else
+                    {
+                        string submittedName = string.Empty;
+                        try
+                        {
+                            using var doc = JsonDocument.Parse(req.Value.Body);
+                            if (doc.RootElement.TryGetProperty("name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String)
+                            {
+                                submittedName = nameProp.GetString() ?? string.Empty;
+                            }
+                        }
+                        catch
+                        {
+                            submittedName = string.Empty;
+                        }
+
+                        res = _applicantSubmitHandler(submittedName);
+                    }
+
+                    byte[] body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(res));
+                    await WriteResponseAsync(stream, "application/json; charset=utf-8", body, ct);
+                }
+                else if (path is "/apply" or "/join" or "/signup")
+                {
+                    byte[] html = Encoding.UTF8.GetBytes(ApplyHtml);
+                    await WriteResponseAsync(stream, "text/html; charset=utf-8", html, ct);
                 }
                 else if (path is "/mjpeg" or "/rotation")
                 {
@@ -189,28 +257,77 @@ public sealed class DealWebCastServer : IDisposable
         }
     }
 
-    private static async Task<string?> ReadRequestLineAsync(NetworkStream stream, CancellationToken ct)
+    private static async Task<(string Method, string Path, string Body)?> ReadHttpRequestAsync(NetworkStream stream, CancellationToken ct)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
 
-        byte[] buffer = new byte[4096];
+        byte[] buffer = new byte[12288];
         int total = 0;
+        int headerEndByteIdx = -1;
+        int contentLength = 0;
+        string method = "GET";
+        string path = "/";
+
         while (total < buffer.Length)
         {
             int read = await stream.ReadAsync(buffer.AsMemory(total, buffer.Length - total), timeoutCts.Token);
-            if (read <= 0) return null;
+            if (read <= 0) break;
             total += read;
 
-            string text = Encoding.ASCII.GetString(buffer, 0, total);
-            int headerEnd = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
-            if (headerEnd >= 0)
+            if (headerEndByteIdx < 0)
             {
-                int firstLineEnd = text.IndexOf("\r\n", StringComparison.Ordinal);
-                return firstLineEnd > 0 ? text[..firstLineEnd] : text;
+                for (int i = 0; i <= total - 4; i++)
+                {
+                    if (buffer[i] == '\r' && buffer[i + 1] == '\n' && buffer[i + 2] == '\r' && buffer[i + 3] == '\n')
+                    {
+                        headerEndByteIdx = i + 4;
+                        string headerText = Encoding.ASCII.GetString(buffer, 0, i);
+                        string[] lines = headerText.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+                        if (lines.Length == 0) return null;
+
+                        string[] reqParts = lines[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                        if (reqParts.Length >= 1) method = reqParts[0].ToUpperInvariant();
+                        if (reqParts.Length >= 2) path = reqParts[1].Split('?')[0].ToLowerInvariant();
+
+                        foreach (string line in lines.Skip(1))
+                        {
+                            if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string rawLen = line["Content-Length:".Length..].Trim();
+                                if (int.TryParse(rawLen, NumberStyles.Integer, CultureInfo.InvariantCulture, out int cl))
+                                {
+                                    contentLength = Math.Clamp(cl, 0, 8192);
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+
+            if (headerEndByteIdx >= 0 && total >= headerEndByteIdx + contentLength)
+            {
+                string body = contentLength > 0
+                    ? Encoding.UTF8.GetString(buffer, headerEndByteIdx, contentLength)
+                    : string.Empty;
+                return (method, path, body);
             }
         }
+
         return null;
+    }
+
+    private static async Task WriteOptionsResponseAsync(NetworkStream stream, CancellationToken ct)
+    {
+        const string headers =
+            "HTTP/1.1 204 No Content\r\n" +
+            "Access-Control-Allow-Origin: *\r\n" +
+            "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
+            "Access-Control-Allow-Headers: Content-Type\r\n" +
+            "Connection: close\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(headers), ct);
+        await stream.FlushAsync(ct);
     }
 
     private static async Task WriteResponseAsync(NetworkStream stream, string contentType, byte[] body, CancellationToken ct, string status = "200 OK")
@@ -296,9 +413,25 @@ public sealed class DealWebCastServer : IDisposable
   .pg-prize-amt { font-size: 8.6vh; font-weight: 900; color: #fff; text-shadow: 0 4px 16px rgba(0,0,0,0.55); line-height: 1.05; }
   .pg-host { margin-top: 2.4vh; padding: 1vh 2.6vw; border-radius: 999px; background: rgba(20,14,24,0.9); border: 2px solid #d97706; color: #fef08a; font-size: 2.5vh; font-weight: 800; letter-spacing: 1px; }
   .pg-promo { margin-top: 2vh; font-size: 2.15vh; font-weight: 600; color: #d6d3d1; max-width: 54vw; }
+  .pg-qr-card { width: 26vw; min-width: 310px; background: rgba(20,15,34,0.95); border: 3px solid #fde047; border-radius: 22px; padding: 2vh 1.6vw; box-shadow: 0 0 36px rgba(245,158,11,0.38); text-align: center; flex-shrink: 0; }
+  .pg-qr-img { width: 17vh; height: 17vh; background: #fff; padding: 8px; border-radius: 12px; image-rendering: pixelated; margin: 1.2vh auto; display: block; }
+  .pg-steps { text-align: left; font-size: 1.75vh; font-weight: 600; color: #f3f4f6; line-height: 1.45; margin: 1.2vh 0; }
+  .pg-steps div { margin-bottom: 0.6vh; }
+  .pg-count-pill { display: inline-block; padding: 0.6vh 1.4vw; border-radius: 999px; background: #064e3b; border: 2px solid #34d399; color: #a7f3d0; font-size: 1.8vh; font-weight: 900; }
   @media (max-width: 900px) { .pg-barrel { display: none; } .pg-center { max-width: 92vw; } }
   .pulse { animation: pulse 1.1s infinite ease-in-out; }
   @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  .chase-row { display: flex; gap: 2.2vw; justify-content: center; margin: 1.5vh 0; }
+  .bulb { width: 2vh; height: 2vh; border-radius: 50%; background: #fde047; box-shadow: 0 0 18px #f59e0b; animation: bulbFlash 0.36s infinite alternate; }
+  .bulb:nth-child(even) { background: #38bdf8; box-shadow: 0 0 18px #38bdf8; animation-delay: 0.18s; }
+  @keyframes bulbFlash { from { opacity: 0.22; transform: scale(0.82); } to { opacity: 1; transform: scale(1.15); } }
+  .eq-bars { display: flex; gap: 0.9vw; align-items: flex-end; justify-content: center; height: 6vh; margin-top: 2vh; }
+  .eq-bar { width: 1.8vw; border-radius: 5px; background: linear-gradient(180deg, #38bdf8, #f59e0b); animation: eqBounce 0.32s infinite ease-in-out alternate; }
+  .eq-bar:nth-child(2n) { animation-duration: 0.24s; background: linear-gradient(180deg, #fde047, #ec4899); }
+  .eq-bar:nth-child(3n) { animation-duration: 0.41s; background: linear-gradient(180deg, #34d399, #a78bfa); }
+  @keyframes eqBounce { from { height: 1.4vh; } to { height: 5.8vh; } }
+  .think-prog { width: min(64vw, 820px); height: 1.8vh; background: #1f1930; border: 2px solid #4c3e6e; border-radius: 999px; overflow: hidden; margin-top: 1.4vh; }
+  .think-prog-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #f59e0b, #fde047); transition: width 0.12s linear; }
   .reveal-ov { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(6,4,13,0.92); z-index: 80; perspective: 1400px; }
   .reveal-ov.show { display: flex; }
   .bc-stage { position: relative; width: min(64vw, 760px); height: min(44vh, 380px); animation: bcZoom 0.44s cubic-bezier(.17,.89,.32,1.25) forwards; }
@@ -385,7 +518,10 @@ async function poll() {
       const hostHtml = d.PreGameHostLine ? `<div class="pg-host">🎙️ ${esc(d.PreGameHostLine)}</div>` : '';
       const promoHtml = d.PreGamePromoMessage ? `<div class="pg-promo">${esc(d.PreGamePromoMessage)}</div>` : '';
       const barrelHtml = (num) => `<div class="pg-barrel"><div class="pg-barrel-crest"><div class="pg-barrel-crest-top">BOURBON BARREL</div><div class="pg-barrel-crest-main">${num}</div></div></div>`;
-      ov.innerHTML = `<div class="pg-wrap">${barrelHtml('🥃')}<div class="pg-center">${venueHtml}${editionHtml}<div class="pg-title-box"><div class="pg-title">${esc(d.WelcomeTitle || 'DEAL OR NO DEAL')}</div></div>${d.WelcomeSubtitle ? `<div class="pg-sub">${esc(d.WelcomeSubtitle)}</div>` : ''}${prizeHtml}${hostHtml}${promoHtml}</div>${barrelHtml('🥃')}</div>`;
+      const rightHtml = (d.JoinApplyUrl && d.JoinQrDataUri)
+        ? `<div class="pg-qr-card"><div style="font-size:2vh;font-weight:900;color:#fef08a;">📱 ENTER ON YOUR PHONE!</div><div style="font-size:1.5vh;font-weight:800;color:#38bdf8;margin-top:4px;">HOW TO JOIN THE CONTESTANT DRAW</div><img class="pg-qr-img" src="${esc(d.JoinQrDataUri)}" alt="QR"/><div style="font-size:1.75vh;font-weight:900;color:#7dd3fc;">${esc(d.JoinApplyUrl)}</div><div class="pg-steps"><div><b>1.</b> Connect phone to Venue Wi-Fi</div><div><b>2.</b> Scan QR code with your phone camera</div><div><b>3.</b> Enter your name &amp; tap <b>Drop My Name in the Barrel!</b></div></div><div class="pg-count-pill">🥃 ${d.DrawApplicantCount || 0} ${(d.DrawApplicantCount === 1) ? 'PLAYER' : 'PLAYERS'} IN THE BARREL</div></div>`
+        : barrelHtml('🥃');
+      ov.innerHTML = `<div class="pg-wrap">${barrelHtml('🥃')}<div class="pg-center">${venueHtml}${editionHtml}<div class="pg-title-box"><div class="pg-title">${esc(d.WelcomeTitle || 'DEAL OR NO DEAL')}</div></div>${d.WelcomeSubtitle ? `<div class="pg-sub">${esc(d.WelcomeSubtitle)}</div>` : ''}${prizeHtml}${hostHtml}${promoHtml}</div>${rightHtml}</div>`;
     } else if (d.EffectiveScene === 'BankerCalling') {
       ov.className = 'overlay show';
       ov.style.background = 'rgba(10,6,18,0.93)';
@@ -398,6 +534,23 @@ async function poll() {
       ov.className = 'overlay show';
       ov.style.background = 'rgba(11,8,22,0.94)';
       ov.innerHTML = `<div class="ov-badge" style="color:#c4b5fd;">PROVEOUT MODE</div><div class="ov-sub" style="color:#f59e0b;font-weight:900;">IF YOU HAD SAID 'NO DEAL', THEN YOUR OFFER WOULD HAVE BEEN</div><div class="ov-big">${esc(d.FormattedBankerOffer)}</div><div class="ov-sub">${esc(d.ProveoutDealTakenText || '')}</div><div class="ov-sub" style="margin-top:1.5vh;font-weight:900;color:${esc(d.ProveoutComparisonColor || '#fde047')};">${esc(d.ProveoutComparisonText || '')}</div>`;
+    } else if (d.EffectiveScene === 'ContestantDraw') {
+      ov.className = 'overlay show';
+      ov.style.background = 'radial-gradient(circle at 50% 38%, #3b1d09 0%, #160b18 58%, #060409 100%)';
+      const isWinner = !!d.IsDrawWinnerSelected;
+      const isSpin = !!d.IsDrawSpinning;
+      const accent = d.DrawAccentHex || (isWinner ? '#34d399' : '#f59e0b');
+      const badgeTxt = isWinner ? '🏆 TARGET LOCKED — NEXT CONTESTANT!' : (isSpin ? '🤖 COMPUTER ANALYZING & SHUFFLING BARREL...' : '🎟️ CONTESTANT DRAW');
+      const nameTxt = d.DrawCurrentName || (d.DrawApplicantCount > 0 ? `${d.DrawApplicantCount} ${d.DrawApplicantCount === 1 ? 'PLAYER' : 'PLAYERS'} IN THE BARREL` : 'SCAN TO ENTER!');
+      const subTxt = isWinner ? 'COME ON UP TO THE STAGE & PICK YOUR BOURBON BARREL!' : (d.DrawSubtitle || '');
+      const bulbs = '<div class="chase-row">' + '<div class="bulb"></div>'.repeat(12) + '</div>';
+      const prevRow = (isSpin && d.DrawPrevName) ? `<div style="font-size:2.8vh;font-weight:700;color:#64748b;opacity:0.6;margin-bottom:0.8vh;">${esc(d.DrawPrevName)}</div>` : '';
+      const nextRow = (isSpin && d.DrawNextName) ? `<div style="font-size:2.8vh;font-weight:700;color:#64748b;opacity:0.6;margin-top:0.8vh;">${esc(d.DrawNextName)}</div>` : '';
+      const phaseHtml = d.DrawThinkingPhaseText ? `<div style="font-size:2.2vh;font-weight:800;color:#38bdf8;margin-bottom:1.2vh;">${esc(d.DrawThinkingPhaseText)}</div>` : '';
+      const thinkMeter = isSpin ? `<div class="eq-bars">${'<div class="eq-bar"></div>'.repeat(8)}</div><div class="think-prog"><div class="think-prog-fill" style="width:${Math.min(100, Math.max(0, d.DrawProgressPercent || 0))}%;"></div></div><div style="font-family:Consolas,monospace;font-size:1.9vh;font-weight:700;color:#a5f3fc;margin-top:0.9vh;">${esc(d.DrawTelemetryText || '')}</div>` : '';
+      const urlHtml = (!isWinner && !isSpin && d.JoinApplyUrl) ? `<div class="pg-host" style="margin-top:2.5vh;">📱 Join on your phone: ${esc(d.JoinApplyUrl)}</div>` : '';
+      const boxBg = isWinner ? 'linear-gradient(135deg,#065f46,#047857)' : 'rgba(25,17,36,0.94)';
+      ov.innerHTML = `${isSpin || isWinner ? bulbs : ''}<div class="ov-badge" style="color:${esc(accent)};">${esc(badgeTxt)}</div>${phaseHtml}<div class="pg-title-box" style="border-color:${esc(accent)};background:${boxBg};margin:1vh 0;padding:2.2vh 5vw;min-width:62vw;">${prevRow}<div class="pg-title" style="font-size:7.8vh;">${esc(nameTxt)}</div>${nextRow}</div>${thinkMeter}${subTxt ? `<div class="ov-sub" style="margin-top:1.6vh;">${esc(subTxt)}</div>` : ''}${urlHtml}${isSpin || isWinner ? bulbs : ''}`;
     } else if (d.EffectiveScene === 'FinalResult') {
       ov.className = 'overlay show';
       ov.style.background = 'radial-gradient(circle at 50% 35%, #2e200a, #07060c 82%)';
@@ -445,6 +598,166 @@ poll();
 </body>
 </html>
 """;
+
+    private const string ApplyHtml = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Deal or No Deal — Enter Contestant Draw</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; background: radial-gradient(circle at 50% 18%, #361a09 0%, #140a06 58%, #070507 100%); color: #f9fafb; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  .wrap { max-width: 460px; margin: 0 auto; padding: 22px 18px 40px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .venue-pill { display: none; padding: 6px 16px; border-radius: 999px; background: rgba(120,53,15,0.5); border: 1.5px solid #f59e0b; color: #fde68a; font-size: 12px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; margin-bottom: 10px; }
+  .badge { font-size: 13px; font-weight: 900; letter-spacing: 2.5px; color: #fbbf24; margin-bottom: 10px; }
+  .marquee { width: 100%; border: 3px solid #f59e0b; border-radius: 18px; padding: 16px 14px; background: linear-gradient(180deg, rgba(41,19,7,0.94), rgba(17,9,7,0.96)); box-shadow: 0 0 28px rgba(245,158,11,0.28); }
+  .title { font-size: 30px; font-weight: 900; letter-spacing: 1px; color: #fde047; line-height: 1.08; }
+  .prize-card { margin-top: 14px; width: 100%; border-radius: 16px; padding: 12px 16px; background: linear-gradient(135deg, #b45309, #78350f); border: 2px solid #fde047; }
+  .prize-lbl { font-size: 11px; font-weight: 900; letter-spacing: 2.5px; color: #fef08a; }
+  .prize-amt { font-size: 36px; font-weight: 900; color: #fff; line-height: 1.1; }
+  .card { margin-top: 18px; width: 100%; background: rgba(20,18,31,0.95); border: 1.5px solid #352d4d; border-radius: 16px; padding: 20px 18px; }
+  .lbl { font-size: 14px; font-weight: 700; color: #e5e7eb; margin-bottom: 10px; display: block; text-align: left; }
+  input[type="text"] { width: 100%; padding: 14px 16px; font-size: 18px; font-weight: 700; border-radius: 12px; border: 2px solid #4b3f6b; background: #0e0c16; color: #fff; outline: none; }
+  input[type="text"]:focus { border-color: #f59e0b; }
+  .btn { margin-top: 14px; width: 100%; padding: 15px 18px; font-size: 18px; font-weight: 900; border-radius: 12px; border: 2px solid #fde047; background: linear-gradient(180deg, #f59e0b, #b45309); color: #111827; cursor: pointer; }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .msg { margin-top: 12px; font-size: 14px; font-weight: 700; line-height: 1.4; }
+  .msg.err { color: #fca5a5; }
+  .msg.ok { color: #6ee7b7; }
+  .done-box { display: none; padding: 18px 14px; border-radius: 14px; background: rgba(6,78,59,0.45); border: 2px solid #34d399; margin-top: 16px; width: 100%; }
+  .done-name { font-size: 24px; font-weight: 900; color: #fef08a; margin: 6px 0; }
+  .link-btn { margin-top: 12px; background: transparent; border: 1px solid #6ee7b7; color: #a7f3d0; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .closed-box { display: none; margin-top: 18px; width: 100%; padding: 18px; border-radius: 14px; background: rgba(127,29,29,0.45); border: 2px solid #f87171; color: #fecaca; font-weight: 700; font-size: 15px; }
+  .meta { margin-top: 16px; font-size: 13px; color: #9ca3af; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="venue-pill" id="venuePill"></div>
+  <div class="badge">🥃 BOURBON BARREL EDITION</div>
+  <div class="marquee">
+    <div class="title">DEAL OR NO DEAL</div>
+    <div style="font-size:13px;color:#d6d3d1;margin-top:4px;" id="hostText">Contestant Sign-Up</div>
+  </div>
+  <div class="prize-card" id="prizeCard">
+    <div class="prize-lbl">TOP PRIZE</div>
+    <div class="prize-amt" id="topPrizeText">$1,000</div>
+  </div>
+
+  <div class="closed-box" id="closedBox">🔒 Sign-ups are currently closed — watch the big screen for the Contestant Draw!</div>
+
+  <div class="card" id="formCard">
+    <label class="lbl" for="nameInput">Enter Your First &amp; Last Name</label>
+    <input type="text" id="nameInput" maxlength="60" placeholder="e.g., Sarah O'Neal" autocomplete="name" />
+    <button class="btn" id="submitBtn" onclick="submitEntry()">🎟️ Drop My Name in the Barrel!</button>
+    <div class="msg" id="statusMsg"></div>
+  </div>
+
+  <div class="done-box" id="doneBox">
+    <div style="font-size:28px;">🥃🎟️</div>
+    <div style="font-size:14px;font-weight:800;color:#6ee7b7;">YOU'RE IN THE BOURBON BARREL!</div>
+    <div class="done-name" id="confirmedName"></div>
+    <div style="font-size:13px;color:#e5e7eb;">Listen for the host and watch the screen when we shuffle &amp; draw the player!</div>
+    <button class="link-btn" onclick="resetForFriend()">+ Enter Another Person</button>
+  </div>
+
+  <div class="meta" id="poolCountText"></div>
+</div>
+<script>
+const savedKey = 'dond_entered_name';
+async function loadInfo() {
+  try {
+    const r = await fetch('/api/apply-info', { cache: 'no-store' });
+    if (!r.ok) return;
+    const info = await r.json();
+    if (info.VenueName) {
+      const vp = document.getElementById('venuePill');
+      vp.textContent = 'LIVE AT ' + info.VenueName;
+      vp.style.display = 'inline-block';
+    }
+    if (info.HostName) {
+      document.getElementById('hostText').textContent = 'Hosted by ' + info.HostName;
+    }
+    if (info.TopPrize) {
+      document.getElementById('topPrizeText').textContent = info.TopPrize;
+    }
+    document.getElementById('poolCountText').textContent =
+      info.ApplicantCount > 0 ? `${info.ApplicantCount} ${info.ApplicantCount === 1 ? 'entry' : 'entries'} in the barrel` : 'Be the first in the barrel!';
+
+    const saved = sessionStorage.getItem(savedKey);
+    if (!info.IsOpen) {
+      document.getElementById('closedBox').style.display = 'block';
+      document.getElementById('formCard').style.display = 'none';
+      document.getElementById('doneBox').style.display = saved ? 'block' : 'none';
+      if (saved) document.getElementById('confirmedName').textContent = saved;
+    } else {
+      document.getElementById('closedBox').style.display = 'none';
+      if (saved) {
+        document.getElementById('formCard').style.display = 'none';
+        document.getElementById('doneBox').style.display = 'block';
+        document.getElementById('confirmedName').textContent = saved;
+      } else {
+        document.getElementById('formCard').style.display = 'block';
+        document.getElementById('doneBox').style.display = 'none';
+      }
+    }
+  } catch (e) {}
+}
+
+async function submitEntry() {
+  const input = document.getElementById('nameInput');
+  const btn = document.getElementById('submitBtn');
+  const msg = document.getElementById('statusMsg');
+  const raw = (input.value || '').trim();
+  if (raw.length < 2) {
+    msg.className = 'msg err';
+    msg.textContent = 'Please enter your name (at least 2 characters).';
+    input.focus();
+    return;
+  }
+  btn.disabled = true;
+  msg.className = 'msg';
+  msg.textContent = 'Adding your ticket to the barrel...';
+  try {
+    const r = await fetch('/api/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: raw })
+    });
+    const res = await r.json();
+    if (res.Ok) {
+      sessionStorage.setItem(savedKey, res.FormattedName || raw);
+      input.value = '';
+      msg.textContent = '';
+      await loadInfo();
+    } else {
+      msg.className = 'msg err';
+      msg.textContent = res.Message || 'Unable to submit right now.';
+    }
+  } catch (e) {
+    msg.className = 'msg err';
+    msg.textContent = 'Connection error. Make sure you are on the venue Wi-Fi.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function resetForFriend() {
+  sessionStorage.removeItem(savedKey);
+  loadInfo();
+}
+
+document.getElementById('nameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitEntry();
+});
+loadInfo();
+setInterval(loadInfo, 4000);
+</script>
+</body>
+</html>
+""";
 }
 
 public class AudienceBroadcastPayload
@@ -480,6 +793,19 @@ public class AudienceBroadcastPayload
     public bool RevealIsHighTier { get; set; }
     public bool RevealIsContestantCase { get; set; }
     public double RevealBackdropOpacity { get; set; } = 0.55;
+    public bool IsDrawSpinning { get; set; }
+    public bool IsDrawWinnerSelected { get; set; }
+    public string DrawPrevName { get; set; } = string.Empty;
+    public string DrawCurrentName { get; set; } = string.Empty;
+    public string DrawNextName { get; set; } = string.Empty;
+    public string DrawSubtitle { get; set; } = string.Empty;
+    public string DrawThinkingPhaseText { get; set; } = string.Empty;
+    public string DrawTelemetryText { get; set; } = string.Empty;
+    public double DrawProgressPercent { get; set; }
+    public string DrawAccentHex { get; set; } = "#F59E0B";
+    public int DrawApplicantCount { get; set; }
+    public string JoinApplyUrl { get; set; } = string.Empty;
+    public string JoinQrDataUri { get; set; } = string.Empty;
     public List<BroadcastSlotDto> LowSlots { get; set; } = [];
     public List<BroadcastSlotDto> HighSlots { get; set; } = [];
     public List<BroadcastCaseDto> Cases { get; set; } = [];

@@ -1,4 +1,4 @@
-// Edited on Dec 3, 2026 @ 11:28:00 -> Wire automatic & manual maidonww.com software update checking, SHA-256 verification, and 1-click silent Inno Setup upgrade handoff
+// Edited on Dec 4, 2026 @ 12:39:00 -> Wire ContestantDrawViewModel for Contestants tab, mobile phone /apply sign-up portal, and Send Winner to Game
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
@@ -86,6 +86,22 @@ public partial class App : Application
             gameHostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, Notify, OnHistoryChanged, recovery);
             _gameHostVm = gameHostVm;
 
+            var contestantDrawVm = new ContestantDrawViewModel(
+                db,
+                displayManager,
+                audienceVm,
+                sound,
+                settings,
+                () => audienceVm.PreGameTopPrizeFormatted,
+                winnerName =>
+                {
+                    gameHostVm.ContestantName = winnerName;
+                    mainVm?.NavigateToHost();
+                },
+                scene => gameHostVm.SelectedSceneOverride = scene,
+                Notify,
+                () => gameHostVm.IsGameActive);
+
             var prizeBoardVm = new PrizeBoardEditorViewModel(
                 db,
                 Notify,
@@ -113,6 +129,7 @@ public partial class App : Application
                 updated =>
                 {
                     gameHostVm.ApplySettings(updated);
+                    contestantDrawVm.ApplySettings(updated);
                     sound.IsEnabled = updated.EnableSoundEffects;
                     sound.Volume = updated.SoundVolume;
                 },
@@ -126,6 +143,7 @@ public partial class App : Application
                 displayManager,
                 settings,
                 gameHostVm,
+                contestantDrawVm,
                 prizeBoardVm,
                 displayCastVm,
                 historyVm,

@@ -1,6 +1,10 @@
-// Edited on Dec 3, 2026 @ 11:31:00 -> Add unit tests for AppUpdateService version comparison, manifest parsing, SHA-256 verification, and update settings persistence
+// Edited on Dec 4, 2026 @ 13:08:00 -> Add unit test verifying AllowPhoneSignIn incorporates QR code & login steps into Pre-Game Announcement Banner and WebCast payload
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
 using DealOrNoDeal.Models;
 using DealOrNoDeal.Services;
 using DealOrNoDeal.ViewModels;
@@ -43,8 +47,9 @@ public sealed class DealOrNoDealTests : IDisposable
         db.Initialize();
 
         var presets = db.GetAllPresets();
-        Assert.True(presets.Count >= 4);
+        Assert.True(presets.Count >= 5);
         Assert.Contains(presets, p => p.IsDefault && p.CaseCount == 26);
+        Assert.Contains(presets, p => p.IsBuiltIn && p.TopPrize == 1000m && p.CaseCount == 26);
 
         var custom = new PrizeBoardPreset
         {
@@ -80,6 +85,13 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.Equal(12, active.CaseCount);
         Assert.Equal(250m, active.TopPrize);
         Assert.Equal("Grand Bar Tab", active.Slots.Last().CustomLabel);
+
+        // Delete the $1,000 built-in preset and re-run Initialize() to verify existing DBs receive newly added built-in presets without losing custom default
+        var thousandPreset = dbReloaded.GetAllPresets().First(p => p.IsBuiltIn && p.TopPrize == 1000m);
+        Assert.True(dbReloaded.DeletePreset(thousandPreset.Id));
+        dbReloaded.Initialize();
+        Assert.Contains(dbReloaded.GetAllPresets(), p => p.IsBuiltIn && p.TopPrize == 1000m);
+        Assert.Equal("Friday Bar Tab Night", dbReloaded.GetActiveDefaultPreset().Name);
     }
 
     [Fact]
@@ -636,5 +648,210 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.False(reloaded.AutoCheckForUpdates);
         Assert.Equal("1.0.2", reloaded.SkippedUpdateVersion);
         Assert.Equal("https://maidonww.com/custom/dond-version.json", reloaded.UpdateManifestUrl);
+    }
+
+    [Fact]
+    public async Task ContestantDraw_HostAndPhoneSignUps_HttpPortal_Shuffle_AndSendWinnerToGameWork()
+    {
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+        settings.VenueName = "Kentucky Oak Tavern";
+        settings.HostName = "DJ Dennis";
+
+        var audienceVm = new AudienceDisplayViewModel();
+        string sentWinnerName = string.Empty;
+        AudienceSceneMode lastScene = AudienceSceneMode.Auto;
+
+        var drawVm = new ContestantDrawViewModel(
+            db,
+            displayManager: null,
+            audienceVm,
+            sound: null,
+            settings,
+            () => "$1,000",
+            winner => sentWinnerName = winner,
+            scene => lastScene = scene,
+            _ => { });
+
+        // 1. Manual + bulk host additions with proper-casing
+        drawVm.ManualNameInput = "john mclamb";
+        drawVm.AddApplicant();
+        drawVm.BulkNamesInput = "sarah o'neal\nDeaR, alex carter";
+        drawVm.AddBulkNames();
+
+        Assert.Equal(4, drawVm.TotalCount);
+        Assert.Equal(4, drawVm.EligibleCount);
+        Assert.Contains(drawVm.Applicants, a => a.Name == "John McLamb" && a.Source == "Host");
+        Assert.Contains(drawVm.Applicants, a => a.Name == "Sarah O'Neal");
+        Assert.Contains(drawVm.Applicants, a => a.Name == "DeaR");
+
+        // 2. Real HTTP test of mobile phone sign-up portal (/apply, /api/apply-info, POST /api/apply)
+        int testPort = Random.Shared.Next(24000, 34000);
+        using var server = new DealWebCastServer(() => audienceVm.ToBroadcastPayload());
+        server.SetApplicantCallbacks(drawVm.BuildPortalInfo, drawVm.HandlePhoneSubmission);
+        Assert.True(server.Start(testPort));
+
+        var ct = TestContext.Current.CancellationToken;
+        using var http = new HttpClient();
+        string applyHtml = await http.GetStringAsync($"http://127.0.0.1:{testPort}/apply", ct);
+        Assert.Contains("Drop My Name in the Barrel", applyHtml);
+
+        string infoJson = await http.GetStringAsync($"http://127.0.0.1:{testPort}/api/apply-info", ct);
+        Assert.Contains("Kentucky Oak Tavern", infoJson);
+        Assert.Contains("$1,000", infoJson);
+
+        using var postBody1 = new StringContent("{\"name\":\"taylor swift\"}", Encoding.UTF8, "application/json");
+        var postResp1 = await http.PostAsync($"http://127.0.0.1:{testPort}/api/apply", postBody1, ct);
+        Assert.True(postResp1.IsSuccessStatusCode);
+        var submit1 = JsonSerializer.Deserialize<ApplicantSubmitResult>(await postResp1.Content.ReadAsStringAsync(ct));
+        Assert.NotNull(submit1);
+        Assert.True(submit1!.Ok);
+        Assert.False(submit1.AlreadyEntered);
+        Assert.Equal("Taylor Swift", submit1.FormattedName);
+        Assert.Equal(5, drawVm.EligibleCount);
+
+        // Duplicate phone tap is deduplicated cleanly
+        using var postBodyDup = new StringContent("{\"name\":\"TAYLOR SWIFT\"}", Encoding.UTF8, "application/json");
+        var postRespDup = await http.PostAsync($"http://127.0.0.1:{testPort}/api/apply", postBodyDup, ct);
+        var submitDup = JsonSerializer.Deserialize<ApplicantSubmitResult>(await postRespDup.Content.ReadAsStringAsync(ct));
+        Assert.True(submitDup!.Ok);
+        Assert.True(submitDup.AlreadyEntered);
+        Assert.Equal(5, drawVm.TotalCount);
+
+        // Closing registration blocks new phone entries
+        drawVm.IsRegistrationOpen = false;
+        using var postBodyClosed = new StringContent("{\"name\":\"Chris Pine\"}", Encoding.UTF8, "application/json");
+        var postRespClosed = await http.PostAsync($"http://127.0.0.1:{testPort}/api/apply", postBodyClosed, ct);
+        var submitClosed = JsonSerializer.Deserialize<ApplicantSubmitResult>(await postRespClosed.Content.ReadAsStringAsync(ct));
+        Assert.False(submitClosed!.Ok);
+        Assert.Equal(5, drawVm.TotalCount);
+
+        server.Stop();
+
+        // 3. Shuffle & draw winner, verify Audience VM updates, then Send Winner to Game
+        drawVm.ShufflePool();
+        var winner = drawVm.DrawWinnerImmediate();
+        Assert.NotNull(winner);
+        Assert.True(drawVm.HasWinner);
+        Assert.True(audienceVm.IsDrawWinnerSelected);
+        Assert.Equal(winner!.Name, audienceVm.DrawCurrentName);
+
+        drawVm.SendWinnerToGame();
+        Assert.Equal(winner.Name, sentWinnerName);
+        Assert.Equal(AudienceSceneMode.Auto, lastScene);
+        Assert.True(winner.HasWon);
+        Assert.False(winner.IsEligible);
+        Assert.Equal(4, drawVm.EligibleCount);
+
+        // 4. Reload from SQLite to confirm persistence of all entries & drawn status
+        var reloadedApplicants = db.GetApplicants();
+        Assert.Equal(5, reloadedApplicants.Count);
+        Assert.Single(reloadedApplicants, a => a.HasWon && a.Name == winner.Name);
+    }
+
+    [Fact]
+    public void ContestantDraw_Populate25TestNames_And5To10SecondThinkingScheduleAndChaseLightsWork()
+    {
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var audienceVm = new AudienceDisplayViewModel();
+        var drawVm = new ContestantDrawViewModel(
+            db,
+            displayManager: null,
+            audienceVm,
+            sound: null,
+            db.LoadSettings(),
+            () => "$1,000",
+            _ => { },
+            _ => { },
+            _ => { });
+
+        // 1. Populate 25 random test applicants (and a 2nd click adds 25 more distinct names = 50)
+        drawVm.PopulateTestApplicantsCommand.Execute(null);
+        Assert.Equal(25, drawVm.TotalCount);
+        Assert.Equal(25, drawVm.EligibleCount);
+        Assert.Equal(25, drawVm.Applicants.Select(a => a.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+
+        drawVm.PopulateTestApplicantsCommand.Execute(null);
+        Assert.Equal(50, drawVm.TotalCount);
+
+        // 2. Verify random thinking duration is strictly 5,000..10,000 ms and step schedule decelerates cleanly
+        for (int i = 0; i < 30; i++)
+        {
+            int ms = ContestantDrawViewModel.PickRandomThinkingDurationMs();
+            Assert.InRange(ms, 5000, 10000);
+        }
+
+        var delays5s = ContestantDrawViewModel.BuildThinkingStepDelays(5000);
+        var delays10s = ContestantDrawViewModel.BuildThinkingStepDelays(10000);
+        Assert.InRange(delays5s.Sum(), 4950, 5050);
+        Assert.InRange(delays10s.Sum(), 9950, 10050);
+        Assert.True(delays10s.Last() > delays10s.First() * 4);
+
+        // 3. Verify Audience chase-light alternation, barrel tilt, 3-slot drum names, and WebCast payload
+        audienceVm.UpdateContestantDrawFrame(
+            isSpinning: true,
+            isWinnerSelected: false,
+            displayName: "John McLamb",
+            subtitle: "Evaluating...",
+            eligibleCount: 25,
+            prevName: "Sarah O'Neal",
+            nextName: "DeaR",
+            progressPercent: 64.0,
+            phaseText: "SCANNING...",
+            telemetryText: "SEED 0x1234",
+            tickIndex: 0);
+
+        Assert.True(audienceVm.DrawChasePhase);
+        Assert.False(audienceVm.DrawChasePhaseInverse);
+        Assert.True(audienceVm.DrawBarrelTiltAngle > 0);
+
+        audienceVm.UpdateContestantDrawFrame(
+            isSpinning: true,
+            isWinnerSelected: false,
+            displayName: "DeaR",
+            subtitle: "Evaluating...",
+            eligibleCount: 25,
+            prevName: "John McLamb",
+            nextName: "Tyler Brooks",
+            progressPercent: 72.0,
+            phaseText: "NARROWING...",
+            telemetryText: "SEED 0x5678",
+            tickIndex: 1);
+
+        Assert.False(audienceVm.DrawChasePhase);
+        Assert.True(audienceVm.DrawChasePhaseInverse);
+        Assert.True(audienceVm.DrawBarrelTiltAngle < 0);
+
+        var payload = audienceVm.ToBroadcastPayload();
+        Assert.True(payload.IsDrawSpinning);
+        Assert.Equal("John McLamb", payload.DrawPrevName);
+        Assert.Equal("DeaR", payload.DrawCurrentName);
+        Assert.Equal("Tyler Brooks", payload.DrawNextName);
+        Assert.Equal(72.0, payload.DrawProgressPercent);
+
+        // 4. Verify Pre-Game Announcement screen incorporates QR code & data URI when Phone Sign-In is active, and restores right barrel when disabled
+        string sampleUrl = "http://192.168.1.50:8088/apply";
+        string qrDataUri = DealDisplayManager.GenerateQrCodeDataUri(sampleUrl);
+        Assert.StartsWith("data:image/png;base64,", qrDataUri, StringComparison.Ordinal);
+
+        audienceVm.UpdateJoinPortalState(showQr: true, sampleUrl, qrImage: null, eligibleCount: 12, qrDataUri: qrDataUri);
+        Assert.True(audienceVm.ShowJoinQrCard);
+        Assert.False(audienceVm.ShowSymmetricRightBarrel);
+        Assert.Equal("🥃 12 PLAYERS IN THE BARREL", audienceVm.DrawEntriesBadgeText);
+        Assert.Equal(qrDataUri, audienceVm.ToBroadcastPayload().JoinQrDataUri);
+
+        audienceVm.UpdateJoinPortalState(showQr: false, sampleUrl, qrImage: null, eligibleCount: 12, qrDataUri: qrDataUri);
+        Assert.False(audienceVm.ShowJoinQrCard);
+        Assert.True(audienceVm.ShowSymmetricRightBarrel);
+        Assert.Equal(string.Empty, audienceVm.ToBroadcastPayload().JoinQrDataUri);
+
+        // Verify AllowPhoneSignIn persists in SQLite DealSettings
+        var settings = db.LoadSettings();
+        Assert.True(settings.AllowPhoneSignIn);
+        settings.AllowPhoneSignIn = false;
+        db.SaveSettings(settings);
+        Assert.False(db.LoadSettings().AllowPhoneSignIn);
     }
 }

@@ -1,4 +1,4 @@
-<!-- Edited on Dec 2, 2026 @ 11:10:00 -> Upgrade Audience-only Pre-Game overlay to configurable Bourbon Barrel Banner with host name(s), venue, live top prize, and promo -->
+<!-- Edited on Dec 4, 2026 @ 13:06:00 -> Incorporate Phone Sign-Up QR code & 1-2-3 login instructions directly into the Pre-Game Announcement Banner when Phone Sign-In is active -->
 <Window x:Class="DealOrNoDeal.Views.AudienceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -363,16 +363,16 @@
                         <Border Margin="10" CornerRadius="22" BorderBrush="#33FDE047" BorderThickness="1" />
                     </Border>
 
-                    <!-- 3-Column Stage: Left Barrel | Center Marquee | Right Barrel -->
-                    <Grid Margin="72,56">
+                    <!-- 3-Column Stage: Left Barrel | Center Marquee | Right Barrel OR Integrated Phone Sign-Up Card -->
+                    <Grid Margin="60,52">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="290" />
+                            <ColumnDefinition Width="260" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="290" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
                         <!-- Left Charred White-Oak Bourbon Barrel -->
-                        <Border Grid.Column="0" Width="244" Height="450" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        <Border Grid.Column="0" Width="236" Height="440" HorizontalAlignment="Center" VerticalAlignment="Center"
                                 CornerRadius="72,72,72,72" BorderBrush="#F59E0B" BorderThickness="4" ClipToBounds="True">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
@@ -410,21 +410,21 @@
                         </Border>
 
                         <!-- Center Pre-Game Marquee Banner -->
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="1160">
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="28,0" MaxWidth="1120">
                             <!-- Venue Pill -->
                             <Border Visibility="{Binding ShowPreGameVenueLine, Converter={StaticResource BoolToVis}}"
                                     Background="#5978350F" BorderBrush="#F59E0B" BorderThickness="2" CornerRadius="999"
-                                    Padding="36,10" HorizontalAlignment="Center" Margin="0,0,0,18">
-                                <TextBlock Text="{Binding PreGameVenueLine}" FontSize="26" FontWeight="Black" Foreground="#FDE68A"
+                                    Padding="36,10" HorizontalAlignment="Center" Margin="0,0,0,16">
+                                <TextBlock Text="{Binding PreGameVenueLine}" FontSize="25" FontWeight="Black" Foreground="#FDE68A"
                                            HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </Border>
 
                             <!-- Bourbon Barrel Edition Badge -->
-                            <TextBlock Text="{Binding PreGameEditionBadge}" FontSize="28" FontWeight="Black" Foreground="#FBBF24"
-                                       HorizontalAlignment="Center" Margin="0,0,0,16" />
+                            <TextBlock Text="{Binding PreGameEditionBadge}" FontSize="27" FontWeight="Black" Foreground="#FBBF24"
+                                       HorizontalAlignment="Center" Margin="0,0,0,14" />
 
                             <!-- Logo + Main Marquee Title -->
-                            <Border BorderBrush="#F59E0B" BorderThickness="4" CornerRadius="24" Padding="54,20" HorizontalAlignment="Center">
+                            <Border BorderBrush="#F59E0B" BorderThickness="4" CornerRadius="24" Padding="42,18" HorizontalAlignment="Center">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                         <GradientStop Color="#EB291307" Offset="0" />
@@ -434,12 +434,14 @@
                                 <Border.Effect>
                                     <DropShadowEffect Color="#F59E0B" BlurRadius="32" ShadowDepth="0" Opacity="0.35" />
                                 </Border.Effect>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
-                                    <Image Source="{StaticResource DealLogo}" Width="88" Height="88" Margin="0,0,24,0"
-                                           VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
-                                    <TextBlock Text="{Binding WelcomeTitle}" FontSize="86" FontWeight="Black" Foreground="#FDE047"
-                                               VerticalAlignment="Center" />
-                                </StackPanel>
+                                <Viewbox StretchDirection="DownOnly" MaxWidth="920">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <Image Source="{StaticResource DealLogo}" Width="84" Height="84" Margin="0,0,22,0"
+                                               VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <TextBlock Text="{Binding WelcomeTitle}" FontSize="82" FontWeight="Black" Foreground="#FDE047"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Viewbox>
                             </Border>
 
                             <!-- Subtitle -->
@@ -489,8 +491,9 @@
                                        HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,22,0,0" />
                         </StackPanel>
 
-                        <!-- Right Charred White-Oak Bourbon Barrel -->
-                        <Border Grid.Column="2" Width="244" Height="450" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        <!-- COLUMN 2A: Right Charred White-Oak Bourbon Barrel (when Phone Sign-In is NOT active) -->
+                        <Border Grid.Column="2" Width="236" Height="440" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Visibility="{Binding ShowSymmetricRightBarrel, Converter={StaticResource BoolToVis}}"
                                 CornerRadius="72,72,72,72" BorderBrush="#F59E0B" BorderThickness="4" ClipToBounds="True">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
@@ -522,6 +525,331 @@
                                         <TextBlock Text="BOURBON" FontSize="17" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" />
                                         <TextBlock Text="🥃" FontSize="48" HorizontalAlignment="Center" Margin="0,4" />
                                         <TextBlock Text="BARREL" FontSize="17" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- COLUMN 2B: Integrated Phone Sign-Up QR & Step-by-Step Instructions Panel (when Phone Sign-In IS active) -->
+                        <Border Grid.Column="2" Width="495" VerticalAlignment="Center"
+                                Visibility="{Binding ShowJoinQrCard, Converter={StaticResource BoolToVis}}"
+                                Background="#F2140F22" BorderBrush="#FDE047" BorderThickness="3.5" CornerRadius="24" Padding="28,24">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#F59E0B" BlurRadius="36" ShadowDepth="0" Opacity="0.42" />
+                            </Border.Effect>
+                            <StackPanel HorizontalAlignment="Center">
+                                <Border Background="#78350F" BorderBrush="#F59E0B" BorderThickness="1.5" CornerRadius="999"
+                                        Padding="22,6" HorizontalAlignment="Center" Margin="0,0,0,10">
+                                    <TextBlock Text="📱 ENTER ON YOUR PHONE!" FontSize="22" FontWeight="Black" Foreground="#FEF08A" />
+                                </Border>
+
+                                <TextBlock Text="HOW TO JOIN THE CONTESTANT DRAW" FontSize="17" FontWeight="Bold" Foreground="#38BDF8"
+                                           HorizontalAlignment="Center" Margin="0,0,0,14" />
+
+                                <!-- Scannable High-Contrast QR Code -->
+                                <Border Background="White" CornerRadius="14" Padding="12" HorizontalAlignment="Center" Margin="0,0,0,14">
+                                    <Image Source="{Binding JoinQrImage}" Width="236" Height="236" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                </Border>
+
+                                <!-- Direct URL Pill -->
+                                <Border Background="#1E1833" BorderBrush="#38BDF8" BorderThickness="1.5" CornerRadius="10"
+                                        Padding="16,6" HorizontalAlignment="Center" Margin="0,0,0,16">
+                                    <TextBlock Text="{Binding JoinApplyUrl}" FontSize="20" FontWeight="Black" Foreground="#7DD3FC" HorizontalAlignment="Center" />
+                                </Border>
+
+                                <!-- Step-by-Step Phone Login Instructions -->
+                                <StackPanel Margin="6,0,6,16">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Border Background="#F59E0B" Width="28" Height="28" CornerRadius="14" Margin="0,0,12,0" VerticalAlignment="Top">
+                                            <TextBlock Text="1" FontSize="17" FontWeight="Black" Foreground="#111827" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="Connect your phone to the Venue Wi-Fi" FontSize="19" FontWeight="SemiBold" Foreground="#F9FAFB" TextWrapping="Wrap" Width="390" VerticalAlignment="Center" />
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Border Background="#F59E0B" Width="28" Height="28" CornerRadius="14" Margin="0,0,12,0" VerticalAlignment="Top">
+                                            <TextBlock Text="2" FontSize="17" FontWeight="Black" Foreground="#111827" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="Scan the QR code with your phone camera (or type the address above)" FontSize="19" FontWeight="SemiBold" Foreground="#F9FAFB" TextWrapping="Wrap" Width="390" VerticalAlignment="Center" />
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Background="#F59E0B" Width="28" Height="28" CornerRadius="14" Margin="0,0,12,0" VerticalAlignment="Top">
+                                            <TextBlock Text="3" FontSize="17" FontWeight="Black" Foreground="#111827" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="Enter your name &amp; tap 'Drop My Name in the Barrel!'" FontSize="19" FontWeight="SemiBold" Foreground="#FEF08A" TextWrapping="Wrap" Width="390" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <!-- Live Entry Count Pill -->
+                                <Border Background="#064E3B" BorderBrush="#34D399" BorderThickness="2" CornerRadius="999"
+                                        Padding="26,8" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding DrawEntriesBadgeText}" FontSize="20" FontWeight="Black" Foreground="#A7F3D0" HorizontalAlignment="Center" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <!-- OVERLAY 1.5: COMPUTERIZED BOURBON BARREL CONTESTANT SELECTION STAGE -->
+                <Grid Visibility="{Binding IsContestantDrawVisible, Converter={StaticResource BoolToVis}}">
+                    <Grid.Resources>
+                        <Style x:Key="ChaseBulbA" TargetType="Ellipse">
+                            <Setter Property="Width" Value="24" />
+                            <Setter Property="Height" Value="24" />
+                            <Setter Property="Margin" Value="26,0" />
+                            <Setter Property="Fill" Value="#3D2612" />
+                            <Setter Property="Stroke" Value="#78350F" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DrawChasePhase}" Value="True">
+                                    <Setter Property="Fill" Value="#FEF08A" />
+                                    <Setter Property="Stroke" Value="#F59E0B" />
+                                    <Setter Property="Effect">
+                                        <Setter.Value>
+                                            <DropShadowEffect Color="#FDE047" BlurRadius="22" ShadowDepth="0" Opacity="0.95" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+
+                        <Style x:Key="ChaseBulbB" TargetType="Ellipse">
+                            <Setter Property="Width" Value="24" />
+                            <Setter Property="Height" Value="24" />
+                            <Setter Property="Margin" Value="26,0" />
+                            <Setter Property="Fill" Value="#1E293B" />
+                            <Setter Property="Stroke" Value="#334155" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DrawChasePhaseInverse}" Value="True">
+                                    <Setter Property="Fill" Value="#38BDF8" />
+                                    <Setter Property="Stroke" Value="#BAE6FD" />
+                                    <Setter Property="Effect">
+                                        <Setter.Value>
+                                            <DropShadowEffect Color="#38BDF8" BlurRadius="22" ShadowDepth="0" Opacity="0.95" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsDrawWinnerSelected}" Value="True">
+                                    <Setter Property="Fill" Value="#6EE7B7" />
+                                    <Setter Property="Stroke" Value="#A7F3D0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Resources>
+
+                    <Grid.Background>
+                        <RadialGradientBrush Center="0.5,0.42" GradientOrigin="0.5,0.42" RadiusX="0.78" RadiusY="0.78">
+                            <GradientStop Color="#3B1D09" Offset="0" />
+                            <GradientStop Color="#160B18" Offset="0.58" />
+                            <GradientStop Color="#060409" Offset="1" />
+                        </RadialGradientBrush>
+                    </Grid.Background>
+
+                    <!-- Color-Shifting Studio Frame -->
+                    <Border Margin="30" CornerRadius="30" BorderBrush="{Binding DrawAccentHex}" BorderThickness="4" IsHitTestVisible="False">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#F59E0B" BlurRadius="32" ShadowDepth="0" Opacity="0.45" />
+                        </Border.Effect>
+                    </Border>
+
+                    <!-- Top Flashing Game-Show Marquee Chase Bulbs -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,48,0,0" IsHitTestVisible="False">
+                        <Ellipse Style="{StaticResource ChaseBulbA}" /><Ellipse Style="{StaticResource ChaseBulbB}" />
+                        <Ellipse Style="{StaticResource ChaseBulbA}" /><Ellipse Style="{StaticResource ChaseBulbB}" />
+                        <Ellipse Style="{StaticResource ChaseBulbA}" /><Ellipse Style="{StaticResource ChaseBulbB}" />
+                        <Ellipse Style="{StaticResource ChaseBulbA}" /><Ellipse Style="{StaticResource ChaseBulbB}" />
+                        <Ellipse Style="{StaticResource ChaseBulbA}" /><Ellipse Style="{StaticResource ChaseBulbB}" />
+                        <Ellipse Style="{StaticResource ChaseBulbA}" /><Ellipse Style="{StaticResource ChaseBulbB}" />
+                        <Ellipse Style="{StaticResource ChaseBulbA}" /><Ellipse Style="{StaticResource ChaseBulbB}" />
+                    </StackPanel>
+
+                    <!-- Bottom Flashing Game-Show Marquee Chase Bulbs -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,48" IsHitTestVisible="False">
+                        <Ellipse Style="{StaticResource ChaseBulbB}" /><Ellipse Style="{StaticResource ChaseBulbA}" />
+                        <Ellipse Style="{StaticResource ChaseBulbB}" /><Ellipse Style="{StaticResource ChaseBulbA}" />
+                        <Ellipse Style="{StaticResource ChaseBulbB}" /><Ellipse Style="{StaticResource ChaseBulbA}" />
+                        <Ellipse Style="{StaticResource ChaseBulbB}" /><Ellipse Style="{StaticResource ChaseBulbA}" />
+                        <Ellipse Style="{StaticResource ChaseBulbB}" /><Ellipse Style="{StaticResource ChaseBulbA}" />
+                        <Ellipse Style="{StaticResource ChaseBulbB}" /><Ellipse Style="{StaticResource ChaseBulbA}" />
+                        <Ellipse Style="{StaticResource ChaseBulbB}" /><Ellipse Style="{StaticResource ChaseBulbA}" />
+                    </StackPanel>
+
+                    <!-- 3-Column Stage: Left Tumbling Barrel | Center Selection Computer | Right Tumbling Barrel -->
+                    <Grid Margin="74,92">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="250" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left Tumbling Charred-Oak Bourbon Barrel -->
+                        <Border Grid.Column="0" Width="216" Height="390" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                CornerRadius="64" BorderBrush="{Binding DrawAccentHex}" BorderThickness="4" ClipToBounds="True"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <RotateTransform Angle="{Binding DrawBarrelTiltAngle}" />
+                            </Border.RenderTransform>
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#3B1402" Offset="0" />
+                                    <GradientStop Color="#92400E" Offset="0.25" />
+                                    <GradientStop Color="#C26A1B" Offset="0.50" />
+                                    <GradientStop Color="#78350F" Offset="0.75" />
+                                    <GradientStop Color="#2A0E02" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Border Height="20" VerticalAlignment="Top" Margin="0,38,0,0" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,2,0,2" />
+                                <Border Height="16" VerticalAlignment="Top" Margin="0,74,0,0" Background="#1C1917" BorderBrush="#57534E" BorderThickness="0,1.5,0,1.5" />
+                                <Border Height="16" VerticalAlignment="Bottom" Margin="0,0,0,74" Background="#1C1917" BorderBrush="#57534E" BorderThickness="0,1.5,0,1.5" />
+                                <Border Height="20" VerticalAlignment="Bottom" Margin="0,0,0,38" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,2,0,2" />
+                                <Border HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="14" Padding="18,12"
+                                        Background="#EA140A05" BorderBrush="#F59E0B" BorderThickness="2.5">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="RNG" FontSize="18" FontWeight="Black" Foreground="#38BDF8" HorizontalAlignment="Center" />
+                                        <TextBlock Text="🥃" FontSize="44" HorizontalAlignment="Center" Margin="0,4" />
+                                        <TextBlock Text="DRUM" FontSize="18" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- Center Computerized Contestant Selection Console -->
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="1220">
+                            <!-- Top Status Pill -->
+                            <Border Background="#CC1B1228" BorderBrush="{Binding DrawAccentHex}" BorderThickness="2.5" CornerRadius="999"
+                                    Padding="42,10" HorizontalAlignment="Center" Margin="0,0,0,16">
+                                <TextBlock Text="{Binding DrawStatusBadge}" FontSize="28" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" />
+                            </Border>
+
+                            <!-- Computer Thinking Stage Headline -->
+                            <TextBlock Text="{Binding DrawThinkingPhaseText}" FontSize="23" FontWeight="Bold" Foreground="#38BDF8"
+                                       HorizontalAlignment="Center" Margin="0,0,0,16" />
+
+                            <!-- 3-Row Rolling Slot / Barrel Drum Window -->
+                            <Border Background="#F0100C1A" BorderBrush="{Binding DrawAccentHex}" BorderThickness="4" CornerRadius="28"
+                                    Padding="48,22" HorizontalAlignment="Center" MinWidth="1060">
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#F59E0B" BlurRadius="38" ShadowDepth="0" Opacity="0.45" />
+                                </Border.Effect>
+                                <StackPanel>
+                                    <!-- Upper Rolling Name (Visible while Computer is Thinking) -->
+                                    <TextBlock Text="{Binding DrawPrevName}" FontSize="34" FontWeight="Bold" Foreground="#64748B" Opacity="0.55"
+                                               HorizontalAlignment="Center" Margin="0,0,0,8"
+                                               Visibility="{Binding IsDrawSpinning, Converter={StaticResource BoolToVis}}" />
+
+                                    <!-- Center Target Lock Crosshair Slot -->
+                                    <Border CornerRadius="20" Padding="46,24" HorizontalAlignment="Stretch">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#1E1730" />
+                                                <Setter Property="BorderBrush" Value="{Binding DrawAccentHex}" />
+                                                <Setter Property="BorderThickness" Value="3.5" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsDrawWinnerSelected}" Value="True">
+                                                        <Setter Property="Background">
+                                                            <Setter.Value>
+                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                    <GradientStop Color="#065F46" Offset="0" />
+                                                                    <GradientStop Color="#047857" Offset="0.5" />
+                                                                    <GradientStop Color="#064E3B" Offset="1" />
+                                                                </LinearGradientBrush>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Setter Property="BorderBrush" Value="#FDE047" />
+                                                        <Setter Property="BorderThickness" Value="5" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Grid>
+                                            <TextBlock Text="▶" FontSize="42" FontWeight="Black" Foreground="#F59E0B" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                       Visibility="{Binding IsDrawSpinning, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding DrawCurrentName}" FontSize="82" FontWeight="Black" Foreground="#FEF08A"
+                                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="44,0" />
+                                            <TextBlock Text="◀" FontSize="42" FontWeight="Black" Foreground="#F59E0B" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                       Visibility="{Binding IsDrawSpinning, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Lower Rolling Name (Visible while Computer is Thinking) -->
+                                    <TextBlock Text="{Binding DrawNextName}" FontSize="34" FontWeight="Bold" Foreground="#64748B" Opacity="0.55"
+                                               HorizontalAlignment="Center" Margin="0,8,0,0"
+                                               Visibility="{Binding IsDrawSpinning, Converter={StaticResource BoolToVis}}" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Live Computer Thinking Equalizer Bars + Progress Meter (Visible while Thinking) -->
+                            <StackPanel Visibility="{Binding IsDrawSpinning, Converter={StaticResource BoolToVis}}"
+                                        HorizontalAlignment="Center" Width="920" Margin="0,20,0,0">
+                                <!-- 8-Channel Analyzer Waveform -->
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="72" VerticalAlignment="Bottom" Margin="0,0,0,12">
+                                    <Border Width="34" Height="{Binding DrawBar1}" Background="#38BDF8" CornerRadius="6" VerticalAlignment="Bottom" Margin="8,0" />
+                                    <Border Width="34" Height="{Binding DrawBar2}" Background="#FDE047" CornerRadius="6" VerticalAlignment="Bottom" Margin="8,0" />
+                                    <Border Width="34" Height="{Binding DrawBar3}" Background="#F97316" CornerRadius="6" VerticalAlignment="Bottom" Margin="8,0" />
+                                    <Border Width="34" Height="{Binding DrawBar4}" Background="#A78BFA" CornerRadius="6" VerticalAlignment="Bottom" Margin="8,0" />
+                                    <Border Width="34" Height="{Binding DrawBar5}" Background="#34D399" CornerRadius="6" VerticalAlignment="Bottom" Margin="8,0" />
+                                    <Border Width="34" Height="{Binding DrawBar6}" Background="#EC4899" CornerRadius="6" VerticalAlignment="Bottom" Margin="8,0" />
+                                    <Border Width="34" Height="{Binding DrawBar7}" Background="#FDE047" CornerRadius="6" VerticalAlignment="Bottom" Margin="8,0" />
+                                    <Border Width="34" Height="{Binding DrawBar8}" Background="#38BDF8" CornerRadius="6" VerticalAlignment="Bottom" Margin="8,0" />
+                                </StackPanel>
+
+                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding DrawProgressPercent}" Height="18"
+                                             Foreground="#F59E0B" Background="#1F1930" BorderBrush="#4C3E6E" BorderThickness="1.5" />
+
+                                <TextBlock Text="{Binding DrawTelemetryText}" FontSize="19" FontFamily="Consolas" FontWeight="Bold"
+                                           Foreground="#A5F3FC" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding DrawSubtitle}" FontSize="29" FontWeight="SemiBold" Foreground="#F3F4F6"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18,0,0" />
+
+                            <!-- Scannable Phone QR Card when waiting to draw -->
+                            <Border Visibility="{Binding ShowDrawQrCard, Converter={StaticResource BoolToVis}}"
+                                    Background="#E8140E1C" BorderBrush="#F59E0B" BorderThickness="2.5" CornerRadius="20"
+                                    Padding="28,16" HorizontalAlignment="Center" Margin="0,22,0,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="White" CornerRadius="10" Padding="8" Margin="0,0,22,0">
+                                        <Image Source="{Binding JoinQrImage}" Width="130" Height="130" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="📱 SCAN WITH YOUR PHONE CAMERA TO ENTER" FontSize="23" FontWeight="Black" Foreground="#FDE047" />
+                                        <TextBlock Text="{Binding JoinApplyUrl}" FontSize="25" FontWeight="Bold" Foreground="#38BDF8" Margin="0,4,0,4" />
+                                        <TextBlock Text="Connect to venue Wi-Fi • Enter your name • Watch the big screen!" FontSize="19" Foreground="#D1D5DB" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Right Tumbling Charred-Oak Bourbon Barrel (Counter-Rotating) -->
+                        <Border Grid.Column="2" Width="216" Height="390" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                CornerRadius="64" BorderBrush="{Binding DrawAccentHex}" BorderThickness="4" ClipToBounds="True"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <RotateTransform Angle="{Binding DrawBarrelTiltAngle}" />
+                            </Border.RenderTransform>
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#3B1402" Offset="0" />
+                                    <GradientStop Color="#92400E" Offset="0.25" />
+                                    <GradientStop Color="#C26A1B" Offset="0.50" />
+                                    <GradientStop Color="#78350F" Offset="0.75" />
+                                    <GradientStop Color="#2A0E02" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Border Height="20" VerticalAlignment="Top" Margin="0,38,0,0" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,2,0,2" />
+                                <Border Height="16" VerticalAlignment="Top" Margin="0,74,0,0" Background="#1C1917" BorderBrush="#57534E" BorderThickness="0,1.5,0,1.5" />
+                                <Border Height="16" VerticalAlignment="Bottom" Margin="0,0,0,74" Background="#1C1917" BorderBrush="#57534E" BorderThickness="0,1.5,0,1.5" />
+                                <Border Height="20" VerticalAlignment="Bottom" Margin="0,0,0,38" Background="#1C1917" BorderBrush="#78716C" BorderThickness="0,2,0,2" />
+                                <Border HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="14" Padding="18,12"
+                                        Background="#EA140A05" BorderBrush="#F59E0B" BorderThickness="2.5">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="RNG" FontSize="18" FontWeight="Black" Foreground="#38BDF8" HorizontalAlignment="Center" />
+                                        <TextBlock Text="🥃" FontSize="44" HorizontalAlignment="Center" Margin="0,4" />
+                                        <TextBlock Text="DRUM" FontSize="18" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
                                     </StackPanel>
                                 </Border>
                             </Grid>

@@ -1,4 +1,4 @@
-<!-- Edited on Nov 30, 2026 @ 23:32:00 -> Custom FluentUI MainWindow shell matching KnockoutTrivia with Audience Screen toggle, top tab bar, and status bar -->
+<!-- Edited on Dec 4, 2026 @ 12:38:00 -> Add Contestants tab to top navigation bar for random contestant draw & phone sign-up -->
 <Window x:Class="DealOrNoDeal.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -94,6 +94,12 @@
                              Style="{StaticResource {x:Type ToggleButton}}"
                              Command="{Binding NavigateToHostCommand}"
                              IsChecked="{Binding IsHostTabActive, Mode=OneWay}"
+                             Margin="4,0" Padding="14,7" FontWeight="SemiBold" FontSize="13" Cursor="Hand" />
+
+                <RadioButton Content="🎟️ Contestants"
+                             Style="{StaticResource {x:Type ToggleButton}}"
+                             Command="{Binding NavigateToContestantsCommand}"
+                             IsChecked="{Binding IsContestantsTabActive, Mode=OneWay}"
                              Margin="4,0" Padding="14,7" FontWeight="SemiBold" FontSize="13" Cursor="Hand" />
 
                 <RadioButton Content="💵 Prize Boards"

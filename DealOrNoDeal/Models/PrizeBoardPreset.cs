@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 16:04:00 -> Use Barrel / Barrels terminology in PrizeBoardPreset summaries and built-in templates
+// Edited on Dec 4, 2026 @ 09:31:00 -> Add built-in 26-Barrel $1,000 Top Prize preset (Venue Jackpot — 26 Barrels ($0.01 – $1,000))
 using System.Collections.Generic;
 using System.Linq;
 
@@ -122,6 +122,21 @@ public class PrizeBoardPreset
                     50m, 75m, 100m, 150m, 200m, 300m, 400m, 500m
                 ]),
                 RoundSchedule = BuildDefaultRoundSchedule(16),
+                CreatedUtc = now,
+                UpdatedUtc = now
+            },
+            new PrizeBoardPreset
+            {
+                Name = "Venue Jackpot — 26 Barrels ($0.01 – $1,000)",
+                Description = "Full 26-barrel special-night board scaling from 1¢ up to a $1,000 top prize.",
+                CurrencySymbol = "$",
+                IsDefault = false,
+                IsBuiltIn = true,
+                Slots = BuildSlots([
+                    0.01m, 0.50m, 1m, 2m, 5m, 10m, 15m, 20m, 25m, 35m, 50m, 65m, 75m,
+                    100m, 125m, 150m, 175m, 200m, 250m, 300m, 400m, 500m, 600m, 750m, 850m, 1000m
+                ]),
+                RoundSchedule = BuildDefaultRoundSchedule(26),
                 CreatedUtc = now,
                 UpdatedUtc = now
             },
