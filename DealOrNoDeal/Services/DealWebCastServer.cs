@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:56:00 -> Add smooth CSS opacity crossfade on /board when Opening Screen is released
+// Edited on Dec 5, 2026 @ 15:10:00 -> Highlight pending-removal dollar badge with pulsing crimson/gold spotlight & target arrows on /board
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -385,7 +385,7 @@ public sealed class DealWebCastServer : IDisposable
   .slot { flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-weight: 900; font-size: 2.15vh; letter-spacing: 0.5px; transition: all 0.28s ease; border: 1.5px solid rgba(255,255,255,0.18); }
   .slot.low { background: linear-gradient(90deg, #1d4ed8, #2563eb); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
   .slot.high { background: linear-gradient(90deg, #b45309, #f59e0b); color: #111827; box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); }
-  .slot.pending { border: 3px solid #fef08a !important; box-shadow: 0 0 24px rgba(253,224,71,0.95), inset 0 0 12px rgba(255,255,255,0.55) !important; transform: scale(1.03); z-index: 4; }
+  .slot.pending { background: linear-gradient(90deg, #991b1b, #ef4444, #991b1b) !important; color: #fef9c3 !important; border: 3.5px solid #fef9c3 !important; box-shadow: 0 0 26px rgba(239,68,68,0.95), 0 0 12px rgba(254,240,138,0.92) !important; z-index: 6; }
   .slot.elim { opacity: 0.2; background: #14121e !important; color: #6b7280 !important; text-decoration: line-through; border-color: #1f2937; box-shadow: none; }
   .center { display: flex; flex-direction: column; gap: 1.2vh; min-height: 0; }
   .cases { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5vw, 1fr)); gap: 1.5vh 0.9vw; align-content: center; padding: 1.2vh 0.5vw; }
@@ -570,8 +570,8 @@ async function poll() {
     const isBarrel = !!d.IsBarrelStyle;
     const low = document.getElementById('lowCol');
     const high = document.getElementById('highCol');
-    low.innerHTML = (d.LowSlots || []).map(s => `<div class="slot low ${s.IsEliminated ? 'elim' : (s.IsPendingElimination ? 'pending pulse' : '')}">${esc(s.DisplayText)}</div>`).join('');
-    high.innerHTML = (d.HighSlots || []).map(s => `<div class="slot high ${s.IsEliminated ? 'elim' : (s.IsPendingElimination ? 'pending pulse' : '')}">${esc(s.DisplayText)}</div>`).join('');
+    low.innerHTML = (d.LowSlots || []).map(s => `<div class="slot low ${s.IsEliminated ? 'elim' : (s.IsPendingElimination ? 'pending pulse' : '')}">${s.IsPendingElimination ? '▶ ' + esc(s.DisplayText) + ' ◀' : esc(s.DisplayText)}</div>`).join('');
+    high.innerHTML = (d.HighSlots || []).map(s => `<div class="slot high ${s.IsEliminated ? 'elim' : (s.IsPendingElimination ? 'pending pulse' : '')}">${s.IsPendingElimination ? '▶ ' + esc(s.DisplayText) + ' ◀' : esc(s.DisplayText)}</div>`).join('');
 
     const grid = document.getElementById('casesGrid');
     grid.innerHTML = (d.Cases || []).map(c => {

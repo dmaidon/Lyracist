@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 13:57:00 -> Document smooth screen + audio fade-out transition when releasing the Opening Screen -->
+<!-- Edited on Dec 5, 2026 @ 15:11:00 -> Document pulsing crimson/gold pending-removal badge spotlight on both Host and Audience screens -->
 # Deal or No Deal — Host Edition: Changelog
 
 All notable changes to `DealOrNoDeal` are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
@@ -11,7 +11,7 @@ Suite-wide entries (shared code, other apps) live in the repository root `CHANGE
 #### Changed
 
 - **Replaced `"Barrel"` / `"Barrels"` with `"Case"` / `"Cases"`** across all screens, built-in preset names (auto-migrating existing `dealornodeal.db` built-in preset names and default banner text on startup), Banker quips, Cheat Sheet export, History/CSV headers, Contestant Draw, and Help topics.
-- **Delayed side dollar-badge elimination**: opening a case keeps its corresponding left/right dollar badge lit and highlighted (`IsPendingElimination`) during the ~4.1s reveal AND after returning to the live Game Board, pauses for ~2.4 seconds so the audience sees it on the ladder, and then clears/dims the badge (`IsEliminated = true`) — holding briefly on the cleared board before transitioning to Banker Calling / Proveout / Final Result on round-ending cases.
+- **Delayed side dollar-badge elimination & pulsing spotlight (Auto `X` seconds or Manual by Host)**: opening a case highlights its dollar badge with a **pulsing crimson-and-gold spotlight and `▶` / `◀` (`✖`) markers (`IsPendingElimination`) on both the Host Console and Audience Display / Smart TV BrowserCast (`/board`)** until cleared — either **automatically after a configurable `0.5s`–`15.0s` delay (`BadgeAutoRemoveSeconds`, default `2.5s`) OR manually when the Host clicks `✖ Remove Dollar Badge` / clicks the pulsing dollar badge on the Host's Prize Board (`BadgeRemovalMode.ManualByHost`)** — holding briefly on the cleared board before transitioning to Banker Calling / Proveout / Final Result on round-ending cases.
 - **Selectable Stage Case Visual Style (`Settings -> Stage Case Visual Style`)**: defaults to **`💼 Classic Metallic TV Briefcases`** (brushed silver-chrome cases with top carry handle, twin gold latches & gold Contestant Case) alongside **`🥃 Charred-Oak Barrel-Wood Briefcases`** (Irish-pub charred oak staves, blackened-iron bands, twin brass latches, briefcase silhouette, and top briefcase carry handles on Audience Display & Smart TV BrowserCast `/board`, with clean handle-free case tiles on the Host Console — and all barrel wording completely removed outside of Settings).
 
 #### Added

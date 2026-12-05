@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 10:56:00 -> Add AudienceSceneMode.PhotoBackdrop for end-of-game winner photo sessions
+// Edited on Dec 5, 2026 @ 15:02:00 -> Add BadgeRemovalMode enum (Automatic after X seconds vs ManualByHost)
 namespace DealOrNoDeal.Models;
 
 public enum GamePhase
@@ -57,4 +57,10 @@ public enum CaseVisualStyle
 {
     ClassicBriefcase = 0,
     BourbonBarrel = 1
+}
+
+public enum BadgeRemovalMode
+{
+    Automatic = 0,
+    ManualByHost = 1
 }

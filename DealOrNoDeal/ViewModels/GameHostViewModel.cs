@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:56:00 -> Smoothly fade out Opening Screen and audio when clicking a case or releasing Opening Screen
+// Edited on Dec 5, 2026 @ 16:00:00 -> Release any held reveal before Banker/Proveout host actions
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -234,6 +234,10 @@ public partial class GameHostViewModel : ObservableObject
         _engine.HostName = settings.HostName;
         _engine.VenueName = settings.VenueName;
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
+        if (_settings.BadgeRemovalMode == BadgeRemovalMode.Automatic && _audienceVm.IsManualBadgeClearMode && _audienceVm.IsAwaitingBadgeClear)
+        {
+            _audienceVm.ClearPendingBadgeNow();
+        }
         _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
     }
 
@@ -494,6 +498,24 @@ public partial class GameHostViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void ClearPendingBadge()
+    {
+        if (_audienceVm.ClearPendingBadgeNow())
+        {
+            _notify("Cleared opened dollar badge from Prize Board.");
+        }
+    }
+
+    [RelayCommand]
+    private void ClickPrizeSlot(PrizeSlot? slot)
+    {
+        if (slot is { IsPendingElimination: true } && _audienceVm.ClearPendingBadgeNow())
+        {
+            _notify($"Cleared {slot.DisplayText} badge from Prize Board.");
+        }
+    }
+
+    [RelayCommand]
     private void ReleaseOpeningScreen()
     {
         _audienceVm.ReleaseOpeningIntro(_sound, playChooseCaseCue: _engine.Phase == GamePhase.SelectContestantCase);
@@ -521,6 +543,8 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void TriggerBankerCallNow()
     {
+        // A still-lit badge would otherwise hold the TV on the Game Board while the phone rings
+        _audienceVm.CancelCaseReveal();
         if (_engine.TriggerBankerCallNow())
         {
             _notify("Banker phone ringing on Audience Display! Adjust offer and click Show Offer.");
@@ -531,6 +555,8 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void ShowBankerOffer()
     {
+        // Also cancels the short post-clear pause, so its delayed Banker ring can't play over the offer
+        _audienceVm.CancelCaseReveal();
         decimal? overrideAmt = TryParseDecimal(CustomOfferInput);
         if (_engine.PresentBankerOffer(overrideAmt, BankerMessageInput))
         {
@@ -625,6 +651,7 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void ShowProveoutOfferNow()
     {
+        _audienceVm.CancelCaseReveal();
         decimal? overrideAmt = TryParseDecimal(CustomOfferInput);
         if (_engine.ShowProveoutOfferNow(overrideAmt, BankerMessageInput))
         {
@@ -636,6 +663,7 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void ContinueProveout()
     {
+        _audienceVm.CancelCaseReveal();
         if (_engine.ContinueProveout())
         {
             AutoSaveIfEnabled();
@@ -798,6 +826,10 @@ public partial class GameHostViewModel : ObservableObject
     private void RefreshFromEngine()
     {
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
+        if (_settings.BadgeRemovalMode == BadgeRemovalMode.Automatic && _audienceVm.IsManualBadgeClearMode && _audienceVm.IsAwaitingBadgeClear)
+        {
+            _audienceVm.ClearPendingBadgeNow();
+        }
         _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
 
         // The items are shared instances that update in place, so only re-copy when the set itself changed

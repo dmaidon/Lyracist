@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:56:00 -> Smoothly fade out Opening Screen visual overlay and audio on ReleaseOpeningIntro
+// Edited on Dec 5, 2026 @ 16:00:00 -> Ignore badge-clear requests while the case-opening animation is still on screen
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -16,8 +16,11 @@ public partial class AudienceDisplayViewModel : ObservableObject
 {
     private CancellationTokenSource? _revealCts;
     private CancellationTokenSource? _introFadeCts;
+    private TaskCompletionSource<bool>? _pendingBadgeClearTcs;
     private decimal? _pendingEliminationAmount;
     private bool _holdBoardForBadgeClear;
+    private int _badgeClearDelayMs = 2400;
+    private bool _hasExplicitBadgeClearDelayOverride;
     private DealGameEngine? _lastEngine;
     private DealSettings? _lastSettings;
     private PrizeBoardPreset? _lastPreset;
@@ -28,7 +31,17 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
     public int RevealOpenSoundDelayMs { get; set; } = 840;
     public int RevealOverlayHoldMs { get; set; } = 3250;
-    public int BadgeClearDelayMs { get; set; } = 2400;
+    public int BadgeClearDelayMs
+    {
+        get => _hasExplicitBadgeClearDelayOverride
+            ? _badgeClearDelayMs
+            : (int)Math.Round(Math.Clamp(_lastSettings?.BadgeAutoRemoveSeconds ?? 2.5, 0.0, 30.0) * 1000.0);
+        set
+        {
+            _badgeClearDelayMs = Math.Max(0, value);
+            _hasExplicitBadgeClearDelayOverride = true;
+        }
+    }
     public int PostBadgeClearSceneHoldMs { get; set; } = 900;
     public int OpeningIntroFadeOutMs { get; set; } = 1150;
 
@@ -327,6 +340,20 @@ public partial class AudienceDisplayViewModel : ObservableObject
     [ObservableProperty]
     private double _revealBackdropOpacity = 0.55;
 
+    [ObservableProperty]
+    private bool _isAwaitingBadgeClear;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PendingBadgeBannerSubtext))]
+    private bool _isManualBadgeClearMode;
+
+    [ObservableProperty]
+    private string _pendingBadgeBannerTitle = string.Empty;
+
+    public string PendingBadgeBannerSubtext => IsManualBadgeClearMode
+        ? "Manual mode — click 'Remove Dollar Badge' (or click the highlighted amount on the Prize Board) when ready!"
+        : "Auto-removing from Prize Board shortly — or click to remove immediately.";
+
     // Animated Opening Screen Intro overlay properties (triggered when New Game is clicked; stays on screen until released by host)
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowReleaseOpeningBanner))]
@@ -519,6 +546,10 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
         RevealSequenceId++;
         IsRevealAnimationVisible = true;
+        IsAwaitingBadgeClear = false;
+        IsManualBadgeClearMode = _lastSettings?.BadgeRemovalMode == BadgeRemovalMode.ManualByHost;
+        PendingBadgeBannerTitle = $"✨ DOLLAR BADGE LIT ON BOARD: CASE #{args.CaseNumber}  →  {RevealFormattedAmount}"
+            + (RevealHasCustomLabel ? $" ({RevealCustomLabel})" : string.Empty);
         ResyncCachedState();
         CaseRevealStarted?.Invoke(this, args);
 
@@ -531,6 +562,28 @@ public partial class AudienceDisplayViewModel : ObservableObject
         _ = RunRevealTimelineAsync(args, sound, token);
     }
 
+    /// <summary>Clears the lit dollar badge. Ignored while the case-opening animation is still on screen.</summary>
+    public bool ClearPendingBadgeNow()
+    {
+        if (IsRevealAnimationVisible)
+        {
+            return false;
+        }
+
+        if (_pendingBadgeClearTcs != null)
+        {
+            return _pendingBadgeClearTcs.TrySetResult(true);
+        }
+
+        if (_pendingEliminationAmount.HasValue)
+        {
+            CancelCaseReveal(resyncBoard: true);
+            return true;
+        }
+
+        return false;
+    }
+
     public void CancelCaseReveal() => CancelCaseReveal(resyncBoard: true);
 
     private void CancelCaseReveal(bool resyncBoard)
@@ -541,10 +594,12 @@ public partial class AudienceDisplayViewModel : ObservableObject
             _revealCts.Dispose();
             _revealCts = null;
         }
+        _pendingBadgeClearTcs = null;
         bool hadPending = _pendingEliminationAmount.HasValue || _holdBoardForBadgeClear;
         _pendingEliminationAmount = null;
         _holdBoardForBadgeClear = false;
         IsRevealAnimationVisible = false;
+        IsAwaitingBadgeClear = false;
         CaseRevealCancelled?.Invoke(this, EventArgs.Empty);
 
         if (resyncBoard && hadPending)
@@ -602,22 +657,47 @@ public partial class AudienceDisplayViewModel : ObservableObject
             //    while keeping the corresponding side dollar badge LIT!
             await Task.Delay(Math.Max(0, RevealOverlayHoldMs), token);
 
+            var clearTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _pendingBadgeClearTcs = clearTcs;
+            bool manualMode = false;
+
             RunOnUi(() =>
             {
                 if (!token.IsCancellationRequested)
                 {
+                    manualMode = _lastSettings?.BadgeRemovalMode == BadgeRemovalMode.ManualByHost;
+                    IsManualBadgeClearMode = manualMode;
                     IsRevealAnimationVisible = false;
+                    IsAwaitingBadgeClear = true;
                 }
             });
 
-            // 3. Pause on the Game Board for a couple of seconds so the crowd sees the lit dollar badge before it clears!
-            await Task.Delay(Math.Max(0, BadgeClearDelayMs), token);
+            // 3. Either wait for the configured auto-remove delay (X seconds, or early host click) OR hold indefinitely in Manual mode until host clears it!
+            using (token.Register(() => clearTcs.TrySetCanceled(token)))
+            {
+                if (manualMode)
+                {
+                    await clearTcs.Task;
+                }
+                else
+                {
+                    int autoDelayMs = Math.Max(0, BadgeClearDelayMs);
+                    await Task.WhenAny(Task.Delay(autoDelayMs, token), clearTcs.Task);
+                    token.ThrowIfCancellationRequested();
+                }
+            }
+
+            if (ReferenceEquals(_pendingBadgeClearTcs, clearTcs))
+            {
+                _pendingBadgeClearTcs = null;
+            }
 
             bool hasDeferredSceneTransition = false;
             RunOnUi(() =>
             {
                 if (!token.IsCancellationRequested)
                 {
+                    IsAwaitingBadgeClear = false;
                     _pendingEliminationAmount = null;
                     hasDeferredSceneTransition = args.TriggeredBankerCall
                         || args.TriggeredProveoutOffer

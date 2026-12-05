@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:57:00 -> Verify smooth Opening Screen visual + audio fade-out lifecycle on ReleaseOpeningScreen
+// Edited on Dec 5, 2026 @ 16:00:00 -> Cover early badge click and Banker actions with a lit badge
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1430,5 +1430,130 @@ public sealed class DealOrNoDealTests : IDisposable
         {
             try { if (Directory.Exists(tempSoundsDir)) Directory.Delete(tempSoundsDir, recursive: true); } catch { }
         }
+    }
+
+    [Fact]
+    public async Task BadgeRemovalMode_SupportsCustomAutoDelaySeconds_AndManualHostRemovalViaButtonOrPrizeSlotClick()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+
+        var settings = db.LoadSettings();
+        Assert.Equal(BadgeRemovalMode.Automatic, settings.BadgeRemovalMode);
+        Assert.Equal(2.5, settings.BadgeAutoRemoveSeconds);
+
+        using var sound = new DealSoundService { IsEnabled = false };
+        var engine = new DealGameEngine(sound);
+        var audienceVm = new AudienceDisplayViewModel
+        {
+            RevealOpenSoundDelayMs = 10,
+            RevealOverlayHoldMs = 15,
+            PostBadgeClearSceneHoldMs = 20,
+            OpeningIntroFadeOutMs = 0
+        };
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+
+        // 1. Configure Manual by Host mode via SettingsViewModel and verify persistence
+        var settingsVm = new SettingsViewModel(db, settings, hostVm.ApplySettings, _ => { })
+        {
+            BadgeRemovalModeIndex = (int)BadgeRemovalMode.ManualByHost,
+            BadgeAutoRemoveSeconds = 0.5
+        };
+        Assert.False(settingsVm.IsAutoBadgeRemovalSelected);
+        Assert.Equal("0.5 sec", settingsVm.BadgeAutoRemoveSecondsLabel);
+        settingsVm.SaveSettingsCommand.Execute(null);
+
+        var reloaded = db.LoadSettings();
+        Assert.Equal(BadgeRemovalMode.ManualByHost, reloaded.BadgeRemovalMode);
+        Assert.Equal(0.5, reloaded.BadgeAutoRemoveSeconds);
+        Assert.Equal(500, audienceVm.BadgeClearDelayMs);
+
+        // 2. Start a game and open Case #2 in Manual mode -> badge stays lit until Host removes it via ClearPendingBadgeCommand
+        hostVm.StartNewGame();
+        hostVm.ReleaseOpeningScreenCommand.Execute(null);
+        Assert.True(engine.SelectContestantCase(1));
+
+        decimal amountCase2 = engine.Cases.First(c => c.CaseNumber == 2).Amount;
+        var slotCase2 = Assert.Single(audienceVm.LowSlots.Concat(audienceVm.HighSlots), s => s.Amount == amountCase2);
+
+        Assert.True(engine.InteractWithCase(2, suspenseMode: false));
+
+        // Wait past overlay return + longer than 100ms -> in Manual mode, badge MUST stay pending & highlighted on BOTH Audience and Host screens!
+        await Task.Delay(140, ct);
+        Assert.False(audienceVm.IsRevealAnimationVisible);
+        Assert.True(audienceVm.IsAwaitingBadgeClear);
+        Assert.True(audienceVm.IsManualBadgeClearMode);
+        Assert.True(slotCase2.IsPendingElimination);
+        Assert.False(slotCase2.IsEliminated);
+        var hostSlotCase2 = Assert.Single(hostVm.LowSlots.Concat(hostVm.HighSlots), s => s.Amount == amountCase2);
+        Assert.True(hostSlotCase2.IsPendingElimination);
+        Assert.False(hostSlotCase2.IsEliminated);
+        var pendingPayload = audienceVm.ToBroadcastPayload();
+        Assert.Contains(pendingPayload.LowSlots.Concat(pendingPayload.HighSlots), s => s.IsPendingElimination);
+
+        // Host clicks 'Remove Dollar Badge' -> badge clears immediately on BOTH Host and Audience screens!
+        hostVm.ClearPendingBadgeCommand.Execute(null);
+        await Task.Delay(35, ct);
+        Assert.False(audienceVm.IsAwaitingBadgeClear);
+        Assert.False(slotCase2.IsPendingElimination);
+        Assert.True(slotCase2.IsEliminated);
+        Assert.False(hostSlotCase2.IsPendingElimination);
+        Assert.True(hostSlotCase2.IsEliminated);
+
+        // 3. Open Case #3 in Manual mode and verify clicking the highlighted PrizeSlot directly on the Host's Prize Board also removes it!
+        decimal amountCase3 = engine.Cases.First(c => c.CaseNumber == 3).Amount;
+        var slotCase3 = Assert.Single(audienceVm.LowSlots.Concat(audienceVm.HighSlots), s => s.Amount == amountCase3);
+
+        Assert.True(engine.InteractWithCase(3, suspenseMode: false));
+        await Task.Delay(70, ct);
+        Assert.True(audienceVm.IsAwaitingBadgeClear);
+        Assert.True(slotCase3.IsPendingElimination);
+
+        hostVm.ClickPrizeSlotCommand.Execute(slotCase3);
+        await Task.Delay(35, ct);
+        Assert.False(audienceVm.IsAwaitingBadgeClear);
+        Assert.False(slotCase3.IsPendingElimination);
+        Assert.True(slotCase3.IsEliminated);
+    }
+
+    [Fact]
+    public async Task ManualBadgeMode_EarlyClickIsIgnored_AndHostBankerActionsReleaseTheBoard()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+        settings.BadgeRemovalMode = BadgeRemovalMode.ManualByHost;
+
+        using var sound = new DealSoundService { IsEnabled = false };
+        var engine = new DealGameEngine(sound);
+        var audienceVm = new AudienceDisplayViewModel
+        {
+            RevealOpenSoundDelayMs = 10,
+            RevealOverlayHoldMs = 200,
+            OpeningIntroFadeOutMs = 0
+        };
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+
+        hostVm.StartNewGame();
+        hostVm.ReleaseOpeningScreenCommand.Execute(null);
+        Assert.True(engine.SelectContestantCase(1));
+        Assert.True(engine.InteractWithCase(2, suspenseMode: false));
+
+        // Clicking while the case is still opening must not cut the reveal short
+        Assert.False(audienceVm.ClearPendingBadgeNow());
+        Assert.True(audienceVm.IsRevealAnimationVisible);
+
+        await Task.Delay(500, ct);
+        Assert.True(audienceVm.IsAwaitingBadgeClear);
+
+        // Manual Banker Call with a badge still lit must reach the TV immediately
+        hostVm.TriggerBankerCallNowCommand.Execute(null);
+        Assert.False(audienceVm.IsAwaitingBadgeClear);
+        Assert.Equal(AudienceSceneMode.BankerCalling, audienceVm.EffectiveScene);
+
+        hostVm.ShowBankerOfferCommand.Execute(null);
+        Assert.Equal(AudienceSceneMode.BankerOffer, audienceVm.EffectiveScene);
     }
 }

@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 11:20:00 -> Remove all barrel text from Audience Display and add briefcase silhouette & handles to charred-oak pub cases -->
+<!-- Edited on Dec 5, 2026 @ 15:10:00 -> Make pending-removal Prize Board dollar badge stand out with pulsing crimson/gold spotlight & target arrows -->
 <Window x:Class="DealOrNoDeal.Views.AudienceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -128,7 +128,10 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border CornerRadius="9" Margin="0,3" Padding="14,4" BorderThickness="1.5">
+                                    <Border x:Name="LowSlotBorder" CornerRadius="9" Margin="0,3" Padding="12,4" BorderThickness="1.5" RenderTransformOrigin="0.5,0.5">
+                                        <Border.RenderTransform>
+                                            <ScaleTransform ScaleX="1" ScaleY="1" />
+                                        </Border.RenderTransform>
                                         <Border.Style>
                                             <Style TargetType="Border">
                                                 <Setter Property="Background">
@@ -143,11 +146,20 @@
                                                 <Setter Property="Opacity" Value="1.0" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsPendingElimination}" Value="True">
-                                                        <Setter Property="BorderBrush" Value="#FEF08A" />
+                                                        <Setter Property="Background">
+                                                            <Setter.Value>
+                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                                    <GradientStop Color="#991B1B" Offset="0" />
+                                                                    <GradientStop Color="#EF4444" Offset="0.5" />
+                                                                    <GradientStop Color="#991B1B" Offset="1" />
+                                                                </LinearGradientBrush>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Setter Property="BorderBrush" Value="#FEF9C3" />
                                                         <Setter Property="BorderThickness" Value="3.5" />
                                                         <Setter Property="Effect">
                                                             <Setter.Value>
-                                                                <DropShadowEffect Color="#FDE047" BlurRadius="20" ShadowDepth="0" Opacity="0.92" />
+                                                                <DropShadowEffect Color="#FDE047" BlurRadius="24" ShadowDepth="0" Opacity="0.98" />
                                                             </Setter.Value>
                                                         </Setter>
                                                     </DataTrigger>
@@ -159,21 +171,52 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <TextBlock Text="{Binding DisplayText}" FontSize="24" FontWeight="Black"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="White" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsEliminated}" Value="True">
-                                                            <Setter Property="Foreground" Value="#6B7280" />
-                                                            <Setter Property="TextDecorations" Value="Strikethrough" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                        <Grid>
+                                            <TextBlock Text="▶" FontSize="18" FontWeight="Black" Foreground="#FEF08A"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                       Visibility="{Binding IsPendingElimination, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding DisplayText}" FontSize="24" FontWeight="Black"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="White" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsPendingElimination}" Value="True">
+                                                                <Setter Property="Foreground" Value="#FEF9C3" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsEliminated}" Value="True">
+                                                                <Setter Property="Foreground" Value="#6B7280" />
+                                                                <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="◀" FontSize="18" FontWeight="Black" Foreground="#FEF08A"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                       Visibility="{Binding IsPendingElimination, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
                                     </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsPendingElimination}" Value="True">
+                                            <Setter Property="Panel.ZIndex" Value="10" />
+                                            <DataTrigger.EnterActions>
+                                                <BeginStoryboard x:Name="LowPendingPulse">
+                                                    <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                        <DoubleAnimation Storyboard.TargetName="LowSlotBorder"
+                                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                                         From="1.0" To="1.045" Duration="0:0:0.40" />
+                                                        <DoubleAnimation Storyboard.TargetName="LowSlotBorder"
+                                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                                         From="1.0" To="1.08" Duration="0:0:0.40" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.EnterActions>
+                                            <DataTrigger.ExitActions>
+                                                <StopStoryboard BeginStoryboardName="LowPendingPulse" />
+                                            </DataTrigger.ExitActions>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -425,7 +468,10 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border CornerRadius="9" Margin="0,3" Padding="14,4" BorderThickness="1.5">
+                                    <Border x:Name="HighSlotBorder" CornerRadius="9" Margin="0,3" Padding="12,4" BorderThickness="1.5" RenderTransformOrigin="0.5,0.5">
+                                        <Border.RenderTransform>
+                                            <ScaleTransform ScaleX="1" ScaleY="1" />
+                                        </Border.RenderTransform>
                                         <Border.Style>
                                             <Style TargetType="Border">
                                                 <Setter Property="Background">
@@ -440,11 +486,20 @@
                                                 <Setter Property="Opacity" Value="1.0" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsPendingElimination}" Value="True">
-                                                        <Setter Property="BorderBrush" Value="#FEF08A" />
+                                                        <Setter Property="Background">
+                                                            <Setter.Value>
+                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                                    <GradientStop Color="#991B1B" Offset="0" />
+                                                                    <GradientStop Color="#EF4444" Offset="0.5" />
+                                                                    <GradientStop Color="#991B1B" Offset="1" />
+                                                                </LinearGradientBrush>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Setter Property="BorderBrush" Value="#FEF9C3" />
                                                         <Setter Property="BorderThickness" Value="3.5" />
                                                         <Setter Property="Effect">
                                                             <Setter.Value>
-                                                                <DropShadowEffect Color="#FDE047" BlurRadius="20" ShadowDepth="0" Opacity="0.92" />
+                                                                <DropShadowEffect Color="#FDE047" BlurRadius="24" ShadowDepth="0" Opacity="0.98" />
                                                             </Setter.Value>
                                                         </Setter>
                                                     </DataTrigger>
@@ -456,21 +511,52 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <TextBlock Text="{Binding DisplayText}" FontSize="24" FontWeight="Black"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="#111827" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsEliminated}" Value="True">
-                                                            <Setter Property="Foreground" Value="#6B7280" />
-                                                            <Setter Property="TextDecorations" Value="Strikethrough" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                        <Grid>
+                                            <TextBlock Text="▶" FontSize="18" FontWeight="Black" Foreground="#FEF08A"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                       Visibility="{Binding IsPendingElimination, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding DisplayText}" FontSize="24" FontWeight="Black"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#111827" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsPendingElimination}" Value="True">
+                                                                <Setter Property="Foreground" Value="#FEF9C3" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsEliminated}" Value="True">
+                                                                <Setter Property="Foreground" Value="#6B7280" />
+                                                                <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="◀" FontSize="18" FontWeight="Black" Foreground="#FEF08A"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                       Visibility="{Binding IsPendingElimination, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
                                     </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsPendingElimination}" Value="True">
+                                            <Setter Property="Panel.ZIndex" Value="10" />
+                                            <DataTrigger.EnterActions>
+                                                <BeginStoryboard x:Name="HighPendingPulse">
+                                                    <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                        <DoubleAnimation Storyboard.TargetName="HighSlotBorder"
+                                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                                         From="1.0" To="1.045" Duration="0:0:0.40" />
+                                                        <DoubleAnimation Storyboard.TargetName="HighSlotBorder"
+                                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                                         From="1.0" To="1.08" Duration="0:0:0.40" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.EnterActions>
+                                            <DataTrigger.ExitActions>
+                                                <StopStoryboard BeginStoryboardName="HighPendingPulse" />
+                                            </DataTrigger.ExitActions>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

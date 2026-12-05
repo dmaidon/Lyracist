@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 13:42:00 -> Add EnableBackgroundMusic checkbox under Audio & Network Casting -->
+<!-- Edited on Dec 5, 2026 @ 15:04:00 -> Add Auto (X seconds) vs Manual-by-Host opened dollar-badge removal controls -->
 <UserControl x:Class="DealOrNoDeal.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -160,7 +160,23 @@
                                    FontSize="11" Foreground="#9CA3AF" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                         <CheckBox Content="🎭 Suspense 2-Step Case Reveal (Spotlight + Drumroll before opening)"
-                                  IsChecked="{Binding SuspenseRevealMode}" Foreground="#E5E7EB" Margin="0,0,0,10" />
+                                  IsChecked="{Binding SuspenseRevealMode}" Foreground="#E5E7EB" Margin="0,0,0,12" />
+
+                        <TextBlock Text="Opened Dollar-Badge Removal on Prize Board" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4" />
+                        <ComboBox SelectedIndex="{Binding BadgeRemovalModeIndex, Mode=TwoWay}" Height="36" Margin="0,0,0,8">
+                            <ComboBoxItem Content="⏱️ Automatic — Remove badge after X seconds (Default)" />
+                            <ComboBoxItem Content="🖱️ Manual by Host — Keep badge lit until Host removes it" />
+                        </ComboBox>
+
+                        <StackPanel Visibility="{Binding IsAutoBadgeRemovalSelected, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding BadgeAutoRemoveSecondsLabel}" FontSize="12" FontWeight="Bold" Foreground="#FDE047" />
+                                <TextBlock Text="Auto-Remove Delay After Returning to Board" FontSize="11.5" Foreground="#D1D5DB" />
+                            </DockPanel>
+                            <Slider Minimum="0.5" Maximum="15" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                                    Value="{Binding BadgeAutoRemoveSeconds}"
+                                    ToolTip="Seconds the opened dollar badge stays highlighted on the Game Board before automatically clearing (0.5s to 15.0s)." />
+                        </StackPanel>
 
                         <CheckBox Content="🔄 Offer 'Keep or Swap' decision when 2 cases remain"
                                   IsChecked="{Binding AllowSwapAtFinalTwo}" Foreground="#E5E7EB" Margin="0,0,0,10" />

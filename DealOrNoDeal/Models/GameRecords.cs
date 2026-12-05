@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:40:00 -> Add EnableBackgroundMusic to DealSettings for looping game BGM control
+// Edited on Dec 5, 2026 @ 15:02:00 -> Add BadgeRemovalMode and BadgeAutoRemoveSeconds to DealSettings
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lyracist.Shared;
@@ -202,6 +202,8 @@ public class DealSettings
     public CaseVisualStyle CaseVisualStyle { get; set; } = CaseVisualStyle.ClassicBriefcase;
     public BankerPersonality BankerPersonality { get; set; } = BankerPersonality.Classic;
     public bool SuspenseRevealMode { get; set; } = false;
+    public BadgeRemovalMode BadgeRemovalMode { get; set; } = BadgeRemovalMode.Automatic;
+    public double BadgeAutoRemoveSeconds { get; set; } = 2.5;
     public bool AllowSwapAtFinalTwo { get; set; } = true;
     public bool AutoSaveInProgress { get; set; } = true;
     public bool EnableSoundEffects { get; set; } = true;
