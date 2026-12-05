@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 16:00:00 -> Ignore badge-clear requests while the case-opening animation is still on screen
+// Edited on Dec 5, 2026 @ 16:30:00 -> Use one 15s limit for badge auto-remove delay
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -35,7 +35,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
     {
         get => _hasExplicitBadgeClearDelayOverride
             ? _badgeClearDelayMs
-            : (int)Math.Round(Math.Clamp(_lastSettings?.BadgeAutoRemoveSeconds ?? 2.5, 0.0, 30.0) * 1000.0);
+            : (int)Math.Round(Math.Clamp(_lastSettings?.BadgeAutoRemoveSeconds ?? 2.5, 0.0, 15.0) * 1000.0);
         set
         {
             _badgeClearDelayMs = Math.Max(0, value);

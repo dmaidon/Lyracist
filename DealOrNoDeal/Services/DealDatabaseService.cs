@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 15:02:00 -> Validate BadgeAutoRemoveSeconds bounds when loading persisted DealSettings
+// Edited on Dec 5, 2026 @ 16:30:00 -> Use one 15s limit for badge auto-remove delay
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -677,7 +677,7 @@ public sealed class DealDatabaseService : IDealDatabaseService
                     if (string.IsNullOrWhiteSpace(loaded.HostName)) loaded.HostName = "Guest DJ";
                     if (loaded.WebCastPort is < 1024 or > 65535) loaded.WebCastPort = 8088;
                     if (loaded.BadgeAutoRemoveSeconds <= 0 || double.IsNaN(loaded.BadgeAutoRemoveSeconds)) loaded.BadgeAutoRemoveSeconds = 2.5;
-                    else loaded.BadgeAutoRemoveSeconds = Math.Clamp(loaded.BadgeAutoRemoveSeconds, 0.5, 30.0);
+                    else loaded.BadgeAutoRemoveSeconds = Math.Clamp(loaded.BadgeAutoRemoveSeconds, 0.5, 15.0);
                     if (string.Equals(loaded.WelcomeSubtitle, "Pick Your Bourbon Barrel • Beat The Banker", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(loaded.WelcomeSubtitle, "Pick Your Briefcase • Beat The Banker", StringComparison.OrdinalIgnoreCase))
                     {

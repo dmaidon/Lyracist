@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 16:00:00 -> Cover early badge click and Banker actions with a lit badge
+// Edited on Dec 5, 2026 @ 16:30:00 -> Wait on state instead of fixed delays in badge tests
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1480,7 +1480,7 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.True(engine.InteractWithCase(2, suspenseMode: false));
 
         // Wait past overlay return + longer than 100ms -> in Manual mode, badge MUST stay pending & highlighted on BOTH Audience and Host screens!
-        await Task.Delay(140, ct);
+        await WaitUntilAsync(() => audienceVm.IsAwaitingBadgeClear, ct);
         Assert.False(audienceVm.IsRevealAnimationVisible);
         Assert.True(audienceVm.IsAwaitingBadgeClear);
         Assert.True(audienceVm.IsManualBadgeClearMode);
@@ -1494,7 +1494,7 @@ public sealed class DealOrNoDealTests : IDisposable
 
         // Host clicks 'Remove Dollar Badge' -> badge clears immediately on BOTH Host and Audience screens!
         hostVm.ClearPendingBadgeCommand.Execute(null);
-        await Task.Delay(35, ct);
+        await WaitUntilAsync(() => slotCase2.IsEliminated && hostSlotCase2.IsEliminated, ct);
         Assert.False(audienceVm.IsAwaitingBadgeClear);
         Assert.False(slotCase2.IsPendingElimination);
         Assert.True(slotCase2.IsEliminated);
@@ -1506,12 +1506,12 @@ public sealed class DealOrNoDealTests : IDisposable
         var slotCase3 = Assert.Single(audienceVm.LowSlots.Concat(audienceVm.HighSlots), s => s.Amount == amountCase3);
 
         Assert.True(engine.InteractWithCase(3, suspenseMode: false));
-        await Task.Delay(70, ct);
+        await WaitUntilAsync(() => audienceVm.IsAwaitingBadgeClear, ct);
         Assert.True(audienceVm.IsAwaitingBadgeClear);
         Assert.True(slotCase3.IsPendingElimination);
 
         hostVm.ClickPrizeSlotCommand.Execute(slotCase3);
-        await Task.Delay(35, ct);
+        await WaitUntilAsync(() => slotCase3.IsEliminated, ct);
         Assert.False(audienceVm.IsAwaitingBadgeClear);
         Assert.False(slotCase3.IsPendingElimination);
         Assert.True(slotCase3.IsEliminated);
@@ -1545,7 +1545,7 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.False(audienceVm.ClearPendingBadgeNow());
         Assert.True(audienceVm.IsRevealAnimationVisible);
 
-        await Task.Delay(500, ct);
+        await WaitUntilAsync(() => audienceVm.IsAwaitingBadgeClear, ct);
         Assert.True(audienceVm.IsAwaitingBadgeClear);
 
         // Manual Banker Call with a badge still lit must reach the TV immediately
@@ -1555,5 +1555,14 @@ public sealed class DealOrNoDealTests : IDisposable
 
         hostVm.ShowBankerOfferCommand.Execute(null);
         Assert.Equal(AudienceSceneMode.BankerOffer, audienceVm.EffectiveScene);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)
+    {
+        for (int i = 0; i < 500 && !condition(); i++)
+        {
+            await Task.Delay(10, ct);
+        }
+        Assert.True(condition(), "Timed out waiting for the reveal timeline.");
     }
 }

@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:56:00 -> Add smooth FadeOutOpeningIntro volume ramp-down when Opening Screen is released
+// Edited on Dec 5, 2026 @ 16:30:00 -> Let Stop, fade and Blackout cancel cues that are still loading
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -57,6 +57,10 @@ public sealed class DealSoundService : IDealSoundService
     private AudienceSceneMode _lastScene = AudienceSceneMode.TitleScreen;
     private bool _lastOpeningIntroVisible;
     private bool _disposed;
+    // UI-thread state for cues still loading in the background, so a Stop/Fade/Blackout can cancel them
+    private string? _pendingCueKey;
+    private int _cueTicket;
+    private int _silenceEpoch;
     private bool _isEnabled = true;
     private bool _isBgmEnabled = true;
     private double _volume = 0.85;
@@ -77,6 +81,7 @@ public sealed class DealSoundService : IDealSoundService
             {
                 if (!value)
                 {
+                    CancelPendingAudioOnUi();
                     CloseCuePlayerOnUi();
                     CloseFadingPlayersOnUi();
                     PauseBgmOnUi();
@@ -256,6 +261,7 @@ public sealed class DealSoundService : IDealSoundService
 
         DispatchUi(() =>
         {
+            CancelPendingCueOnUi("OpeningThemeCue");
             if (!string.Equals(_activeCueKey, "OpeningThemeCue", StringComparison.Ordinal) || _cuePlayer == null)
             {
                 return;
@@ -334,6 +340,7 @@ public sealed class DealSoundService : IDealSoundService
         {
             if (effectiveScene == AudienceSceneMode.Blackout)
             {
+                CancelPendingAudioOnUi();
                 CloseCuePlayerOnUi();
                 CloseFadingPlayersOnUi();
             }
@@ -345,6 +352,7 @@ public sealed class DealSoundService : IDealSoundService
     {
         DispatchUi(() =>
         {
+            CancelPendingAudioOnUi();
             CloseCuePlayerOnUi();
             CloseFadingPlayersOnUi();
             CloseBgmPlayerOnUi();
@@ -542,16 +550,27 @@ public sealed class DealSoundService : IDealSoundService
         if (dispatcher == null) return;
         double volume = _volume;
 
-        _ = Task.Run(() =>
+        int ticket = 0;
+        var registered = new TaskCompletionSource<bool>();
+        DispatchUi(() =>
+        {
+            _pendingCueKey = cacheKey;
+            ticket = ++_cueTicket;
+            registered.SetResult(true);
+        });
+
+        _ = Task.Run(async () =>
         {
             try
             {
+                await registered.Task;
                 string? path = ResolveOrCachePlayableFile(cueBaseName, cacheKey, fallbackWavFactory);
                 if (string.IsNullOrWhiteSpace(path)) return;
 
-                dispatcher.BeginInvoke(() =>
+                _ = dispatcher.BeginInvoke(() =>
                 {
-                    if (_disposed || !_isEnabled) return;
+                    if (_disposed || !_isEnabled || ticket != _cueTicket) return;
+                    _pendingCueKey = null;
                     if (stopBgm) CloseBgmPlayerOnUi();
                     else if (pauseBgm) PauseBgmOnUi();
 
@@ -592,11 +611,28 @@ public sealed class DealSoundService : IDealSoundService
     {
         DispatchUi(() =>
         {
+            CancelPendingCueOnUi(cueKey);
             if (string.Equals(_activeCueKey, cueKey, StringComparison.Ordinal))
             {
                 CloseCuePlayerOnUi();
             }
         });
+    }
+
+    private void CancelPendingCueOnUi(string cueKey)
+    {
+        if (string.Equals(_pendingCueKey, cueKey, StringComparison.Ordinal))
+        {
+            _pendingCueKey = null;
+            _cueTicket++;
+        }
+    }
+
+    private void CancelPendingAudioOnUi()
+    {
+        _pendingCueKey = null;
+        _cueTicket++;
+        _silenceEpoch++;
     }
 
     private static void DispatchUi(Action action)
@@ -710,6 +746,7 @@ public sealed class DealSoundService : IDealSoundService
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher == null) return;
         double volume = _volume;
+        int epoch = _silenceEpoch;
 
         _ = Task.Run(() =>
         {
@@ -720,7 +757,7 @@ public sealed class DealSoundService : IDealSoundService
 
                 dispatcher.BeginInvoke(() =>
                 {
-                    if (_disposed || !_isEnabled) return;
+                    if (_disposed || !_isEnabled || epoch != _silenceEpoch) return;
                     StartTrackedOneShotOnUi(path, volume);
                 });
             }
@@ -739,6 +776,7 @@ public sealed class DealSoundService : IDealSoundService
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher == null) return;
         double volume = _volume;
+        int epoch = _silenceEpoch;
 
         _ = Task.Run(() =>
         {
@@ -754,7 +792,7 @@ public sealed class DealSoundService : IDealSoundService
 
                 dispatcher.BeginInvoke(() =>
                 {
-                    if (_disposed || !_isEnabled) return;
+                    if (_disposed || !_isEnabled || epoch != _silenceEpoch) return;
                     StartTrackedOneShotOnUi(path, volume);
                 });
             }

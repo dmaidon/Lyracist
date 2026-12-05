@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 15:10:00 -> Highlight pending-removal dollar badge with pulsing crimson/gold spotlight & target arrows on /board
+// Edited on Dec 5, 2026 @ 16:30:00 -> Serve venue logo by URL, cache static images, keep photo screen from rebuilding
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -158,6 +158,7 @@ public sealed class DealWebCastServer : IDisposable
                 else if (path == "/api/state")
                 {
                     var payload = _stateProvider();
+                    payload.VenueLogoDataUri = PublishVenueLogo(payload.VenueLogoDataUri);
                     byte[] body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload));
                     await WriteResponseAsync(stream, "application/json; charset=utf-8", body, ct);
                 }
@@ -201,15 +202,19 @@ public sealed class DealWebCastServer : IDisposable
                     byte[] html = Encoding.UTF8.GetBytes(ApplyHtml);
                     await WriteResponseAsync(stream, "text/html; charset=utf-8", html, ct);
                 }
+                else if (path == "/assets/venue-logo" && _venueLogo is { } logo)
+                {
+                    await WriteResponseAsync(stream, logo.ContentType, logo.Bytes, ct, cacheControl: StaticCacheControl);
+                }
                 else if (path == "/assets/opening-bg.jpg")
                 {
                     byte[] body = DealSoundService.ReadBundledAsset("assets/opening_bg.jpg") ?? [];
-                    await WriteResponseAsync(stream, "image/jpeg", body, ct);
+                    await WriteResponseAsync(stream, "image/jpeg", body, ct, cacheControl: StaticCacheControl);
                 }
                 else if (path == "/assets/opening-logo.png")
                 {
                     byte[] body = DealSoundService.ReadBundledAsset("assets/opening_logo.png") ?? [];
-                    await WriteResponseAsync(stream, "image/png", body, ct);
+                    await WriteResponseAsync(stream, "image/png", body, ct, cacheControl: StaticCacheControl);
                 }
                 else if (path is "/mjpeg" or "/rotation")
                 {
@@ -340,13 +345,35 @@ public sealed class DealWebCastServer : IDisposable
         await stream.FlushAsync(ct);
     }
 
-    private static async Task WriteResponseAsync(NetworkStream stream, string contentType, byte[] body, CancellationToken ct, string status = "200 OK")
+    private const string StaticCacheControl = "public, max-age=3600";
+    private volatile VenueLogoAsset? _venueLogo;
+
+    private sealed record VenueLogoAsset(string DataUri, string ContentType, byte[] Bytes, string Url);
+
+    /// <summary>Swaps the inline logo for a versioned URL so TVs don't re-download megabytes on every poll.</summary>
+    private string PublishVenueLogo(string dataUri)
+    {
+        var current = _venueLogo;
+        if (current != null && string.Equals(current.DataUri, dataUri, StringComparison.Ordinal)) return current.Url;
+
+        int comma = dataUri.IndexOf(',');
+        int semi = dataUri.IndexOf(';');
+        if (!dataUri.StartsWith("data:", StringComparison.Ordinal) || semi < 0 || comma < semi) return dataUri;
+
+        byte[] bytes = Convert.FromBase64String(dataUri[(comma + 1)..]);
+        string version = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..16];
+        var asset = new VenueLogoAsset(dataUri, dataUri[5..semi], bytes, $"/assets/venue-logo?v={version}");
+        _venueLogo = asset;
+        return asset.Url;
+    }
+
+    private static async Task WriteResponseAsync(NetworkStream stream, string contentType, byte[] body, CancellationToken ct, string status = "200 OK", string cacheControl = "no-store")
     {
         string headers =
             $"HTTP/1.1 {status}\r\n" +
             $"Content-Type: {contentType}\r\n" +
             $"Content-Length: {body.Length}\r\n" +
-            "Cache-Control: no-store\r\n" +
+            $"Cache-Control: {cacheControl}\r\n" +
             "Access-Control-Allow-Origin: *\r\n" +
             "Connection: close\r\n\r\n";
         await stream.WriteAsync(Encoding.ASCII.GetBytes(headers), ct);
@@ -527,6 +554,7 @@ public sealed class DealWebCastServer : IDisposable
 let lastRevealSeq = -1;
 let lastIntroSeq = -1;
 let lastStateText = null;
+let lastPhotoHtml = null;
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -650,7 +678,12 @@ async function poll() {
       const phTag = d.VenueTagline
         ? `<div style="position:relative;z-index:4;margin-top:0.9vh;font-size:2vh;font-weight:800;color:${esc(brandColor)};">${esc(d.VenueTagline)}</div>`
         : '';
-      ov.innerHTML = `<img class="intro-bg" src="/assets/opening-bg.jpg" alt=""/><div class="intro-grad"></div>${phVenue}<img src="/assets/opening-logo.png" style="position:relative;z-index:4;width:70vw;max-width:1340px;margin-bottom:2vh;filter:drop-shadow(0 8px 22px rgba(0,0,0,0.8));" alt="Deal or No Deal"/><div class="photo-card"><div style="font-size:2.4vh;font-weight:900;letter-spacing:3px;color:#fbbf24;">🏆 OFFICIAL WINNER 🏆</div><div class="photo-win-name">${esc(d.PhotoWinnerName || 'CONGRATULATIONS!')}</div><div class="photo-amt-box"><div style="font-size:2vh;font-weight:900;letter-spacing:3px;color:#fef08a;">AMOUNT WON</div><div class="photo-amt">${esc(d.PhotoAmountWon || '')}</div></div></div>${phHost}${phTag}`;
+      const photoHtml = `<img class="intro-bg" src="/assets/opening-bg.jpg" alt=""/><div class="intro-grad"></div>${phVenue}<img src="/assets/opening-logo.png" style="position:relative;z-index:4;width:70vw;max-width:1340px;margin-bottom:2vh;filter:drop-shadow(0 8px 22px rgba(0,0,0,0.8));" alt="Deal or No Deal"/><div class="photo-card"><div style="font-size:2.4vh;font-weight:900;letter-spacing:3px;color:#fbbf24;">🏆 OFFICIAL WINNER 🏆</div><div class="photo-win-name">${esc(d.PhotoWinnerName || 'CONGRATULATIONS!')}</div><div class="photo-amt-box"><div style="font-size:2vh;font-weight:900;letter-spacing:3px;color:#fef08a;">AMOUNT WON</div><div class="photo-amt">${esc(d.PhotoAmountWon || '')}</div></div></div>${phHost}${phTag}`;
+      // Only rebuild when the photo content changes, so the background zoom isn't restarted
+      if (photoHtml !== lastPhotoHtml || !ov.querySelector('.photo-card')) {
+        lastPhotoHtml = photoHtml;
+        ov.innerHTML = photoHtml;
+      }
     } else {
       ov.className = 'overlay';
       ov.innerHTML = '';
