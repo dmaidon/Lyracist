@@ -1,4 +1,4 @@
-<!-- Edited on Dec 4, 2026 @ 23:33:00 -> Document $00.00 cents Banker offers and "Mulligan's Game - 26 cases ($1 - $1000)" board -->
+<!-- Edited on Dec 5, 2026 @ 10:18:00 -> Document 2,174-sample PowerPoint calibration for Mulligan's Banker Algorithm -->
 # Deal or No Deal — Host Edition: Changelog
 
 All notable changes to `DealOrNoDeal` are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
@@ -16,6 +16,8 @@ Suite-wide entries (shared code, other apps) live in the repository root `CHANGE
 
 #### Added
 
+- **Mulligan's Banker Algorithm (`BankerEngine.cs`, `GameEnums.cs`, `DealGameEngine.cs`, `SettingsView.xaml`)**: 9-round EV generosity & momentum curve calibrated directly against **2,174 live offers** sampled from `Deal Or No Deal - Mulligans.pptm` (`15.4%` → `17.7%` → `26.5%` → `35.2%` → `48.1%` → `60.0%..67.5%` of EV), matching Mulligan's exact house payout budget while eliminating PowerPoint's `Rnd()` whiplash and `< MinRemaining` bug; permanently locked to `Mulligan's Game - 26 cases ($1 - $1000)` (`IsMulliganAlgorithmLocked`).
+- **Previous Banker Offers on Audience Screens (`AudienceWindow.xaml`, `AudienceDisplayViewModel.cs`, `DealWebCastServer.cs`)**: chronological `RD 1`, `RD 2`, ... offer strip displayed on the Live Game Board, Banker Calling, Banker Offer, Proveout Offer, and Final Result screens across Audience Monitors and Smart TV BrowserCast (`/board`).
 - **Venue Branding (`Settings -> Venue Branding`)**: master `Enable Venue Branding` toggle, custom **Venue Logo** image picker (rendered on Welcome Screen, Live Game Board, Winner Screen, Smart TV BrowserCast `/board`, and Mobile `/apply` portal), **Venue Tagline / Sponsor Line**, and **Venue Brand Accent Color** (*Classic Gold, Irish / Pub Emerald, Electric Blue, Crimson Jackpot, Neon Lounge Purple*). Removed text badges from the Welcome Screen barrels.
 - **`"Mulligan's Game - 26 cases ($1 - $1000)"` built-in board** (`1, 3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 300, 400, 500, 750, 1000`), auto-seeded/migrated into existing SQLite databases on startup, plus **`$00.00` dollar-and-cent Banker offers** (`BankerEngine.RoundForShow` + `CurrencyFormatter.FormatOffer`).
 - **Contestant Draw & Phone QR Sign-Ups (`🎟️ Contestants` + `/apply`)**: manual/bulk applicant entry, **`🧪 Add 25 Test Names`** button, mobile QR sign-up portal (auto-displayed with 1-2-3 login steps on the Pre-Game Announcement screen when Phone Sign-In is active), randomized **5–10s "Computer Thinking"** Audience light show, and 1-click Send Winner to Game.

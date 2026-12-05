@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:32:00 -> Format BankerOfferRecord and SavedGameRecord offers with $00.00 cents via CurrencyFormatter.FormatOffer
+// Edited on Dec 5, 2026 @ 09:21:00 -> Persist BankerPersonality in GameSnapshot
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lyracist.Shared;
@@ -57,6 +57,7 @@ public class GameSnapshot
     public string VenueLogoPath { get; set; } = string.Empty;
     public string VenueBrandColorHex { get; set; } = "#F59E0B";
     public string Notes { get; set; } = string.Empty;
+    public BankerPersonality BankerPersonality { get; set; } = BankerPersonality.Classic;
     public GamePhase Phase { get; set; }
     public GameOutcome Outcome { get; set; }
     public int CurrentRound { get; set; }
@@ -297,4 +298,15 @@ public sealed class ApplicantSubmitResult
     public string FormattedName { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
     public int ApplicantCount { get; set; }
+}
+
+public sealed class AudienceOfferBadge
+{
+    public int RoundNumber { get; set; }
+    public string RoundLabel { get; set; } = string.Empty;
+    public string FormattedAmount { get; set; } = string.Empty;
+    public string Decision { get; set; } = string.Empty;
+    public bool IsDealAccepted { get; set; }
+    public bool IsWhatIf { get; set; }
+    public bool IsHighestOffer { get; set; }
 }

@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:24:00 -> Remove Welcome Screen barrel text and render Venue Branding (Logo, Tagline & Brand Color) on BrowserCast /board and mobile /apply
+// Edited on Dec 4, 2026 @ 23:54:00 -> Render Previous Banker Offers strip on Smart TV BrowserCast (/board) and overlays
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -393,6 +393,17 @@ public sealed class DealWebCastServer : IDisposable
   .case.barrel .case-num { background: rgba(22,14,10,0.88); color: #fef08a; }
   .case-sub { font-size: 1.15vh; font-weight: 800; letter-spacing: 0.4px; margin-top: 2px; color: #fde047; }
   .my-case-bar { display: flex; justify-content: space-between; align-items: center; padding: 1.1vh 1.6vw; background: rgba(24,20,38,0.95); border: 1.5px solid #3f385c; border-radius: 12px; font-size: 2.1vh; font-weight: 800; }
+  .prev-offers-bar { display: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6vw; padding: 0.7vh 1.2vw; background: rgba(18,14,32,0.92); border: 1.5px solid #3b3358; border-radius: 11px; }
+  .prev-offers-bar.show { display: flex; }
+  .po-lbl { font-size: 1.55vh; font-weight: 900; color: #f59e0b; letter-spacing: 1px; margin-right: 0.4vw; }
+  .po-chip { display: inline-flex; align-items: center; gap: 0.45vw; padding: 0.4vh 0.85vw; border-radius: 8px; background: rgba(24,19,43,0.95); border: 2px solid #475569; font-weight: 900; }
+  .po-chip.high { border-color: #f59e0b; }
+  .po-chip.whatif { background: rgba(45,25,82,0.95); border-color: #a78bfa; }
+  .po-chip.deal { background: rgba(6,78,59,0.95); border-color: #34d399; }
+  .po-rd { font-size: 1.4vh; color: #94a3b8; }
+  .po-amt { font-size: 1.95vh; color: #fde047; }
+  .po-chip.whatif .po-amt { color: #ddd6fe; }
+  .po-chip.deal .po-amt { color: #6ee7b7; }
   .overlay { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(7,6,12,0.92); backdrop-filter: blur(8px); z-index: 50; text-align: center; padding: 4vw; }
   .overlay.show { display: flex; }
   .ov-badge { font-size: 2.6vh; font-weight: 900; letter-spacing: 4px; color: #fbbf24; text-transform: uppercase; margin-bottom: 1.6vh; }
@@ -473,6 +484,7 @@ public sealed class DealWebCastServer : IDisposable
     <div class="col" id="lowCol"></div>
     <div class="center">
       <div class="cases" id="casesGrid"></div>
+      <div class="prev-offers-bar" id="prevOffersBoard"></div>
       <div class="my-case-bar">
         <span id="myCaseText">YOUR CASE: —</span>
         <span id="lastRevealText" style="color:#fbbf24;"></span>
@@ -511,6 +523,22 @@ async function poll() {
     vtb.textContent = d.VenueTagline || '';
     vtb.style.color = brandColor;
 
+    const prevList = d.PreviousOffers || [];
+    const buildPrevChips = () => prevList.map(o => {
+      const c = o.IsDealAccepted ? 'deal' : o.IsWhatIf ? 'whatif' : o.IsHighestOffer ? 'high' : '';
+      return `<span class="po-chip ${c}"><span class="po-rd">${esc(o.RoundLabel)}</span><span class="po-amt">${esc(o.FormattedAmount)}</span></span>`;
+    }).join('');
+    const pob = document.getElementById('prevOffersBoard');
+    if (prevList.length > 0) {
+      pob.className = 'prev-offers-bar show';
+      pob.innerHTML = `<span class="po-lbl">PREVIOUS OFFERS:</span>${buildPrevChips()}`;
+    } else {
+      pob.className = 'prev-offers-bar';
+      pob.innerHTML = '';
+    }
+    const ovPrevHtml = prevList.length > 0
+      ? `<div class="prev-offers-bar show" style="margin-top:2.8vh;padding:1.1vh 1.8vw;max-width:88vw;"><span class="po-lbl">PREVIOUS BANKER OFFERS:</span>${buildPrevChips()}</div>`
+      : '';
     const isBarrel = !!d.IsBarrelStyle;
     const low = document.getElementById('lowCol');
     const high = document.getElementById('highCol');
@@ -549,15 +577,15 @@ async function poll() {
     } else if (d.EffectiveScene === 'BankerCalling') {
       ov.className = 'overlay show';
       ov.style.background = 'rgba(10,6,18,0.93)';
-      ov.innerHTML = `${d.LastRevealBanner ? `<div class="ov-sub" style="color:#38bdf8;font-weight:900;margin-bottom:2vh;">${esc(d.LastRevealBanner)}</div>` : ''}<div class="ov-badge pulse">INCOMING CALL</div><div class="ov-big pulse">📞 BANKER CALLING...</div><div class="ov-sub">${esc(d.ContestantName ? d.ContestantName + ', get ready for the Banker\'s offer!' : 'Get ready for the Banker\'s offer!')}</div>`;
+      ov.innerHTML = `${d.LastRevealBanner ? `<div class="ov-sub" style="color:#38bdf8;font-weight:900;margin-bottom:2vh;">${esc(d.LastRevealBanner)}</div>` : ''}<div class="ov-badge pulse">INCOMING CALL</div><div class="ov-big pulse">📞 BANKER CALLING...</div><div class="ov-sub">${esc(d.ContestantName ? d.ContestantName + ', get ready for the Banker\'s offer!' : 'Get ready for the Banker\'s offer!')}</div>${ovPrevHtml}`;
     } else if (d.EffectiveScene === 'BankerOffer') {
       ov.className = 'overlay show';
       ov.style.background = 'rgba(10,6,18,0.93)';
-      ov.innerHTML = `<div class="ov-badge">THE BANKER OFFERS</div><div class="ov-big">${esc(d.FormattedBankerOffer)}</div><div class="ov-sub">${esc(d.BankerMessage || '')}</div><div class="ov-pills"><div class="pill-deal">DEAL</div><div class="pill-nodeal">NO DEAL</div></div>`;
+      ov.innerHTML = `<div class="ov-badge">THE BANKER OFFERS</div><div class="ov-big">${esc(d.FormattedBankerOffer)}</div><div class="ov-sub">${esc(d.BankerMessage || '')}</div><div class="ov-pills"><div class="pill-deal">DEAL</div><div class="pill-nodeal">NO DEAL</div></div>${ovPrevHtml}`;
     } else if (d.EffectiveScene === 'ProveoutOffer') {
       ov.className = 'overlay show';
       ov.style.background = 'rgba(11,8,22,0.94)';
-      ov.innerHTML = `<div class="ov-badge" style="color:#c4b5fd;">PROVEOUT MODE</div><div class="ov-sub" style="color:#f59e0b;font-weight:900;">IF YOU HAD SAID 'NO DEAL', THEN YOUR OFFER WOULD HAVE BEEN</div><div class="ov-big">${esc(d.FormattedBankerOffer)}</div><div class="ov-sub">${esc(d.ProveoutDealTakenText || '')}</div><div class="ov-sub" style="margin-top:1.5vh;font-weight:900;color:${esc(d.ProveoutComparisonColor || '#fde047')};">${esc(d.ProveoutComparisonText || '')}</div>`;
+      ov.innerHTML = `<div class="ov-badge" style="color:#c4b5fd;">PROVEOUT MODE</div><div class="ov-sub" style="color:#f59e0b;font-weight:900;">IF YOU HAD SAID 'NO DEAL', THEN YOUR OFFER WOULD HAVE BEEN</div><div class="ov-big">${esc(d.FormattedBankerOffer)}</div><div class="ov-sub">${esc(d.ProveoutDealTakenText || '')}</div><div class="ov-sub" style="margin-top:1.5vh;font-weight:900;color:${esc(d.ProveoutComparisonColor || '#fde047')};">${esc(d.ProveoutComparisonText || '')}</div>${ovPrevHtml}`;
     } else if (d.EffectiveScene === 'ContestantDraw') {
       ov.className = 'overlay show';
       ov.style.background = 'radial-gradient(circle at 50% 38%, #3b1d09 0%, #160b18 58%, #060409 100%)';
@@ -581,7 +609,7 @@ async function poll() {
       const finBrand = (d.VenueLogoDataUri || d.VenueName)
         ? `<div style="display:flex;align-items:center;justify-content:center;gap:1.2vw;margin-bottom:1.5vh;">${d.VenueLogoDataUri ? `<img src="${esc(d.VenueLogoDataUri)}" style="max-height:7vh;max-width:18vw;object-fit:contain;" alt=""/>` : ''}${d.VenueName ? `<span style="font-size:2.8vh;font-weight:900;color:${esc(brandColor)};">${esc(d.VenueName)}</span>` : ''}</div>`
         : '';
-      ov.innerHTML = `${finBrand}<div class="ov-badge">${esc(d.ResultHeadline || 'GAME OVER')}</div><div class="ov-big">${esc(d.FormattedFinalPayout || '')}</div><div class="ov-sub">${esc(d.ResultSubtext || '')}</div>`;
+      ov.innerHTML = `${finBrand}<div class="ov-badge">${esc(d.ResultHeadline || 'GAME OVER')}</div><div class="ov-big">${esc(d.FormattedFinalPayout || '')}</div><div class="ov-sub">${esc(d.ResultSubtext || '')}</div>${ovPrevHtml}`;
     } else {
       ov.className = 'overlay';
       ov.innerHTML = '';
@@ -866,6 +894,16 @@ public class AudienceBroadcastPayload
     public List<BroadcastSlotDto> LowSlots { get; set; } = [];
     public List<BroadcastSlotDto> HighSlots { get; set; } = [];
     public List<BroadcastCaseDto> Cases { get; set; } = [];
+    public List<BroadcastOfferDto> PreviousOffers { get; set; } = [];
+}
+
+public class BroadcastOfferDto
+{
+    public string RoundLabel { get; set; } = string.Empty;
+    public string FormattedAmount { get; set; } = string.Empty;
+    public bool IsDealAccepted { get; set; }
+    public bool IsWhatIf { get; set; }
+    public bool IsHighestOffer { get; set; }
 }
 
 public class BroadcastSlotDto

@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:02:00 -> Add CaseVisualStyle enum (ClassicBriefcase default + BourbonBarrel option)
+// Edited on Dec 5, 2026 @ 00:12:00 -> Add BankerPersonality.Mulligan for Mulligan's Game risk-adjusted Banker algorithm
 namespace DealOrNoDeal.Models;
 
 public enum GamePhase
@@ -33,7 +33,8 @@ public enum BankerPersonality
     Stingy = 0,
     Classic = 1,
     Generous = 2,
-    Wildcard = 3
+    Wildcard = 3,
+    Mulligan = 4
 }
 
 public enum GameOutcome

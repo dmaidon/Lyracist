@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:33:00 -> Format Banker offers, EV, and CustomOfferInput with $00.00 cents precision
+// Edited on Dec 5, 2026 @ 09:42:00 -> Pass RoundStartExpectedValue into live Banker offer preview for Mulligan's algorithm
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -794,7 +794,8 @@ public partial class GameHostViewModel : ObservableObject
                 _engine.BankerPersonality,
                 _engine.LastRevealedAmount,
                 _engine.BoardTopPrize,
-                _engine.WildcardMultiplier);
+                _engine.WildcardMultiplier,
+                _engine.RoundStartExpectedValue);
             SuggestedOfferText = CurrencyFormatter.FormatOffer(preview.SuggestedOffer, _engine.CurrencySymbol);
             CustomOfferInput = preview.SuggestedOffer.ToString("F2", CultureInfo.InvariantCulture);
             BankerMessageInput = preview.SuggestedMessage;

@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:33:00 -> Format Banker offers and EV logs with $00.00 cents via CurrencyFormatter.FormatOffer
+// Edited on Dec 5, 2026 @ 09:42:00 -> Track RoundStartExpectedValue so Mulligan's Banker algorithm incorporates round-over-round EV momentum
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -45,7 +45,17 @@ public sealed class DealGameEngine
     public string HostName { get; set; } = "Guest DJ";
     public string VenueName { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
-    public BankerPersonality BankerPersonality { get; set; } = BankerPersonality.Classic;
+    private BankerPersonality _bankerPersonality = BankerPersonality.Classic;
+
+    public bool IsMulliganAlgorithmLocked => BankerEngine.IsMulliganPreset(PresetName);
+
+    public BankerPersonality BankerPersonality
+    {
+        get => IsMulliganAlgorithmLocked ? BankerPersonality.Mulligan : _bankerPersonality;
+        set => _bankerPersonality = IsMulliganAlgorithmLocked
+            ? BankerPersonality.Mulligan
+            : (value == BankerPersonality.Mulligan ? BankerPersonality.Classic : value);
+    }
 
     public GamePhase Phase { get; private set; } = GamePhase.Ready;
     public GameOutcome Outcome { get; private set; } = GameOutcome.InProgress;
@@ -84,6 +94,20 @@ public sealed class DealGameEngine
         : null;
     public CaseSnapshot? FinalOtherCase => Cases.FirstOrDefault(c => !c.IsOpened && !c.IsContestantCase);
     public decimal BoardTopPrize => PrizeSlotDefinitions.Count > 0 ? PrizeSlotDefinitions.Max(s => s.Amount) : 0m;
+
+    /// <summary>Exact unrounded Expected Value of the board at the start of <see cref="CurrentRound"/> (before any cases in the current round were opened).</summary>
+    public decimal RoundStartExpectedValue
+    {
+        get
+        {
+            int round = Math.Max(1, CurrentRound);
+            var roundStartAmounts = Cases
+                .Where(c => !c.IsOpened || (c.OpenedInRound ?? round) >= round)
+                .Select(c => c.Amount)
+                .ToList();
+            return roundStartAmounts.Count > 0 ? roundStartAmounts.Average() : CurrentExpectedValue;
+        }
+    }
 
     public DealGameEngine(IDealSoundService? sound = null)
     {
@@ -730,7 +754,8 @@ public sealed class DealGameEngine
             BankerPersonality,
             LastRevealedAmount,
             BoardTopPrize,
-            WildcardMultiplier);
+            WildcardMultiplier,
+            RoundStartExpectedValue);
 
         SuggestedBankerOffer = calc.SuggestedOffer;
         CurrentBankerOffer = calc.SuggestedOffer;
@@ -751,6 +776,7 @@ public sealed class DealGameEngine
             HostName = HostName,
             VenueName = VenueName,
             Notes = Notes,
+            BankerPersonality = BankerPersonality,
             Phase = Phase,
             Outcome = Outcome,
             CurrentRound = CurrentRound,
@@ -905,6 +931,7 @@ public sealed class DealGameEngine
         HostName = snap.HostName;
         VenueName = snap.VenueName;
         Notes = snap.Notes;
+        BankerPersonality = snap.BankerPersonality;
         Phase = snap.Phase;
         Outcome = snap.Outcome;
         CurrentRound = snap.CurrentRound;

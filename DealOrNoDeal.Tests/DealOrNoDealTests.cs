@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:33:00 -> Verify Banker offer $00.00 cents calculation/formatting and "Mulligan's Game - 26 cases ($1 - $1000)" preset name
+// Edited on Dec 5, 2026 @ 10:18:00 -> Verify Mulligan's 2,174-sample PowerPoint-calibrated EV curve, exclusive lock, and >= MinRemaining safety clamp
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1027,5 +1027,158 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.Equal(string.Empty, unbrandedPortal.VenueName);
         Assert.Equal(string.Empty, unbrandedPortal.VenueLogoDataUri);
         Assert.Equal("Mulligan's", db.LoadSettings().VenueName);
+    }
+
+    [Fact]
+    public void AudienceDisplay_ShowsChronologicalPreviousBankerOffers_WithoutDuplicatingCurrentPendingOffer()
+    {
+        var preset = PrizeBoardPreset.CreateBuiltInPresets().First(p => p.Name == "Mulligan's Game - 26 cases ($1 - $1000)");
+        var engine = new DealGameEngine();
+        var audienceVm = new AudienceDisplayViewModel();
+        var settings = new DealSettings();
+
+        engine.StartNewGame(preset, "Sarah O'Neal", "DJ Dennis", "Mulligan's");
+        Assert.True(engine.SelectContestantCase(1));
+
+        // Round 1: trigger Banker offer ($45.25) -> Pending offer is shown in big center card, so PreviousOffers is still empty
+        Assert.True(engine.TriggerBankerCallNow());
+        Assert.True(engine.PresentBankerOffer(45.25m));
+        audienceVm.SyncFromEngine(engine, settings, AudienceSceneMode.Auto);
+
+        Assert.Equal("$45.25", audienceVm.FormattedBankerOffer);
+        Assert.False(audienceVm.HasPreviousOffers);
+        Assert.Empty(audienceVm.PreviousOffers);
+
+        // Reject Round 1 ("NO DEAL") -> now Round 1 ($45.25) appears in PreviousOffers on the Live Game Board!
+        Assert.True(engine.RejectDeal(allowSwapAtFinalTwo: true));
+        audienceVm.SyncFromEngine(engine, settings, AudienceSceneMode.Auto);
+
+        Assert.True(audienceVm.HasPreviousOffers);
+        var rd1 = Assert.Single(audienceVm.PreviousOffers);
+        Assert.Equal("RD 1", rd1.RoundLabel);
+        Assert.Equal("$45.25", rd1.FormattedAmount);
+        Assert.False(rd1.IsDealAccepted);
+
+        // Round 2: present a second offer ($118.60) -> PreviousOffers shows RD 1 ($45.25) without duplicating active $118.60
+        Assert.True(engine.TriggerBankerCallNow());
+        Assert.True(engine.PresentBankerOffer(118.60m));
+        audienceVm.SyncFromEngine(engine, settings, AudienceSceneMode.Auto);
+
+        Assert.Equal("$118.60", audienceVm.FormattedBankerOffer);
+        Assert.Single(audienceVm.PreviousOffers);
+        Assert.Equal("$45.25", audienceVm.PreviousOffers[0].FormattedAmount);
+
+        // Accept Round 2 DEAL ($118.60) -> FinalResult shows full offer history (RD 1 + RD 2 ✓) on Audience & BrowserCast
+        Assert.True(engine.AcceptDeal());
+        audienceVm.SyncFromEngine(engine, settings, AudienceSceneMode.Auto);
+
+        Assert.Equal(2, audienceVm.PreviousOffers.Count);
+        Assert.Equal("RD 1", audienceVm.PreviousOffers[0].RoundLabel);
+        Assert.Equal("$45.25", audienceVm.PreviousOffers[0].FormattedAmount);
+        Assert.Equal("RD 2 ✓", audienceVm.PreviousOffers[1].RoundLabel);
+        Assert.Equal("$118.60", audienceVm.PreviousOffers[1].FormattedAmount);
+        Assert.True(audienceVm.PreviousOffers[1].IsDealAccepted);
+        Assert.True(audienceVm.PreviousOffers[1].IsHighestOffer);
+
+        var castPayload = audienceVm.ToBroadcastPayload();
+        Assert.Equal(2, castPayload.PreviousOffers.Count);
+        Assert.Equal("$118.60", castPayload.PreviousOffers[1].FormattedAmount);
+        Assert.True(castPayload.PreviousOffers[1].IsDealAccepted);
+    }
+
+    [Fact]
+    public void MulligansAlgorithm_AutoActivatesOnMulligansBoard_MatchesPowerPointEvBands_AndPreventsBelowMinimumBug()
+    {
+        var preset = PrizeBoardPreset.CreateBuiltInPresets()
+            .First(p => p.Name == "Mulligan's Game - 26 cases ($1 - $1000)");
+
+        var deterministicMap = preset.Slots
+            .Select((s, idx) => (CaseNumber: idx + 1, s.Amount))
+            .ToDictionary(x => x.CaseNumber, x => x.Amount);
+
+        var game1 = new DealGameEngine();
+        // Even if Generous/Stingy/Wildcard is passed or assigned afterward, Mulligan's Game stays locked to BankerPersonality.Mulligan
+        game1.StartNewGame(preset, "Player One", "Guest DJ", "Mulligan's", BankerPersonality.Generous, deterministicMap);
+
+        Assert.True(game1.IsMulliganAlgorithmLocked);
+        Assert.Equal(BankerPersonality.Mulligan, game1.BankerPersonality);
+
+        game1.BankerPersonality = BankerPersonality.Stingy;
+        Assert.Equal(BankerPersonality.Mulligan, game1.BankerPersonality);
+
+        // Non-Mulligan boards cannot be assigned BankerPersonality.Mulligan
+        var nonMulliganEngine = new DealGameEngine();
+        var classicPreset = PrizeBoardPreset.CreateBuiltInPresets().First(p => p.CaseCount == 16);
+        nonMulliganEngine.StartNewGame(classicPreset, "Alex", "Guest DJ", "Pub", BankerPersonality.Mulligan);
+        Assert.False(nonMulliganEngine.IsMulliganAlgorithmLocked);
+        Assert.Equal(BankerPersonality.Classic, nonMulliganEngine.BankerPersonality);
+
+        static void PlayRoundAndAssertInPowerPointBand(
+            DealGameEngine eng,
+            decimal[] amountsToOpen,
+            decimal expectedExactOffer,
+            double pptMinRatio,
+            double pptMaxRatio)
+        {
+            foreach (decimal amt in amountsToOpen)
+            {
+                var target = eng.Cases.First(c => !c.IsOpened && !c.IsContestantCase && c.Amount == amt);
+                Assert.True(eng.InteractWithCase(target.CaseNumber, suspenseMode: false));
+            }
+
+            Assert.Equal(GamePhase.BankerCalling, eng.Phase);
+            Assert.Equal(expectedExactOffer, eng.SuggestedBankerOffer);
+
+            var rem = eng.Cases.Where(c => !c.IsOpened).Select(c => c.Amount).ToList();
+            decimal ev = rem.Average();
+            double ratio = (double)(expectedExactOffer / ev);
+            Assert.InRange(ratio, pptMinRatio, pptMaxRatio);
+            Assert.InRange(expectedExactOffer, rem.Min(), rem.Max());
+
+            Assert.True(eng.PresentBankerOffer());
+            Assert.Equal(expectedExactOffer, eng.CurrentBankerOffer);
+            Assert.True(eng.RejectDeal(allowSwapAtFinalTwo: true));
+        }
+
+        // === LIVE GAME 1 (Rounds 1-5) — every offer sits squarely inside Mulligan's PowerPoint Offer/EV band ===
+        int g1MyCase = game1.Cases.First(c => c.Amount == 400m).CaseNumber;
+        Assert.True(game1.SelectContestantCase(g1MyCase));
+
+        PlayRoundAndAssertInPowerPointBand(game1, [20m, 70m, 125m, 150m, 300m, 500m], 23.79m, 0.094, 0.193);
+        PlayRoundAndAssertInPowerPointBand(game1, [10m, 15m, 40m, 3m, 45m],           37.11m, 0.109, 0.225);
+        PlayRoundAndAssertInPowerPointBand(game1, [1000m, 1m, 60m, 30m],              44.85m, 0.163, 0.336);
+        PlayRoundAndAssertInPowerPointBand(game1, [50m, 200m, 175m],                  66.13m, 0.218, 0.450);
+        PlayRoundAndAssertInPowerPointBand(game1, [750m, 80m],                        47.72m, 0.300, 0.612);
+
+        // === LIVE GAME 2 (All 9 Rounds down to Final Two [125, 750]) ===
+        var game2 = new DealGameEngine();
+        game2.StartNewGame(preset, "Player Two", "Guest DJ", "Mulligan's", BankerPersonality.Classic, deterministicMap);
+        Assert.Equal(BankerPersonality.Mulligan, game2.BankerPersonality);
+
+        int g2MyCase = game2.Cases.First(c => c.Amount == 750m).CaseNumber;
+        Assert.True(game2.SelectContestantCase(g2MyCase));
+
+        PlayRoundAndAssertInPowerPointBand(game2, [40m, 70m, 35m, 60m, 150m, 80m], 30.50m,  0.094, 0.193);
+        PlayRoundAndAssertInPowerPointBand(game2, [3m, 20m, 45m, 5m, 400m],        40.98m,  0.109, 0.225);
+        PlayRoundAndAssertInPowerPointBand(game2, [10m, 300m, 15m, 500m],          61.66m,  0.163, 0.336);
+        PlayRoundAndAssertInPowerPointBand(game2, [30m, 200m, 1000m],              54.45m,  0.218, 0.450);
+        PlayRoundAndAssertInPowerPointBand(game2, [50m, 25m],                      103.67m, 0.300, 0.612);
+        PlayRoundAndAssertInPowerPointBand(game2, [1m],                            153.74m, 0.384, 0.795);
+        PlayRoundAndAssertInPowerPointBand(game2, [175m],                          169.90m, 0.384, 0.795);
+        PlayRoundAndAssertInPowerPointBand(game2, [90m],                           220.65m, 0.384, 0.795);
+        PlayRoundAndAssertInPowerPointBand(game2, [100m],                          311.54m, 0.384, 0.795);
+
+        Assert.Equal(GamePhase.FinalTwoDecision, game2.Phase);
+
+        // Verify extreme Final Two boards ([1, 1000], [50, 125], [80, 90]) never under-offer below MinRemaining (unlike PowerPoint's $35.50 bug on [50, 125])
+        var split1And1000 = BankerEngine.CalculateOffer([1m, 1000m], 26, 9, BankerPersonality.Mulligan, previousRoundExpectedValue: 350m);
+        Assert.Equal(360.30m, split1And1000.SuggestedOffer);
+
+        var tight50And125 = BankerEngine.CalculateOffer([50m, 125m], 26, 9, BankerPersonality.Mulligan, previousRoundExpectedValue: 116.67m);
+        Assert.Equal(56.08m, tight50And125.SuggestedOffer);
+        Assert.True(tight50And125.SuggestedOffer >= 50m);
+
+        var tight80And90 = BankerEngine.CalculateOffer([80m, 90m], 26, 9, BankerPersonality.Mulligan, previousRoundExpectedValue: 390m);
+        Assert.InRange(tight80And90.SuggestedOffer, 80m, 90m);
     }
 }

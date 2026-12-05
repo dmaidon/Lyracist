@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:32:00 -> Format Banker offers, Deal comparisons, and Deal payouts with $00.00 cents precision
+// Edited on Dec 4, 2026 @ 23:54:00 -> Populate PreviousOffers and HasPreviousOffers for AudienceWindow and Smart TV BrowserCast
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -36,6 +36,10 @@ public partial class AudienceDisplayViewModel : ObservableObject
     public ObservableCollection<PrizeSlot> LowSlots { get; } = [];
     public ObservableCollection<PrizeSlot> HighSlots { get; } = [];
     public ObservableCollection<BriefcaseItem> Cases { get; } = [];
+    public ObservableCollection<AudienceOfferBadge> PreviousOffers { get; } = [];
+
+    [ObservableProperty]
+    private bool _hasPreviousOffers;
 
     [ObservableProperty]
     private AudienceSceneMode _sceneOverride = AudienceSceneMode.Auto;
@@ -709,6 +713,36 @@ public partial class AudienceDisplayViewModel : ObservableObject
             : CurrencyFormatter.FormatOffer(0m, engine.CurrencySymbol);
         BankerMessage = engine.CurrentBankerMessage;
 
+        // Build chronological Previous Banker Offers list (excluding the active pending/current-proveout offer already shown in the giant center card)
+        var priorRecords = engine.OfferHistory
+            .Where(o => !string.Equals(o.Decision, "Pending", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (engine.Phase == GamePhase.ProveoutOffer && priorRecords.Count > 0 &&
+            string.Equals(priorRecords[^1].Decision, "WHAT IF", StringComparison.OrdinalIgnoreCase))
+        {
+            priorRecords.RemoveAt(priorRecords.Count - 1);
+        }
+
+        decimal highestPrior = priorRecords.Count > 0 ? priorRecords.Max(o => o.ActualAmount) : 0m;
+        PreviousOffers.Clear();
+        foreach (var o in priorRecords)
+        {
+            bool isDeal = string.Equals(o.Decision, "DEAL", StringComparison.OrdinalIgnoreCase);
+            bool isWhatIf = string.Equals(o.Decision, "WHAT IF", StringComparison.OrdinalIgnoreCase);
+            PreviousOffers.Add(new AudienceOfferBadge
+            {
+                RoundNumber = o.RoundNumber,
+                RoundLabel = isWhatIf ? $"RD {o.RoundNumber} (IF)" : (isDeal ? $"RD {o.RoundNumber} ✓" : $"RD {o.RoundNumber}"),
+                FormattedAmount = CurrencyFormatter.FormatOffer(o.ActualAmount, engine.CurrencySymbol),
+                Decision = o.Decision,
+                IsDealAccepted = isDeal,
+                IsWhatIf = isWhatIf,
+                IsHighestOffer = priorRecords.Count > 1 && o.ActualAmount == highestPrior
+            });
+        }
+        HasPreviousOffers = PreviousOffers.Count > 0;
+
         // Proveout Deal vs Hypothetical Offer comparison
         if (engine.AcceptedDealAmount.HasValue && engine.CurrentBankerOffer.HasValue)
         {
@@ -1089,6 +1123,14 @@ public partial class AudienceDisplayViewModel : ObservableObject
                 IsContestantCase = c.IsContestantCase,
                 IsStaged = c.IsStagedForReveal,
                 OpenedDisplay = c.IsOpened ? c.FormattedValue : string.Empty
+            }).ToList(),
+            PreviousOffers = PreviousOffers.Select(o => new BroadcastOfferDto
+            {
+                RoundLabel = o.RoundLabel,
+                FormattedAmount = o.FormattedAmount,
+                IsDealAccepted = o.IsDealAccepted,
+                IsWhatIf = o.IsWhatIf,
+                IsHighestOffer = o.IsHighestOffer
             }).ToList()
         };
     }

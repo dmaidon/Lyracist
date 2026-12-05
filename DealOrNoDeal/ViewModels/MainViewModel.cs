@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:43:00 -> Document Venue Branding, $00.00 Banker offers, and Mulligan's Game in HelpViewModel
+// Edited on Dec 5, 2026 @ 10:22:00 -> Document Previous Banker Offers strip and exclusive Mulligan's Banker Algorithm in HelpViewModel
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -103,7 +103,7 @@ public partial class SettingsViewModel : ObservableObject
         _showPreGameVenue = settings.ShowPreGameVenue;
         _allowPhoneSignIn = settings.AllowPhoneSignIn;
         _caseVisualStyleIndex = (int)settings.CaseVisualStyle;
-        _bankerPersonalityIndex = (int)settings.BankerPersonality;
+        _bankerPersonalityIndex = Math.Clamp((int)settings.BankerPersonality, 0, 3);
         _suspenseRevealMode = settings.SuspenseRevealMode;
         _allowSwapAtFinalTwo = settings.AllowSwapAtFinalTwo;
         _autoSaveInProgress = settings.AutoSaveInProgress;
@@ -263,7 +263,7 @@ public partial class HelpViewModel : ObservableObject
                 "• Host Peek Mode: Toggle '👁️ Host Peek' to secretly view every unopened case's dollar amount on your Host Console — NEVER revealed on the Audience Display!\n\n" +
                 "• Full Undo Stack: Accidentally clicked Case #12 instead of Case #21? Press '↩ Undo' to step cleanly backward without breaking the board.\n\n" +
                 "• Optional 2-Step Suspense Reveal: Leave unchecked for instant 1-click case opening, or check '🎭 2-Step Suspense' to spotlight 'OPENING CASE #14...' with a drumroll until you click the case again or press '💥 REVEAL CASE'.\n\n" +
-                "• Banker Overrides, Cents ($00.00) Precision & Anytime Calls: Banker offers calculate to exact dollars and cents ($00.00) — accept the suggested offer, nudge +/-10%, match EV, or type ANY custom dollar figure and message. You can also ring the Banker early at any time.\n\n" +
+                "• Banker Overrides, Cents ($00.00) Precision, Previous Offers Strip & Mulligan's Algorithm: Banker offers calculate to exact dollars and cents ($00.00) — accept the suggested offer, nudge +/-10%, match EV, or type ANY custom dollar figure and message, and ring the Banker early anytime. Audience Monitors and Smart TV BrowserCast (/board) display a chronological 'Previous Banker Offers' strip (RD 1, RD 2, ...) across the Live Game Board, Banker Calling, Banker Offer, Proveout, and Final Result screens (highlighting the highest offer in gold, accepted DEAL offers in green, and Proveout WHAT IF offers in purple). Selecting 'Mulligan's Game - 26 cases ($1 - $1000)' automatically and exclusively locks the game to Mulligan's calibrated 9-round Banker Algorithm.\n\n" +
                 "• Venue Branding Suite (Logo, Name, Tagline & Brand Color): Configure your Venue Logo image (.png/.jpg/.webp), Venue Name, Venue Tagline/Sponsor line, and Brand Accent Color (including Irish/Pub Emerald) in Settings -> Venue Branding, or uncheck 'Enable Venue Branding' anytime for unbranded private events without deleting your saved venue assets.\n\n" +
                 "• Pre-Game Announcement Banner (Audience Monitors Only): Before a game starts (or anytime via the '🎬 Pre-Game' TV Scene button), Audience Monitors and Smart TVs display a themed welcome banner showcasing your Host Name(s), Venue Logo & Name, live Top Prize, Edition Badge, promo message, and (when Phone Sign-In is active) the scannable QR code & 1-2-3 phone login steps — never shown on the Host screen.\n\n" +
                 "• Toggleable TV Scene Switcher: Flip the TV between Auto, Pre-Game Banner, Contestant Draw, Live Board, Banker Ringing, Offer, Result, or Blackout. Clicking '⬛ Blackout ON' (or any active override) a second time immediately restores the previous screen!\n\n" +

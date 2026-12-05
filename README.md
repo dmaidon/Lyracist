@@ -1,10 +1,10 @@
-<!-- Edited on Dec 4, 2026 @ 23:33:00 -> Document $00.00 cents Banker offers and renamed "Mulligan's Game - 26 cases ($1 - $1000)" board -->
+<!-- Edited on Dec 5, 2026 @ 10:18:00 -> Document 2,174-sample PowerPoint calibration for Mulligan's Banker Algorithm -->
 # Lyracist Pro Suite - System Manual & Architecture Guide
-    
+
 Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application designed for professional KJs and home entertainment. Built using WPF and .NET 10, it offers a safe, DJ-friendly Auto-Advance system with grace period timer and fill-in music ducking, advanced multi-monitor projection, rich audio customization, high-speed in-memory library scanning and metadata probing (TagLibSharp), local and streaming library search, an integrated mobile tablet server for performer lyrics, active rotation management with current performer top-floating, smart new singer round insertion, inactive singer filtering, intelligent name and artist proper-casing with mixed-case and apostrophe prefix support, spacious high-DPI singer cards with full button border visibility on 1080p laptops, global auto-highlighting/select-all on focus across all text and numeric inputs, responsive portrait/landscape tablet layouts and Android launch stability in `KSRotation.Maui`, dedicated cross-app landscape tablet kiosk request station (`kiosk.html`) with Attractor/Welcome screen and PWA fullscreen support, remote DJ web control with checkmark-first action buttons and popup modal performer addition (`dj.html`), integrated interactive pub/bar trivia with dedicated separate settings, manual DJ game flow controls with question jumping, timer adjustments, and keyboard shortcuts, multi-monitor auto-casting, randomized answer elimination, non-overlapping score and intermission screens, automated projection pause synchronization, dynamic tiered option value scoring (100% / 70% / 40%), Knockout Trivia standalone game-show module with phone/tablet QR connect, session security, testing module & DJ bot simulator, and automatic internal scoring (`KnockoutTrivia.exe`), **Deal or No Deal — Host Edition** standalone live game-show console with SQLite prize boards, saved/resumable games, Banker AI + overrides, and multi-monitor/wireless casting (`DealOrNoDeal.exe`), a dedicated Trivia Database Creator (`TriviaDbCreator.exe`), Scaryoke standalone roulette wheel module with dual-monitor audience projection (`ScaryokeWheel.exe`), integrated Scaryoke singer rotation challenge spins with tablet remote control in `KSRotation`, and a unified, consolidated directory architecture across all apps (`Settings/`, `Data/`, `Banners/`, `Packs/`, `Logs/`).
 
 ---
-    
+
 ## Key Features
 
 ### 💼 Deal or No Deal — Host Edition (`DealOrNoDeal`, `DealOrNoDeal.Tests`)
@@ -14,7 +14,7 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
   - **Contestant Draw & Phone QR Sign-Up Tab (`ContestantDrawView`, `ContestantDrawViewModel`, `DealWebCastServer`)**: Dedicated **`🎟️ Contestants`** tab allowing the host to type/paste applicant names, populate **25 random test names** (`🧪 Add 25 Test Names`), AND start the **Phone Sign-Up Server** (`http://<ip>:8088/apply`). Starting the server (when **`📱 Allow Phone Sign-In`** is enabled) automatically displays the **Pre-Game Announcement Screen** on Audience Monitors & Smart TVs with an integrated scannable **QR Code**, **1-2-3 phone login instructions**, and live player counter! Clicking **`🎲 SHUFFLE & DRAW WINNER`** runs a **randomized 5–10 second "Computer Thinking" show** on Audience Monitors and Smart TVs with flashing marquee chase lights, tumbling stage props (Briefcases or Bourbon Barrels), a 3-slot rolling name drum, 8-channel analyzer bars, live RNG telemetry, and synchronized SFX, plus 1-click **`🚀 Send Winner to Game`** and **`🔄 No-Show — Draw Again`**.
   - **Configurable Prize Boards (`PrizeBoardEditorView`)**: Ships with 6 built-in presets (*Classic 26-Case TV $0.01–$1M*, *Mulligan's Game - 26 cases ($1 - $1000)*, *Venue Jackpot 26-Case $0.01–$1,000*, *Bar & Pub Night $0.01–$100*, *Quick 16-Case Pub Blitz $1–$500*, *High-Roller Event $1–$10,000*) plus full CRUD, 6–26 case sizing, custom bar-tab/non-cash labels per slot, custom round schedules, and 1-click proportional top-prize scaling.
   - **Venue Branding Suite (`SettingsView`, `AudienceWindow`, `DealWebCastServer`)**: Dedicated **`🏟️ Venue Branding`** panel in Settings with a master **`Enable Venue Branding`** toggle (suppresses venue branding for private events without deleting saved venue assets), **Custom Venue Logo Image** picker (`.png`/`.jpg`/`.webp` rendered on Audience Monitors, Smart TV BrowserCast `/board`, Winner Screen, and Mobile Phone Sign-Up `/apply`), **Venue Tagline / Sponsor Banner**, and **Venue Brand Accent Color** (*Classic Gold, Irish / Pub Emerald, Electric Blue, Crimson Jackpot, Neon Lounge Purple*). Flanking Bourbon Barrels on the Welcome Screen render as clean, unadorned charred white-oak barrels with zero text.
-  - **Animated Case Reveals, Delayed Side-Badge Clearing & Live DJ Controls (`GameHostView`, `AudienceWindow`, `AudienceDisplayViewModel`, `DealGameEngine`)**: Choose between **`💼 Classic Metallic TV Briefcases`** (brushed silver-chrome cases with top carry handle, twin gold latches & gold Contestant Case) and **`🥃 Charred-Oak Bourbon Barrels`** in Settings. Every opened case plays a synchronized ~4.1-second 3D-styled opening animation with rising dollar placard and configurable translucent **Backdrop Dimming (`0%`–`95%`, default `55%`)**, **returns to the live Game Board with the corresponding side dollar badge still lit and highlighted**, **pauses for ~2.4 seconds** so the crowd spots it on the ladder, and **then** clears/crosses out the side badge (holding briefly on the updated board before any Banker Calling / Proveout transition!). Includes instant 1-click opening by default + optional **2-Step Suspense** mode, private **Host Peek** toggle, full **Undo Stack**, intelligent **Contestant Name Capitalization** (`Shared/NameFormatting.cs` supporting `McLamb`, `DeaR`, `O'Neal`), **Banker AI** (*Stingy / Classic / Generous / Wildcard*) with live EV math + custom offer/quip overrides and anytime Banker Calls, toggleable **TV Scene Switcher** (*Auto, Pre-Game, Draw, Board, Ringing, Offer, Result, Blackout*), **Final Two Keep-or-Swap**, **Proveout Mode**, **Physical Case Packing Cheat Sheet** copy, pre-start manual case swap, and a built-in **Synthesized SFX Soundboard**.
+  - **Animated Case Reveals, Delayed Side-Badge Clearing, Previous Banker Offers & Live DJ Controls (`GameHostView`, `AudienceWindow`, `AudienceDisplayViewModel`, `DealGameEngine`)**: Choose between **`💼 Classic Metallic TV Briefcases`** (brushed silver-chrome cases with top carry handle, twin gold latches & gold Contestant Case) and **`🥃 Charred-Oak Bourbon Barrels`** in Settings. Every opened case plays a synchronized ~4.1-second 3D-styled opening animation with rising dollar placard and configurable translucent **Backdrop Dimming (`0%`–`95%`, default `55%`)**, **returns to the live Game Board with the corresponding side dollar badge still lit and highlighted**, **pauses for ~2.4 seconds** so the crowd spots it on the ladder, and **then** clears/crosses out the side badge (holding briefly on the updated board before any Banker Calling / Proveout transition!). Audience Monitors and Smart TV BrowserCast (`/board`) also display a live chronological **Previous Banker Offers** strip (`RD 1`, `RD 2`, ...) across the Live Game Board, Banker Calling, Banker Offer, Proveout Offer, and Final Result screens (with `$00.00` dollar-and-cent precision, highest-offer gold trim, emerald `DEAL` badge, and purple `WHAT IF` badge). Includes instant 1-click opening by default + optional **2-Step Suspense** mode, private **Host Peek** toggle, full **Undo Stack**, intelligent **Contestant Name Capitalization** (`Shared/NameFormatting.cs` supporting `McLamb`, `DeaR`, `O'Neal`), **Banker AI** (*Stingy / Classic / Generous / Wildcard* for standard boards, plus a dedicated **Mulligan's Algorithm** permanently locked to `Mulligan's Game - 26 cases ($1 - $1000)` and calibrated across 2,174 live offers from Mulligan's PowerPoint deck while eliminating its RNG whiplash and `< MinRemaining` under-offer bugs) with live EV math + custom offer/quip overrides and anytime Banker Calls, toggleable **TV Scene Switcher** (*Auto, Pre-Game, Draw, Board, Ringing, Offer, Result, Blackout*), **Final Two Keep-or-Swap**, **Proveout Mode**, **Physical Case Packing Cheat Sheet** copy, pre-start manual case swap, and a built-in **Synthesized SFX Soundboard**.
   - **Multi-Monitor Projection, Pre-Game Announcement Banner & Wireless Casting (`DisplayCastView`, `AudienceWindow`, `DealDisplayManager`, `DealWebCastServer`)**: Project the broadcast-grade `16:9` Audience Display (`AudienceWindow`) to one or multiple HDMI/DP monitors simultaneously with per-monitor DPI positioning and **Identify Monitors** flash overlays, plus a configurable **Pre-Game Announcement Banner** (Audience Monitors & Smart TVs only — never on the Host screen) showcasing **Host Name(s)**, live-updating **Venue**, **live Top Prize** (`TOP PRIZE $...` synced to the selected Prize Board), **Edition Badge**, flanking metallic Briefcases or Bourbon Barrels, and optional promo footer (or integrated Phone QR card). Also supports **Google Chromecast** mDNS discovery/casting, **Miracast (Win+K)** integration, and a dedicated **Smart TV / Tablet BrowserCast** server (default port `8088` with scannable QR code and live native HTML5 Briefcase/Barrel + CSS 3D reveal + MJPEG endpoints).
   - **Power-Failure Auto-Recovery, Website Auto-Updates, Saved Games & Deployment (`GameRecoveryService`, `AppUpdateService`, `HistoryView`, `Deploy/Build-DealOrNoDeal-Release.ps1`, `Deploy/DealOrNoDeal_Deploy.ps1`)**: Dual-layer crash resilience atomically flushes `Data/dealornodeal_recovery.json` (`Flush(flushToDisk: true)`) on every move alongside `PRAGMA synchronous = FULL` SQLite saves, automatically prompting to restore an interrupted live game on startup. Built-in **Website Software Updater** checks `https://maidonww.com/downloads/dond-version.json` silently on startup (or on demand from **About** / **Settings**), displays release notes, verifies **SHA-256**, and launches a 1-click silent Inno Setup upgrade while preserving `dealornodeal.db`. Also includes manual saves, instant resume, full completed game archive with "Beat The Banker" delta tracking, notes editing, KPI cards, 1-click CSV export, a self-contained `win-x64` standalone installer (`DealOrNoDeal_Publish.iss` + auto-generated `dond-version.json` auto-staged to `C:\MaidonWW\downloads`), and a dedicated LUCY LAN deployment script (`DealOrNoDeal_Deploy.ps1`).
 
@@ -349,11 +349,10 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
 - **Interactive Singer Badge**: The "DONE (LAST ROUND)" indicator is an interactive clickable button badge (`DONE (LAST ROUND) ✕`). Clicking or tapping it on any singer row clears the `HasSungInLastRound` flag immediately.
 - **Instant Rotation Recalculation**: Removing the flag immediately restores the singer's eligibility as the Next Performer (`IsNext`), recalculates cumulative wait times and round duration estimations, and refreshes the full-screen audience rotation billboard.
 - **Multiple Touchpoints Across All Apps**:
-  * **Lyracist (WPF)**: Click the red badge directly on the singer row, select **"↩ Clear 'Last Round Done' Status"** from the singer row context menu (on either the Rotation or Karaoke control pages), or uncheck **"Completed in Last Round"** in the Edit Singer window.
-  * **KSRotation (WPF)**: Click the red badge on the rotation row or right-click the performer and choose **"↩ Clear 'Last Round Done' Status"**.
-  * **KSRotation.Maui**: Tap the red badge on the performer card or edit the singer and uncheck **"Done in Last Round"**.
-  * **Remote DJ Web Portal (`dj.html`)**: Mobile DJs managing the floor can tap the red `DONE (LAST ROUND) ✕` badge directly from their phone or tablet to restore performers remotely.
-
+  - **Lyracist (WPF)**: Click the red badge directly on the singer row, select **"↩ Clear 'Last Round Done' Status"** from the singer row context menu (on either the Rotation or Karaoke control pages), or uncheck **"Completed in Last Round"** in the Edit Singer window.
+  - **KSRotation (WPF)**: Click the red badge on the rotation row or right-click the performer and choose **"↩ Clear 'Last Round Done' Status"**.
+  - **KSRotation.Maui**: Tap the red badge on the performer card or edit the singer and uncheck **"Done in Last Round"**.
+  - **Remote DJ Web Portal (`dj.html`)**: Mobile DJs managing the floor can tap the red `DONE (LAST ROUND) ✕` badge directly from their phone or tablet to restore performers remotely.
 
 ### 🌈 Lyrics Screen Audio Visualizer & "Adjust Synth Display" DJ Controls (`AudioSpectrumService.cs`, `AdjustSynthDisplayWindow.xaml/.cs`, `LyricsWindow.xaml`, `KaraokePage.xaml`, `SettingsPage.xaml`)
 
@@ -380,9 +379,9 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
 - **DJ settings**: on/off, display time (default 15 seconds), which screen to use (the rotation and DJ Banner screens by default, or a specific monitor), style selector (choose a specific model—Spotlight, Neon Night, Sunset Stage, Confetti Party, Disco Rays, Red Velvet Curtain—or "All (Random)" to cycle through all designs without repeating), and a Preview button.
 - **Pre-Show Screen Mode ('Hold Screen')**: A 1-click toggle button ("📺 Pre-Show Screen") on the DJ playback toolbar and rotation monitor controls (and configurable hotkey shortcut) keeps the welcome and sign-up screen held on the audience projection display even after singers are queued up before showtime.
 - **Stacked QR Codes (~20% Canvas Width)**: When empty or in Pre-Show Mode, the audience display presents high-contrast stacked cards along the right ~20% of the screen:
-  * **Venue Wi-Fi**: Shows "📶 1. CONNECT WI-FI", the venue Wi-Fi QR code, network SSID, and password for 1-scan instant connection. Entering or updating the password instantly regenerates the QR code and updates active audience projection displays in real time (`UpdateSourceTrigger=PropertyChanged`).
-  * **Song Sign-Up**: Shows "📱 2. SCAN TO SIGN UP", the web remote QR code, and direct patron portal URL.
-  * **Wi-Fi Fallback**: If no venue Wi-Fi is detected or configured, cleanly adapts to show only the single sign-up QR code card on the right side.
+  - **Venue Wi-Fi**: Shows "📶 1. CONNECT WI-FI", the venue Wi-Fi QR code, network SSID, and password for 1-scan instant connection. Entering or updating the password instantly regenerates the QR code and updates active audience projection displays in real time (`UpdateSourceTrigger=PropertyChanged`).
+  - **Song Sign-Up**: Shows "📱 2. SCAN TO SIGN UP", the web remote QR code, and direct patron portal URL.
+  - **Wi-Fi Fallback**: If no venue Wi-Fi is detected or configured, cleanly adapts to show only the single sign-up QR code card on the right side.
 - **Welcome Screen Hold & Sequenced Release**: While the Pre-Show screen is held, individual performer welcome screens remain hidden and queued in background order without interrupting audience Wi-Fi and sign-up instructions. When the KJ turns off Pre-Show mode to start the show, all held singer welcome screens automatically display one by one in exact sequence before returning to the active rotation billboard.
 - **Banners are never overwritten**: the rotation, DJ Banner, Special Event and last-performer banners return exactly as they were when the welcome ends.
 
@@ -454,6 +453,7 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
 
 - **Zero-Beat Event Handover**: Seamlessly transfer an active karaoke show between a Windows laptop running `KSRotation` and a mobile tablet running `KSRotation.Maui` (Android or Windows) when the host needs to leave with the laptop or return to the main DJ booth.
 - **Architectural Flow: Live Session Handoff & Remote DJ Takeover**:
+
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
 │        ARCHITECTURAL FLOW: LIVE SESSION HANDOFF & REMOTE DJ TAKEOVER   │
@@ -765,8 +765,8 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
   - On-screen Audio Controls sliders update live to match the active performer's profile.
 - **Quick-Action Audio Controls [Save to Singer] & [Recall Singer] Buttons**:
   - Located on the Audio Controls card header next to "Reset Audio":
-    * **Save to Singer**: Instantly saves current Audio Controls slider values (Volume as Vocal Gain, Treble, Mid, Bass, Compressor, Limiter) as the active performer's defaults in `SingerAudioSettings`, and records active Key and Tempo into `SingerHistory`.
-    * **Recall Singer**: Reloads stored profile audio defaults on demand, resetting the DSP chain and slider controls if adjustments were made during the performance.
+    - **Save to Singer**: Instantly saves current Audio Controls slider values (Volume as Vocal Gain, Treble, Mid, Bass, Compressor, Limiter) as the active performer's defaults in `SingerAudioSettings`, and records active Key and Tempo into `SingerHistory`.
+    - **Recall Singer**: Reloads stored profile audio defaults on demand, resetting the DSP chain and slider controls if adjustments were made during the performance.
 - **Singer History DataGrid Tracking**:
   - Dedicated "Key" and "Speed" columns in the Singer History tab (`KaraokePage.xaml`) display historical transposition and tempo settings for every completed song.
   - Re-adding songs from Singer History back into the rotation queue retains historical key and tempo settings automatically.
@@ -834,7 +834,7 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
   - `Settings/`: Consolidated application configuration folder with distinct per-app naming (`lyracist_settings.json`, `ksrotation_settings.json`, `knockout_trivia_settings.json`, `lyracist_trivia_settings.json`, `scaryoke_settings.json`, `dbeditor_settings.json`, `keygen_settings.json`, `ksrotation_venues.json`, `ksrotation_djs.json`, `VenueGraphics/`).
   - `Data/`: Centralized database and persistence folder (`lyracist.db`, `trivia.db`, `ksrotation_night_db.json`, `ksrotation_singers.json`, `wifi_passwords.json`, `keygen.db`).
   - `Banners/`: Centralized root banners repository organized into dedicated per-app subdirectories:
-    * `Banners/`: shared by every app - `DJBanners/`, `EventBanners/` (including 16:9 standard event banners), `Announcements/`, `CategoryBanners/` (15 themed trivia category graphics) and `CustomBanners/`.
+    - `Banners/`: shared by every app - `DJBanners/`, `EventBanners/` (including 16:9 standard event banners), `Announcements/`, `CategoryBanners/` (15 themed trivia category graphics) and `CustomBanners/`.
   - `Packs/`: Single shared packs repository containing 16 curated JSON trivia packs used interchangeably across all trivia applications.
   - `Logs/`: Centralized log directory with sanitized app-distinguished logs (`{app}_app_{date}.log` and `{app}_err_{date}.log`).
 - **Transparent Legacy Migration**: All services across all applications automatically check for legacy configuration/data files in `%AppData%`, `%LocalAppData%`, or old subfolders on startup, transparently copying them forward to the consolidated directories without user intervention.
@@ -846,8 +846,8 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
   - Compatible with the shared `Data/trivia.db` SQLite database and `Packs/*.json` trivia packs.
 - **📱 Phone & Tablet Connect Screen (`ConnectView.xaml` / `ConnectViewModel.cs`)**:
   - **Dual QR Code Cards**:
-    * **📶 Wi-Fi Connect QR**: Automatically generates a high-resolution dark purple QR code (`#4C1D95`, `WIFI:S:...`) for instant venue Wi-Fi connection.
-    * **📱 Game Arena QR**: High-resolution dark green QR code (`#064E3B`) linking to `http://<local-ip>:<port>` for zero-install smartphone/tablet browser play.
+    - **📶 Wi-Fi Connect QR**: Automatically generates a high-resolution dark purple QR code (`#4C1D95`, `WIFI:S:...`) for instant venue Wi-Fi connection.
+    - **📱 Game Arena QR**: High-resolution dark green QR code (`#064E3B`) linking to `http://<local-ip>:<port>` for zero-install smartphone/tablet browser play.
   - **Live Connected Player Roster**: Shows connected mobile players in real-time with strike dots, shield tokens, and online indicators.
   - **Secondary Screen Projection**: Instant sync with `AudienceWindow` to display large QR codes on venue TVs and projectors.
 - **🌐 Embedded Asynchronous Web Server & Mobile Companion App (`knockout.html`)**:
@@ -872,9 +872,9 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
   - Built-in split-pane Help system covering game rules, elimination mechanics, shield token defense, 5-block streak meters, Super Streak wheels, live DJ adjudication, 16:9 banner projection, and configuration options.
 - **3-Column DJ Settings & Multi-Database Selection ListBox**:
   - 3-column responsive layout preventing vertical scrolling:
-    * **Column 1**: Game scoring, question count, auto/manual flow buffers, and audio/visual FX toggles.
-    * **Column 2**: Shield caps, streak requirements, and Super Streak wheel settings.
-    * **Column 3**: Interactive Database & Pack selection ListBox (with individual checkboxes, 'All' and 'Clear' buttons, and live question count badges) alongside Multi-Monitor & TV Routing controls.
+    - **Column 1**: Game scoring, question count, auto/manual flow buffers, and audio/visual FX toggles.
+    - **Column 2**: Shield caps, streak requirements, and Super Streak wheel settings.
+    - **Column 3**: Interactive Database & Pack selection ListBox (with individual checkboxes, 'All' and 'Clear' buttons, and live question count badges) alongside Multi-Monitor & TV Routing controls.
 - **🖥️ Multi-Monitor Routing & Dedicated Audience Projection Window (`AudienceWindow`)**:
   - Automatically enumerates all connected physical displays, laptops, secondary TVs, and venue projectors with hardware names and resolutions.
   - Independent monitor routing: DJ Host Screen assignment and Audience Big Screen assignment.
@@ -901,7 +901,6 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
   - Capitalizes words separated by hyphens (e.g. `mary-ann smith` -> `Mary-Ann Smith`, `smith-o'neal` -> `Smith-O'Neal`).
 - **Acronyms, Roman Numerals & Contractions**:
   - Intelligently preserves uppercase for standard audio acronyms (`DJ`, `MC`, `TV`, `CD`, `DVD`) and Roman numerals (`II`, `III`, `IV`, `VI`, `VII`, `VIII`, `IX`, `X`, `XI`, `XII`), while keeping song title contractions correctly lowercased (e.g. `Don't Stop Believin'`, `Rock 'N' Roll`).
-
 
 ### 📟 Cross-App Landscape Tablet Kiosk Request Station (`/kiosk`, `kiosk.html`)
 
@@ -1011,9 +1010,9 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
   - Side-by-side leaderboard table and intermission sign-up QR cards ensure Wi-Fi and join QR codes never overlap the bottom connection or copyright bar on any display resolution.
 - **Tiered Option Value Scoring (100% / 70% / 40%)**:
   - **Dynamic Multiplier Tiers**: Base points awarded scale dynamically based on how many options remain visible when a player buzzes in:
-    * **4 Options Visible**: **100% Points** (1,000 pts default). Awards full points to players with instant knowledge before any wrong options fade.
-    * **3 Options Visible**: **70% Points** (700 pts default). Automatically drops as the 1st wrong option fades at the 2/3 countdown mark.
-    * **2 Options Visible (50/50)**: **40% Points** (400 pts default). Automatically drops as the 2nd wrong option fades at the 1/3 countdown mark.
+    - **4 Options Visible**: **100% Points** (1,000 pts default). Awards full points to players with instant knowledge before any wrong options fade.
+    - **3 Options Visible**: **70% Points** (700 pts default). Automatically drops as the 1st wrong option fades at the 2/3 countdown mark.
+    - **2 Options Visible (50/50)**: **40% Points** (400 pts default). Automatically drops as the 2nd wrong option fades at the 1/3 countdown mark.
   - **Live Mobile Multiplier Pill (`trivia.html`)**: Mobile devices display a real-time point multiplier badge (`⚡ 100% VALUE`, `⚡ 70% VALUE`, `⚡ 40% VALUE`) above the buzzer buttons, visually syncing with fading options on the big screen.
   - **Configurable in Trivia Settings**: Enable/disable tiered scoring and customize option percentages across all applications.
 - **15 Category Starter Databases (2,250 Questions) with Balanced Option Distribution**:
@@ -1161,7 +1160,7 @@ Lyracist Pro is a premium, modern Windows WPF Karaoke hosting application design
 - **Wi-Fi Password Persistence Manager (`wifi_passwords.json`)**: Automatically saves and recalls Wi-Fi passwords per SSID (venue Wi-Fi, travel router, mobile hotspot) so passwords never have to be re-entered at recurring venues.
 - **Same-Screen Deconfliction Priority**: Automatically disables and hides the DJ Banner if the Rotation Display is targeted or moved to the same monitor.
 - **Wireless Casting Support**: Stream the singer rotation billboard directly to Miracast, Chromecast, AirPlay, Wireless HDMI, or Browser Cast using high-performance off-screen buffer rendering.
-- **Browser Cast Server**: Self-hosts a local web server (http://localhost:8080/rotation/) to allow any browser on the local network to view the singer rotation billboard in real-time.
+- **Browser Cast Server**: Self-hosts a local web server (<http://localhost:8080/rotation/>) to allow any browser on the local network to view the singer rotation billboard in real-time.
 - **"None" Targeting (Deselection)**: Support for selecting *None (Do not show)* in settings or projection controls to immediately close or hide projection windows when not in use.
 - **Rear-Projection Mirroring**: Mirror the lyrics screen horizontally for custom projector arrangements.
 
