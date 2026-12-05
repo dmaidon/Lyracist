@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 09:42:00 -> Track RoundStartExpectedValue so Mulligan's Banker algorithm incorporates round-over-round EV momentum
+// Edited on Dec 5, 2026 @ 10:31:00 -> Never allow Banker or Proveout offers below MinRemainingAmount on the board
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -94,6 +94,7 @@ public sealed class DealGameEngine
         : null;
     public CaseSnapshot? FinalOtherCase => Cases.FirstOrDefault(c => !c.IsOpened && !c.IsContestantCase);
     public decimal BoardTopPrize => PrizeSlotDefinitions.Count > 0 ? PrizeSlotDefinitions.Max(s => s.Amount) : 0m;
+    public decimal MinRemainingAmount => Cases.Where(c => !c.IsOpened).Select(c => c.Amount).DefaultIfEmpty(0m).Min();
 
     /// <summary>Exact unrounded Expected Value of the board at the start of <see cref="CurrentRound"/> (before any cases in the current round were opened).</summary>
     public decimal RoundStartExpectedValue
@@ -486,9 +487,10 @@ public sealed class DealGameEngine
             PrepareBankerOfferCalculation();
         }
 
+        decimal minFloor = Math.Max(0m, MinRemainingAmount);
         decimal actualOffer = customOfferAmount.HasValue
-            ? Math.Max(0m, customOfferAmount.Value)
-            : SuggestedBankerOffer ?? 0m;
+            ? Math.Max(minFloor, customOfferAmount.Value)
+            : Math.Max(minFloor, SuggestedBankerOffer ?? 0m);
 
         string message = !string.IsNullOrWhiteSpace(customMessage)
             ? customMessage.Trim()
@@ -646,9 +648,10 @@ public sealed class DealGameEngine
         PushUndo();
         PrepareBankerOfferCalculation();
 
+        decimal minFloor = Math.Max(0m, MinRemainingAmount);
         decimal actualOffer = customOfferAmount.HasValue
-            ? Math.Max(0m, customOfferAmount.Value)
-            : SuggestedBankerOffer ?? 0m;
+            ? Math.Max(minFloor, customOfferAmount.Value)
+            : Math.Max(minFloor, SuggestedBankerOffer ?? 0m);
 
         string message = !string.IsNullOrWhiteSpace(customMessage)
             ? customMessage.Trim()

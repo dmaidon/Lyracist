@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 09:21:00 -> Remove Mulligan's Algorithm from user dropdown so it stays exclusively locked to Mulligan's Game -->
+<!-- Edited on Dec 5, 2026 @ 11:23:00 -> Update Stage Case Visual Style label to Charred-Oak Barrel-Wood Briefcases -->
 <UserControl x:Class="DealOrNoDeal.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -146,7 +146,7 @@
                         <TextBlock Text="Stage Case Visual Style (Host Console, Audience TV &amp; BrowserCast)" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4" />
                         <ComboBox SelectedIndex="{Binding CaseVisualStyleIndex, Mode=TwoWay}" Height="36" Margin="0,0,0,12">
                             <ComboBoxItem Content="💼 Classic Metallic TV Briefcases (Default)" />
-                            <ComboBoxItem Content="🥃 Charred-Oak Bourbon Barrels (Pub / Venue Theme)" />
+                            <ComboBoxItem Content="🥃 Charred-Oak Barrel-Wood Briefcases (Pub / Venue Theme)" />
                         </ComboBox>
 
                         <TextBlock Text="Banker Offer Personality (Other Boards)" FontSize="12" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,4" />

@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 10:22:00 -> Document Previous Banker Offers strip and exclusive Mulligan's Banker Algorithm in HelpViewModel
+// Edited on Dec 5, 2026 @ 11:38:00 -> Update in-app Help topics for held Opening Screen, Winner Photo Backdrop, min-case Banker floor, groan.mp3, and pub-oak briefcases
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -172,7 +172,7 @@ public partial class SettingsViewModel : ObservableObject
         _settings.WelcomeSubtitle = WelcomeSubtitle?.Trim() ?? string.Empty;
         _settings.ShowPreGameBanner = ShowPreGameBanner;
         _settings.PreGameEditionBadge = string.IsNullOrWhiteSpace(PreGameEditionBadge)
-            ? (CaseVisualStyleIndex == 1 ? "🥃 BOURBON BARREL EDITION" : "💼 LIVE GAME SHOW EDITION")
+            ? "💼 LIVE GAME SHOW EDITION"
             : PreGameEditionBadge.Trim();
         _settings.PreGameTopPrizeLabel = string.IsNullOrWhiteSpace(PreGameTopPrizeLabel) ? "TOP PRIZE" : PreGameTopPrizeLabel.Trim();
         _settings.PreGamePromoMessage = PreGamePromoMessage?.Trim() ?? string.Empty;
@@ -245,12 +245,12 @@ public partial class HelpViewModel : ObservableObject
                 "2. Pick or Draw Your Contestant & Start a Game:\n" +
                 "   • Open '🎟️ Contestants' to enter applicant names manually or start the Phone Sign-Up Portal so guests scan a QR code on their phones, then click '🎲 SHUFFLE & DRAW WINNER' and '🚀 Send Winner to Game'!\n" +
                 "   • Select any saved dollar board (e.g., Classic $1M TV Show, Mulligan's Game - 26 cases ($1 - $1000), Venue Jackpot $1,000, Bar & Pub Night $100, or Quick 16-Case Blitz) in the '🎮 Game Host' tab.\n" +
-                "   • Enter or confirm the Contestant's Name (auto-capitalizes properly while preserving names like McLamb, DeaR, and O'Neal) and click '🚀 New Game'.\n\n" +
-                "3. Run the Show:\n" +
+                "   • Enter or confirm the Contestant's Name (auto-capitalizes properly while preserving names like McLamb, DeaR, and O'Neal) and click '🚀 New Game' — Audience Monitors & Smart TVs launch the Opening Screen Animation + theme music (with Contestant Name, Top Prize, and '🎙️ HOSTED BY ...') and hold it on screen until you click '▶ Release Opening Screen (Show Board)'!\n\n" +
+                "3. Run the Show & Take Winner Photos:\n" +
                 "   • Step 1: Click the Case the contestant picks as their Personal Case.\n" +
                 "   • Step 2: Click cases to open each round — each case plays a 4-second animated opening sequence, returns to the Game Board, and pauses briefly before clearing that dollar badge from the side ladder! (Optionally check '🎭 2-Step Suspense' to spotlight first, then click again or press REVEAL CASE.)\n" +
                 "   • Step 3: At the end of each round, the Banker phone rings right after the final case's dollar badge clears from the board. Review or edit the suggested offer and click '💰 SHOW OFFER ON SCREEN'.\n" +
-                "   • Step 4: Click '✅ DEAL' or '❌ NO DEAL'. Made a misclick? Hit '↩ Undo' anytime!"
+                "   • Step 4: Click '✅ DEAL' or '❌ NO DEAL' (hit '↩ Undo' anytime on a misclick!). When the game finishes, click '📸 Show Winner Photo Backdrop' (or '📸 Photo' on the TV Scene bar) to showcase the Winner's Name, Amount Won, and Host Name against the golden stage light-wall for photos!"
         });
 
         HelpTopics.Add(new HelpTopic
@@ -259,14 +259,14 @@ public partial class HelpViewModel : ObservableObject
             AccentColor = "#10B981",
             Summary = "Built specifically for live hosts who need flexibility, drama, and zero mid-show panic.",
             Content =
-                "• Classic Metallic Briefcases OR Bourbon Barrels: Choose between '💼 Classic Metallic TV Briefcases' (default) and '🥃 Charred-Oak Bourbon Barrels' in Settings! Every opened case zooms onto center stage, pops its latches, swings open, lifts the dollar placard out, returns to the Game Board, and pauses before clearing the corresponding side dollar badge (with a '⏭ Skip Animation' button and a configurable 'Case Opening Backdrop Dimming' slider in Settings).\n\n" +
+                "• Classic Metallic OR Pub Oak Briefcase Styles: Choose between sleek brushed-chrome TV briefcases (default) and rustic pub-oak briefcases (charred oak staves, iron bands & brass latches — with briefcase carry handles on Audience Monitors & BrowserCast, compact handle-free tiles on your Host Console, and zero barrel wording outside Settings)! Every opened case zooms onto center stage, pops its latches, swings open, lifts the dollar placard out, returns to the Game Board, and pauses before clearing the corresponding side dollar badge (with '⏭ Skip Animation', configurable 'Case Opening Backdrop Dimming', and real crowd groan audio on big-money eliminations & the '😬 Groan' SFX button).\n\n" +
                 "• Host Peek Mode: Toggle '👁️ Host Peek' to secretly view every unopened case's dollar amount on your Host Console — NEVER revealed on the Audience Display!\n\n" +
                 "• Full Undo Stack: Accidentally clicked Case #12 instead of Case #21? Press '↩ Undo' to step cleanly backward without breaking the board.\n\n" +
                 "• Optional 2-Step Suspense Reveal: Leave unchecked for instant 1-click case opening, or check '🎭 2-Step Suspense' to spotlight 'OPENING CASE #14...' with a drumroll until you click the case again or press '💥 REVEAL CASE'.\n\n" +
-                "• Banker Overrides, Cents ($00.00) Precision, Previous Offers Strip & Mulligan's Algorithm: Banker offers calculate to exact dollars and cents ($00.00) — accept the suggested offer, nudge +/-10%, match EV, or type ANY custom dollar figure and message, and ring the Banker early anytime. Audience Monitors and Smart TV BrowserCast (/board) display a chronological 'Previous Banker Offers' strip (RD 1, RD 2, ...) across the Live Game Board, Banker Calling, Banker Offer, Proveout, and Final Result screens (highlighting the highest offer in gold, accepted DEAL offers in green, and Proveout WHAT IF offers in purple). Selecting 'Mulligan's Game - 26 cases ($1 - $1000)' automatically and exclusively locks the game to Mulligan's calibrated 9-round Banker Algorithm.\n\n" +
+                "• Banker Overrides, Minimum-Case Floor, Cents ($00.00) Precision, Previous Offers Strip & Mulligan's Algorithm: Banker offers calculate to exact dollars and cents ($00.00) and are strictly floored so no AI offer, -10% nudge, manual override, or Proveout offer can ever drop below the lowest case remaining on the board! Audience Monitors and Smart TV BrowserCast (/board) display a chronological 'Previous Banker Offers' strip (RD 1, RD 2, ...) across the Live Game Board, Banker Calling, Banker Offer, Proveout, and Final Result screens (highlighting the highest offer in gold, accepted DEAL offers in green, and Proveout WHAT IF offers in purple). Selecting 'Mulligan's Game - 26 cases ($1 - $1000)' automatically and exclusively locks the game to Mulligan's calibrated 9-round Banker Algorithm.\n\n" +
                 "• Venue Branding Suite (Logo, Name, Tagline & Brand Color): Configure your Venue Logo image (.png/.jpg/.webp), Venue Name, Venue Tagline/Sponsor line, and Brand Accent Color (including Irish/Pub Emerald) in Settings -> Venue Branding, or uncheck 'Enable Venue Branding' anytime for unbranded private events without deleting your saved venue assets.\n\n" +
                 "• Pre-Game Announcement Banner (Audience Monitors Only): Before a game starts (or anytime via the '🎬 Pre-Game' TV Scene button), Audience Monitors and Smart TVs display a themed welcome banner showcasing your Host Name(s), Venue Logo & Name, live Top Prize, Edition Badge, promo message, and (when Phone Sign-In is active) the scannable QR code & 1-2-3 phone login steps — never shown on the Host screen.\n\n" +
-                "• Toggleable TV Scene Switcher: Flip the TV between Auto, Pre-Game Banner, Contestant Draw, Live Board, Banker Ringing, Offer, Result, or Blackout. Clicking '⬛ Blackout ON' (or any active override) a second time immediately restores the previous screen!\n\n" +
+                "• Toggleable TV Scene Switcher & Winner Photo Backdrop: Flip the TV between Auto, Pre-Game Banner, Contestant Draw, Live Board, Banker Ringing, Offer, Result, Photo Backdrop ('📸 Photo'), or Blackout. Clicking '⬛ Blackout ON' (or any active override) a second time immediately restores the previous screen!\n\n" +
                 "• Physical Case Support: Click '📄 Cheat Sheet' to copy the shuffled Case # → Dollar Value list, or swap two cases manually before play begins.\n\n" +
                 "• Proveout ('What If?') Mode: After a contestant takes a DEAL, launch Proveout Mode to open remaining cases and automatically display 'If you had said No Deal, then your offer would have been $...' after each round (without ringing the Banker phone) plus reveal the contestant's case at the end!"
         });

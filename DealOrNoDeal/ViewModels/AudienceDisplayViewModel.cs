@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:54:00 -> Populate PreviousOffers and HasPreviousOffers for AudienceWindow and Smart TV BrowserCast
+// Edited on Dec 5, 2026 @ 11:16:00 -> Remove Bourbon Barrel fallback text from Audience screens so barrel wording only appears in Settings
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -32,6 +32,9 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
     public event EventHandler<CaseRevealEventArgs>? CaseRevealStarted;
     public event EventHandler? CaseRevealCancelled;
+    public event EventHandler? OpeningIntroStarted;
+    public event EventHandler? OpeningIntroCancelled;
+    public event EventHandler? PhotoBackdropActivated;
 
     public ObservableCollection<PrizeSlot> LowSlots { get; } = [];
     public ObservableCollection<PrizeSlot> HighSlots { get; } = [];
@@ -321,6 +324,73 @@ public partial class AudienceDisplayViewModel : ObservableObject
     [ObservableProperty]
     private double _revealBackdropOpacity = 0.55;
 
+    // Animated Opening Screen Intro overlay properties (triggered when New Game is clicked; stays on screen until released by host)
+    [ObservableProperty]
+    private bool _isOpeningIntroVisible;
+
+    [ObservableProperty]
+    private int _openingIntroSequenceId;
+
+    [ObservableProperty]
+    private string _openingIntroSubtitle = string.Empty;
+
+    [ObservableProperty]
+    private string _openingIntroHostLine = string.Empty;
+
+    [ObservableProperty]
+    private bool _showOpeningIntroHostLine;
+
+    // End-of-Game Winner Photo Backdrop scene properties
+    [ObservableProperty]
+    private bool _isPhotoBackdropVisible;
+
+    [ObservableProperty]
+    private string _photoWinnerName = "CONGRATULATIONS!";
+
+    [ObservableProperty]
+    private string _photoAmountWon = "$0.00";
+
+    [ObservableProperty]
+    private string _photoHostLine = string.Empty;
+
+    [ObservableProperty]
+    private bool _showPhotoHostLine;
+
+    public void StartOpeningIntro(string contestantName, string topPrizeFormatted, string hostName, IDealSoundService? sound)
+    {
+        sound?.StopOpeningIntro();
+
+        string cleanName = contestantName?.Trim() ?? string.Empty;
+        string cleanPrize = string.IsNullOrWhiteSpace(topPrizeFormatted) ? string.Empty : $"  •  TOP PRIZE {topPrizeFormatted}";
+        OpeningIntroSubtitle = !string.IsNullOrWhiteSpace(cleanName)
+            ? $"NOW PLAYING: {cleanName.ToUpperInvariant()}{cleanPrize}"
+            : $"PICK YOUR PERSONAL CASE{cleanPrize}";
+
+        string cleanHost = hostName?.Trim() ?? string.Empty;
+        OpeningIntroHostLine = !string.IsNullOrWhiteSpace(cleanHost)
+            ? $"🎙️ HOSTED BY  {cleanHost}"
+            : string.Empty;
+        ShowOpeningIntroHostLine = !string.IsNullOrWhiteSpace(OpeningIntroHostLine);
+
+        OpeningIntroSequenceId++;
+        IsOpeningIntroVisible = true;
+        OpeningIntroStarted?.Invoke(this, EventArgs.Empty);
+        sound?.PlayOpeningIntro();
+    }
+
+    public void ReleaseOpeningIntro(IDealSoundService? sound = null)
+    {
+        bool wasVisible = IsOpeningIntroVisible;
+        IsOpeningIntroVisible = false;
+        sound?.StopOpeningIntro();
+        if (wasVisible)
+        {
+            OpeningIntroCancelled?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public void CancelOpeningIntro(IDealSoundService? sound = null) => ReleaseOpeningIntro(sound);
+
     public void StartCaseReveal(CaseRevealEventArgs args, IDealSoundService? sound)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -559,7 +629,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
         // Pre-Game Announcement Banner fields (Audience Displays & Smart TV WebCast only)
         PreGameEditionBadge = string.IsNullOrWhiteSpace(settings.PreGameEditionBadge)
-            ? (IsBarrelStyle ? "🥃 BOURBON BARREL EDITION" : "💼 LIVE GAME SHOW EDITION")
+            ? "💼 LIVE GAME SHOW EDITION"
             : settings.PreGameEditionBadge.Trim();
 
         string activeVenue = VenueName?.Trim() ?? string.Empty;
@@ -798,6 +868,32 @@ public partial class AudienceDisplayViewModel : ObservableObject
                 : CurrencyFormatter.Format(engine.FinalPayout.Value, engine.CurrencySymbol))
             : CurrencyFormatter.Format(0m, engine.CurrencySymbol);
 
+        // Populate Winner Photo Backdrop fields (Winner Name, Amount Won, and Host Name)
+        PhotoWinnerName = !string.IsNullOrWhiteSpace(ContestantName)
+            ? ContestantName
+            : "CONGRATULATIONS!";
+        PhotoAmountWon = engine.FinalPayout.HasValue
+            ? FormattedFinalPayout
+            : (engine.AcceptedDealAmount.HasValue
+                ? CurrencyFormatter.FormatOffer(engine.AcceptedDealAmount.Value, engine.CurrencySymbol)
+                : FormattedFinalPayout);
+        PhotoHostLine = !string.IsNullOrWhiteSpace(activeHosts)
+            ? $"🎙️ HOSTED BY  {activeHosts}"
+            : string.Empty;
+        ShowPhotoHostLine = !string.IsNullOrWhiteSpace(PhotoHostLine);
+
+        if (IsOpeningIntroVisible)
+        {
+            string cleanPrize = ShowPreGameTopPrizeBlock && !string.IsNullOrWhiteSpace(PreGameTopPrizeFormatted)
+                ? $"  •  TOP PRIZE {PreGameTopPrizeFormatted}"
+                : string.Empty;
+            OpeningIntroSubtitle = !string.IsNullOrWhiteSpace(ContestantName)
+                ? $"NOW PLAYING: {ContestantName.ToUpperInvariant()}{cleanPrize}"
+                : $"PICK YOUR PERSONAL CASE{cleanPrize}";
+            OpeningIntroHostLine = PhotoHostLine;
+            ShowOpeningIntroHostLine = ShowPhotoHostLine;
+        }
+
         if (engine.Outcome == GameOutcome.DealAccepted && engine.ContestantCase != null)
         {
             string caseValText = engine.ContestantCase.IsOpened
@@ -845,6 +941,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
                     _ => AudienceSceneMode.GameBoard
                 };
 
+        bool wasPhotoVisible = IsPhotoBackdropVisible;
         IsTitleScreenVisible = EffectiveScene == AudienceSceneMode.TitleScreen;
         IsContestantDrawVisible = EffectiveScene == AudienceSceneMode.ContestantDraw;
         IsBankerCallingVisible = EffectiveScene == AudienceSceneMode.BankerCalling;
@@ -852,7 +949,12 @@ public partial class AudienceDisplayViewModel : ObservableObject
         IsProveoutOfferVisible = EffectiveScene == AudienceSceneMode.ProveoutOffer;
         IsFinalTwoVisible = EffectiveScene == AudienceSceneMode.GameBoard && engine.Phase == GamePhase.FinalTwoDecision;
         IsFinalResultVisible = EffectiveScene == AudienceSceneMode.FinalResult;
+        IsPhotoBackdropVisible = EffectiveScene == AudienceSceneMode.PhotoBackdrop;
         IsBlackoutVisible = EffectiveScene == AudienceSceneMode.Blackout;
+        if (!wasPhotoVisible && IsPhotoBackdropVisible)
+        {
+            PhotoBackdropActivated?.Invoke(this, EventArgs.Empty);
+        }
         RefreshJoinQrVisibility();
     }
 
@@ -1090,6 +1192,13 @@ public partial class AudienceDisplayViewModel : ObservableObject
             RevealIsHighTier = RevealIsHighTier,
             RevealIsContestantCase = RevealIsContestantCase,
             RevealBackdropOpacity = RevealBackdropOpacity,
+            OpeningIntroSequenceId = OpeningIntroSequenceId,
+            IsOpeningIntroVisible = IsOpeningIntroVisible,
+            OpeningIntroSubtitle = OpeningIntroSubtitle,
+            OpeningIntroHostLine = OpeningIntroHostLine,
+            PhotoWinnerName = PhotoWinnerName,
+            PhotoAmountWon = PhotoAmountWon,
+            PhotoHostLine = PhotoHostLine,
             IsBarrelStyle = IsBarrelStyle,
             IsDrawSpinning = IsDrawSpinning,
             IsDrawWinnerSelected = IsDrawWinnerSelected,

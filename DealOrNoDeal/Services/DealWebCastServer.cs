@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:54:00 -> Render Previous Banker Offers strip on Smart TV BrowserCast (/board) and overlays
+// Edited on Dec 5, 2026 @ 11:20:00 -> Remove barrel wording from /board and style charred-oak cases as handled briefcases
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -201,6 +201,16 @@ public sealed class DealWebCastServer : IDisposable
                     byte[] html = Encoding.UTF8.GetBytes(ApplyHtml);
                     await WriteResponseAsync(stream, "text/html; charset=utf-8", html, ct);
                 }
+                else if (path == "/assets/opening-bg.jpg")
+                {
+                    byte[] body = DealSoundService.ReadBundledAsset("assets/opening_bg.jpg") ?? [];
+                    await WriteResponseAsync(stream, "image/jpeg", body, ct);
+                }
+                else if (path == "/assets/opening-logo.png")
+                {
+                    byte[] body = DealSoundService.ReadBundledAsset("assets/opening_logo.png") ?? [];
+                    await WriteResponseAsync(stream, "image/png", body, ct);
+                }
                 else if (path is "/mjpeg" or "/rotation")
                 {
                     await StreamMjpegAsync(stream, ct);
@@ -382,9 +392,8 @@ public sealed class DealWebCastServer : IDisposable
   .case { aspect-ratio: 1.32; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; font-weight: 900; font-size: 3.1vh; position: relative; transition: transform 0.25s ease, opacity 0.25s ease; background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 28%, #94a3b8 68%, #475569 100%); color: #0f172a; border: 2.5px solid #e2e8f0; box-shadow: 0 8px 18px rgba(0,0,0,0.6), inset 0 2px 0 #ffffff, inset 0 -4px 0 #334155; overflow: visible; margin-top: 0.8vh; }
   .case::before { content: ''; position: absolute; top: -1.1vh; width: 36%; height: 1.1vh; border: 3px solid #cbd5e1; border-bottom: none; border-radius: 7px 7px 0 0; background: transparent; box-shadow: 0 -2px 6px rgba(0,0,0,0.5); }
   .case::after { content: ''; position: absolute; top: 8%; left: 18%; right: 18%; height: 5px; background: linear-gradient(90deg, #f59e0b 0 18%, transparent 18% 82%, #f59e0b 82% 100%); }
-  .case.barrel { aspect-ratio: 1.05; border-radius: 24px / 32px; background: linear-gradient(90deg, #451a03 0%, #92400e 24%, #c26a1b 50%, #85380c 76%, #3b1402 100%); color: #fef08a; border: 2px solid #d97706; box-shadow: 0 6px 14px rgba(0,0,0,0.55), inset 0 12px 0 -6px #1c1917, inset 0 -12px 0 -6px #1c1917; overflow: hidden; margin-top: 0; }
-  .case.barrel::before { content: ''; position: absolute; left: 0; right: 0; top: 18%; width: auto; height: 7px; border: none; border-radius: 0; background: #1c1917; border-top: 1px solid #78716c; border-bottom: 1px solid #57534e; box-shadow: none; }
-  .case.barrel::after { content: ''; position: absolute; left: 0; right: 0; top: auto; bottom: 18%; height: 7px; background: #1c1917; border-top: 1px solid #57534e; border-bottom: 1px solid #78716c; }
+  .case.barrel { aspect-ratio: 1.32; border-radius: 10px; background: linear-gradient(180deg, transparent 15%, #1c1917 15% 23%, transparent 23% 77%, #1c1917 77% 85%, transparent 85%), repeating-linear-gradient(90deg, rgba(36,12,2,0.34) 0 2px, transparent 2px 20%), linear-gradient(90deg, #451a03 0%, #92400e 24%, #c26a1b 50%, #85380c 76%, #3b1402 100%); color: #fef08a; border: 2.5px solid #d97706; box-shadow: 0 8px 18px rgba(0,0,0,0.62); overflow: visible; margin-top: 0.8vh; }
+  .case.barrel::before { content: ''; position: absolute; top: -1.1vh; width: 36%; height: 1.1vh; border: 3px solid #d97706; border-bottom: none; border-radius: 7px 7px 0 0; background: #1c1917; box-shadow: 0 -2px 6px rgba(0,0,0,0.55); }
   .case.mine { background: linear-gradient(180deg, #fef9c3 0%, #fde047 32%, #f59e0b 72%, #b45309 100%); border-color: #fef9c3; box-shadow: 0 0 24px rgba(245,158,11,0.75); color: #111827; }
   .case.barrel.mine { background: linear-gradient(90deg, #92400e 0%, #f59e0b 32%, #fef08a 50%, #d97706 72%, #78350f 100%); color: #fef08a; }
   .case.staged { transform: scale(1.12); background: linear-gradient(180deg, #ef4444, #991b1b); color: #fff; border-color: #fef08a; box-shadow: 0 0 36px rgba(239,68,68,0.85); }
@@ -415,9 +424,9 @@ public sealed class DealWebCastServer : IDisposable
   .pg-wrap { display: flex; align-items: center; justify-content: center; gap: 3.5vw; width: 100%; max-width: 92vw; }
   .pg-prop { width: 14vw; height: 28vh; border-radius: 18px; background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 35%, #94a3b8 75%, #475569 100%); border: 3px solid #f59e0b; box-shadow: 0 18px 46px rgba(0,0,0,0.75), 0 0 38px rgba(245,158,11,0.28); position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .pg-prop::before { content: ''; position: absolute; top: -2.4vh; width: 38%; height: 2.4vh; border: 5px solid #cbd5e1; border-bottom: none; border-radius: 12px 12px 0 0; }
-  .pg-prop.barrel { width: 13vw; height: 42vh; border-radius: 42px / 70px; background: linear-gradient(90deg, #3b1402 0%, #92400e 24%, #c26a1b 50%, #78350f 76%, #2a0e02 100%); overflow: hidden; }
-  .pg-prop.barrel::before { content: ''; position: absolute; left: 0; right: 0; top: 15%; width: auto; height: 14px; border: none; border-radius: 0; background: #1c1917; border-top: 1.5px solid #78716c; border-bottom: 1.5px solid #57534e; box-shadow: 0 4.5vh 0 #1c1917; }
-  .pg-prop.barrel::after { content: ''; position: absolute; left: 0; right: 0; bottom: 15%; height: 14px; background: #1c1917; border-top: 1.5px solid #57534e; border-bottom: 1.5px solid #78716c; box-shadow: 0 -4.5vh 0 #1c1917; }
+  .pg-prop.barrel { width: 14vw; height: 28vh; border-radius: 18px; background: linear-gradient(180deg, transparent 14%, #1c1917 14% 21%, transparent 21% 27%, #1c1917 27% 32%, transparent 32% 68%, #1c1917 68% 73%, transparent 73% 79%, #1c1917 79% 86%, transparent 86%), repeating-linear-gradient(90deg, rgba(36,12,2,0.34) 0 2px, transparent 2px 20%), linear-gradient(90deg, #3b1402 0%, #92400e 24%, #c26a1b 50%, #78350f 76%, #2a0e02 100%); overflow: visible; }
+  .pg-prop.barrel::before { border-color: #d97706; background: #1c1917; }
+  .pg-prop.barrel::after { content: ''; position: absolute; top: 8%; left: 16%; right: 16%; height: 8px; background: linear-gradient(90deg, #f59e0b 0 18%, transparent 18% 82%, #f59e0b 82% 100%); }
   .pg-prop-crest { position: relative; z-index: 2; background: rgba(15,23,42,0.92); border: 2px solid #f59e0b; border-radius: 14px; padding: 1.4vh 1.1vw; text-align: center; }
   .pg-prop-crest-top { font-size: 1.35vh; font-weight: 900; letter-spacing: 1.5px; color: #f59e0b; }
   .pg-prop-crest-main { font-size: 3.8vh; font-weight: 900; color: #fde047; line-height: 1.05; margin-top: 2px; }
@@ -455,15 +464,17 @@ public sealed class DealWebCastServer : IDisposable
   .reveal-ov.show { display: flex; }
   .bc-stage { position: relative; width: min(64vw, 760px); height: min(44vh, 380px); animation: bcZoom 0.44s cubic-bezier(.17,.89,.32,1.25) forwards; }
   .bc-base { position: absolute; inset: 0; border-radius: 22px; background: linear-gradient(180deg, #cbd5e1, #64748b 50%, #334155); border: 5px solid #f59e0b; box-shadow: 0 22px 60px rgba(0,0,0,0.85); padding: 20px; display: flex; align-items: center; justify-content: center; }
-  .bc-stage.barrel .bc-base { border-radius: 56px; background: linear-gradient(90deg, #3b1402, #92400e 24%, #b45309 50%, #78350f 76%, #2a0e02); }
+  .bc-stage.barrel .bc-base { border-radius: 22px; background: linear-gradient(90deg, #3b1402, #92400e 24%, #b45309 50%, #78350f 76%, #2a0e02); }
   .bc-velvet { width: 100%; height: 100%; border-radius: 14px; background: radial-gradient(circle at 50% 45%, rgba(253,224,71,0.45), #090d16 72%); border: 3px solid #1e293b; display: flex; align-items: center; justify-content: center; }
-  .bc-stage.barrel .bc-velvet { border-radius: 40px; background: radial-gradient(circle at 50% 45%, rgba(253,224,71,0.45), #0d0604 72%); border-color: #451a03; }
+  .bc-stage.barrel .bc-velvet { border-radius: 14px; background: radial-gradient(circle at 50% 45%, rgba(253,224,71,0.45), #0d0604 72%); border-color: #451a03; }
   .bc-card { padding: 2.2vh 3.5vw; border-radius: 16px; border: 4px solid #60a5fa; background: linear-gradient(145deg, #1d4ed8, #0f172a); text-align: center; opacity: 0; transform: translateY(70px) scale(0.6); animation: cardPop 0.45s cubic-bezier(.17,.89,.32,1.28) 0.70s forwards; }
   .bc-card.high { border-color: #fde047; background: linear-gradient(145deg, #d97706, #7c2d12); }
   .bc-amt { font-size: 9.5vh; font-weight: 900; color: #fef9c3; text-shadow: 0 4px 14px rgba(0,0,0,0.7); }
   .bc-lbl { font-size: 2.8vh; font-weight: 700; color: #fff; margin-top: 4px; }
   .bc-lid { position: absolute; inset: 0; border-radius: 22px; background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 35%, #94a3b8 75%, #475569 100%); border: 5px solid #f59e0b; display: flex; flex-direction: column; align-items: center; justify-content: center; transform-origin: top center; backface-visibility: hidden; animation: lidFlip 0.62s cubic-bezier(.55,.05,.35,1) 0.42s forwards; box-shadow: inset 0 4px 0 #ffffff, inset 0 -8px 0 #334155; }
-  .bc-stage.barrel .bc-lid { border-radius: 56px; background: linear-gradient(90deg, #451a03 0%, #92400e 22%, #d97706 46%, #9a3412 76%, #3b1402 100%); box-shadow: inset 0 28px 0 -10px #1c1917, inset 0 -28px 0 -10px #1c1917; }
+  .bc-lid::before { content: ''; position: absolute; top: -3.6vh; width: 30%; height: 3.6vh; border: 8px solid #e2e8f0; border-bottom: none; border-radius: 16px 16px 0 0; background: transparent; }
+  .bc-stage.barrel .bc-lid { border-radius: 22px; background: linear-gradient(90deg, #451a03 0%, #92400e 22%, #d97706 46%, #9a3412 76%, #3b1402 100%); box-shadow: inset 0 28px 0 -10px #1c1917, inset 0 -28px 0 -10px #1c1917; }
+  .bc-stage.barrel .bc-lid::before { border-color: #d97706; background: rgba(28,25,23,0.55); }
   .bc-lid-badge { background: rgba(17,19,32,0.92); border: 4px solid #f59e0b; border-radius: 16px; padding: 1.5vh 4vw; text-align: center; }
   .bc-lid-num { font-size: 10vh; font-weight: 900; color: #fde047; line-height: 1; }
   .bc-mood { margin-top: 3vh; padding: 1.2vh 3vw; border-radius: 999px; background: rgba(22,18,36,0.92); border: 3px solid #fde047; font-size: 3.1vh; font-weight: 900; color: #fef08a; opacity: 0; transform: scale(0.7); animation: moodPop 0.34s cubic-bezier(.17,.89,.32,1.25) 0.94s forwards; }
@@ -471,6 +482,20 @@ public sealed class DealWebCastServer : IDisposable
   @keyframes lidFlip { from { transform: rotateX(0deg); } to { transform: rotateX(132deg); opacity: 0; } }
   @keyframes cardPop { to { opacity: 1; transform: translateY(-16px) scale(1); } }
   @keyframes moodPop { to { opacity: 1; transform: scale(1); } }
+  .intro-ov { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000; z-index: 90; overflow: hidden; }
+  .intro-ov.show { display: flex; }
+  .intro-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: introBgZoom 12s ease-in-out infinite alternate; }
+  .intro-grad { position: absolute; left: 0; right: 0; bottom: 0; height: 80%; background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(5,4,8,0.68) 56%, rgba(5,4,8,0.95) 100%); }
+  .intro-logo { position: relative; z-index: 3; width: 81.5vw; max-width: 1566px; filter: drop-shadow(0 10px 26px rgba(0,0,0,0.78)); transform: translateY(72vh); animation: introLogoBounce 2.5s cubic-bezier(.22,1.28,.36,1) forwards; margin-bottom: 2.5vh; }
+  .intro-sub { position: relative; z-index: 4; padding: 1.3vh 3vw; border-radius: 14px 14px 8px 8px; background: rgba(11,9,18,0.92); border: 2.5px solid #f3daa2; font-size: 2.8vh; font-weight: 900; color: #faeea7; opacity: 0; transform: translateY(6vh); animation: introSubFade 1.0s ease-out 0.5s forwards; margin-top: 1.2vh; }
+  .intro-host { position: relative; z-index: 4; padding: 0.9vh 2.4vw; border-radius: 999px; background: rgba(18,13,29,0.88); border: 2px solid #d97706; font-size: 2.3vh; font-weight: 800; color: #fef08a; opacity: 0; transform: translateY(5vh); animation: introSubFade 0.95s ease-out 0.75s forwards; margin-top: 1.8vh; }
+  .photo-card { position: relative; z-index: 4; background: rgba(11,9,20,0.9); border: 4px solid #fde047; border-radius: 26px; padding: 2.4vh 4.5vw; box-shadow: 0 0 42px rgba(245,158,11,0.42); min-width: 55vw; text-align: center; }
+  .photo-win-name { font-size: 7vh; font-weight: 900; color: #fff; text-shadow: 0 4px 16px rgba(0,0,0,0.85); margin: 0.6vh 0 1.4vh; }
+  .photo-amt-box { display: inline-block; background: rgba(26,16,6,0.95); border: 3px solid #f59e0b; border-radius: 20px; padding: 1.2vh 3.8vw; }
+  .photo-amt { font-size: 11vh; font-weight: 900; line-height: 1.02; background: linear-gradient(180deg, #fef9c3, #fde047 45%, #f59e0b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  @keyframes introBgZoom { from { transform: scale(1); } to { transform: scale(1.18); } }
+  @keyframes introLogoBounce { 0% { transform: translateY(72vh); } 62% { transform: translateY(0); } 78% { transform: translateY(-3.5vh); } 90% { transform: translateY(0); } 95% { transform: translateY(-1vh); } 100% { transform: translateY(0); } }
+  @keyframes introSubFade { to { opacity: 1; transform: translateY(0); } }
 </style>
 </head>
 <body>
@@ -496,8 +521,10 @@ public sealed class DealWebCastServer : IDisposable
 </div>
 <div class="overlay" id="overlay"></div>
 <div class="reveal-ov" id="revealOverlay"></div>
+<div class="intro-ov" id="introOverlay"></div>
 <script>
 let lastRevealSeq = -1;
+let lastIntroSeq = -1;
 let lastStateText = null;
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -610,6 +637,19 @@ async function poll() {
         ? `<div style="display:flex;align-items:center;justify-content:center;gap:1.2vw;margin-bottom:1.5vh;">${d.VenueLogoDataUri ? `<img src="${esc(d.VenueLogoDataUri)}" style="max-height:7vh;max-width:18vw;object-fit:contain;" alt=""/>` : ''}${d.VenueName ? `<span style="font-size:2.8vh;font-weight:900;color:${esc(brandColor)};">${esc(d.VenueName)}</span>` : ''}</div>`
         : '';
       ov.innerHTML = `${finBrand}<div class="ov-badge">${esc(d.ResultHeadline || 'GAME OVER')}</div><div class="ov-big">${esc(d.FormattedFinalPayout || '')}</div><div class="ov-sub">${esc(d.ResultSubtext || '')}</div>${ovPrevHtml}`;
+    } else if (d.EffectiveScene === 'PhotoBackdrop') {
+      ov.className = 'overlay show';
+      ov.style.background = '#000';
+      const phVenue = (d.VenueLogoDataUri || d.VenueName)
+        ? `<div style="position:relative;z-index:4;display:flex;align-items:center;justify-content:center;gap:1vw;margin-bottom:1.2vh;">${d.VenueLogoDataUri ? `<img src="${esc(d.VenueLogoDataUri)}" style="max-height:6.8vh;max-width:17vw;object-fit:contain;" alt=""/>` : ''}${d.VenueName ? `<span style="font-size:2.8vh;font-weight:900;color:${esc(brandColor)};">${esc(d.VenueName)}</span>` : ''}</div>`
+        : '';
+      const phHost = d.PhotoHostLine
+        ? `<div style="position:relative;z-index:4;margin-top:2vh;padding:1vh 2.8vw;border-radius:999px;background:rgba(18,13,31,0.92);border:2.5px solid #f3daa2;font-size:2.6vh;font-weight:900;color:#fef08a;">${esc(d.PhotoHostLine)}</div>`
+        : '';
+      const phTag = d.VenueTagline
+        ? `<div style="position:relative;z-index:4;margin-top:0.9vh;font-size:2vh;font-weight:800;color:${esc(brandColor)};">${esc(d.VenueTagline)}</div>`
+        : '';
+      ov.innerHTML = `<img class="intro-bg" src="/assets/opening-bg.jpg" alt=""/><div class="intro-grad"></div>${phVenue}<img src="/assets/opening-logo.png" style="position:relative;z-index:4;width:70vw;max-width:1340px;margin-bottom:2vh;filter:drop-shadow(0 8px 22px rgba(0,0,0,0.8));" alt="Deal or No Deal"/><div class="photo-card"><div style="font-size:2.4vh;font-weight:900;letter-spacing:3px;color:#fbbf24;">🏆 OFFICIAL WINNER 🏆</div><div class="photo-win-name">${esc(d.PhotoWinnerName || 'CONGRATULATIONS!')}</div><div class="photo-amt-box"><div style="font-size:2vh;font-weight:900;letter-spacing:3px;color:#fef08a;">AMOUNT WON</div><div class="photo-amt">${esc(d.PhotoAmountWon || '')}</div></div></div>${phHost}${phTag}`;
     } else {
       ov.className = 'overlay';
       ov.innerHTML = '';
@@ -622,7 +662,7 @@ async function poll() {
       if (d.RevealSequenceId !== lastRevealSeq) {
         lastRevealSeq = d.RevealSequenceId;
         const highCls = (d.RevealIsHighTier || d.RevealIsContestantCase) ? 'high' : '';
-        const lidTitle = isBarrel ? 'BOURBON BARREL' : 'DEAL OR NO DEAL • CASE';
+        const lidTitle = 'DEAL OR NO DEAL • CASE';
         rov.innerHTML = `
           <div class="bc-stage ${isBarrel ? 'barrel' : ''}">
             <div class="bc-base">
@@ -645,6 +685,17 @@ async function poll() {
       rov.className = 'reveal-ov show';
     } else {
       rov.className = 'reveal-ov';
+    }
+
+    const iov = document.getElementById('introOverlay');
+    if (d.IsOpeningIntroVisible && d.EffectiveScene !== 'Blackout') {
+      if (d.OpeningIntroSequenceId !== lastIntroSeq) {
+        lastIntroSeq = d.OpeningIntroSequenceId;
+        iov.innerHTML = `<img class="intro-bg" src="/assets/opening-bg.jpg" alt=""/><div class="intro-grad"></div><img class="intro-logo" src="/assets/opening-logo.png" alt="Deal or No Deal"/>${d.OpeningIntroSubtitle ? `<div class="intro-sub">${esc(d.OpeningIntroSubtitle)}</div>` : ''}${d.OpeningIntroHostLine ? `<div class="intro-host">${esc(d.OpeningIntroHostLine)}</div>` : ''}`;
+      }
+      iov.className = 'intro-ov show';
+    } else {
+      iov.className = 'intro-ov';
     }
   } catch (e) { lastStateText = null; }
 }
@@ -878,6 +929,13 @@ public class AudienceBroadcastPayload
     public bool RevealIsHighTier { get; set; }
     public bool RevealIsContestantCase { get; set; }
     public double RevealBackdropOpacity { get; set; } = 0.55;
+    public int OpeningIntroSequenceId { get; set; }
+    public bool IsOpeningIntroVisible { get; set; }
+    public string OpeningIntroSubtitle { get; set; } = string.Empty;
+    public string OpeningIntroHostLine { get; set; } = string.Empty;
+    public string PhotoWinnerName { get; set; } = string.Empty;
+    public string PhotoAmountWon { get; set; } = string.Empty;
+    public string PhotoHostLine { get; set; } = string.Empty;
     public bool IsDrawSpinning { get; set; }
     public bool IsDrawWinnerSelected { get; set; }
     public string DrawPrevName { get; set; } = string.Empty;

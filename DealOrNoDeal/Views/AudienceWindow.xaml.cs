@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 09:21:00 -> Use explicit BeginAnimation clock cleanup and keyframe animations so every case opening plays reliably at full duration
+// Edited on Dec 5, 2026 @ 10:58:00 -> Keep Opening Screen looping ambiently until host releases it and animate Winner Photo Backdrop entrance
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -29,6 +29,9 @@ public partial class AudienceWindow : Window, ICaptureSource
         {
             _subscribedVm.CaseRevealStarted -= OnCaseRevealStarted;
             _subscribedVm.CaseRevealCancelled -= OnCaseRevealCancelled;
+            _subscribedVm.OpeningIntroStarted -= OnOpeningIntroStarted;
+            _subscribedVm.OpeningIntroCancelled -= OnOpeningIntroCancelled;
+            _subscribedVm.PhotoBackdropActivated -= OnPhotoBackdropActivated;
             _subscribedVm = null;
         }
 
@@ -37,6 +40,9 @@ public partial class AudienceWindow : Window, ICaptureSource
             _subscribedVm = vm;
             _subscribedVm.CaseRevealStarted += OnCaseRevealStarted;
             _subscribedVm.CaseRevealCancelled += OnCaseRevealCancelled;
+            _subscribedVm.OpeningIntroStarted += OnOpeningIntroStarted;
+            _subscribedVm.OpeningIntroCancelled += OnOpeningIntroCancelled;
+            _subscribedVm.PhotoBackdropActivated += OnPhotoBackdropActivated;
         }
     }
 
@@ -46,9 +52,179 @@ public partial class AudienceWindow : Window, ICaptureSource
         {
             _subscribedVm.CaseRevealStarted -= OnCaseRevealStarted;
             _subscribedVm.CaseRevealCancelled -= OnCaseRevealCancelled;
+            _subscribedVm.OpeningIntroStarted -= OnOpeningIntroStarted;
+            _subscribedVm.OpeningIntroCancelled -= OnOpeningIntroCancelled;
+            _subscribedVm.PhotoBackdropActivated -= OnPhotoBackdropActivated;
             _subscribedVm = null;
         }
         ClearAllRevealAnimations();
+        ClearOpeningIntroAnimations();
+        ClearPhotoBackdropAnimations();
+    }
+
+    private void OnOpeningIntroStarted(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.InvokeAsync(PlayOpeningIntroAnimation);
+            return;
+        }
+
+        PlayOpeningIntroAnimation();
+    }
+
+    private void OnOpeningIntroCancelled(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.InvokeAsync(ClearOpeningIntroAnimations);
+            return;
+        }
+
+        ClearOpeningIntroAnimations();
+    }
+
+    private void ClearOpeningIntroAnimations()
+    {
+        OpeningIntroOverlay.BeginAnimation(OpacityProperty, null);
+        OpeningBgScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        OpeningBgScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        OpeningPulseFlash.BeginAnimation(OpacityProperty, null);
+        OpeningLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        OpeningLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        OpeningLogoTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        OpeningSubtitlePill.BeginAnimation(OpacityProperty, null);
+        OpeningSubtitleTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        OpeningHostPill.BeginAnimation(OpacityProperty, null);
+        OpeningHostTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+    }
+
+    private void PlayOpeningIntroAnimation()
+    {
+        ClearOpeningIntroAnimations();
+
+        OpeningIntroOverlay.Opacity = 1.0;
+        OpeningBgScale.ScaleX = 1.0;
+        OpeningBgScale.ScaleY = 1.0;
+        OpeningPulseFlash.Opacity = 0.0;
+        OpeningLogoScale.ScaleX = 1.0;
+        OpeningLogoScale.ScaleY = 1.0;
+        OpeningLogoTranslate.Y = 760.0;
+        OpeningSubtitlePill.Opacity = 0.0;
+        OpeningSubtitleTranslate.Y = 90.0;
+        OpeningHostPill.Opacity = 0.0;
+        OpeningHostTranslate.Y = 70.0;
+
+        // 1. Logo banner flies up from bottom with PowerPoint Slide 1 bounce landing (0.00s -> 2.50s) and stays held!
+        var bounce = new BounceEase { EasingMode = EasingMode.EaseOut, Bounces = 2, Bounciness = 2.3 };
+        RunAnim(OpeningLogoTranslate, TranslateTransform.YProperty, 760.0, 0.0, 0.00, 2.50, bounce);
+
+        // 2. Contestant & Top Prize pill + Host Name pill fade and float upward
+        var easeOut = new CubicEase { EasingMode = EasingMode.EaseOut };
+        RunAnim(OpeningSubtitlePill, OpacityProperty, 0.0, 1.0, 0.50, 1.00, easeOut);
+        RunAnim(OpeningSubtitleTranslate, TranslateTransform.YProperty, 90.0, 0.0, 0.50, 1.00, easeOut);
+        RunAnim(OpeningHostPill, OpacityProperty, 0.0, 1.0, 0.75, 0.95, easeOut);
+        RunAnim(OpeningHostTranslate, TranslateTransform.YProperty, 70.0, 0.0, 0.75, 0.95, easeOut);
+
+        // 3. Continuous gentle Ken Burns breathing zoom & logo presence while Opening Screen is held on Audience TV
+        var bgLoopX = new DoubleAnimation(1.0, 1.20, TimeSpan.FromSeconds(12.0))
+        {
+            BeginTime = TimeSpan.FromSeconds(1.20),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+        var bgLoopY = new DoubleAnimation(1.0, 1.20, TimeSpan.FromSeconds(12.0))
+        {
+            BeginTime = TimeSpan.FromSeconds(1.20),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+        OpeningBgScale.BeginAnimation(ScaleTransform.ScaleXProperty, bgLoopX, HandoffBehavior.SnapshotAndReplace);
+        OpeningBgScale.BeginAnimation(ScaleTransform.ScaleYProperty, bgLoopY, HandoffBehavior.SnapshotAndReplace);
+
+        var logoBreathX = new DoubleAnimation(1.0, 1.06, TimeSpan.FromSeconds(6.0))
+        {
+            BeginTime = TimeSpan.FromSeconds(2.50),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+        var logoBreathY = new DoubleAnimation(1.0, 1.06, TimeSpan.FromSeconds(6.0))
+        {
+            BeginTime = TimeSpan.FromSeconds(2.50),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+        OpeningLogoScale.BeginAnimation(ScaleTransform.ScaleXProperty, logoBreathX, HandoffBehavior.SnapshotAndReplace);
+        OpeningLogoScale.BeginAnimation(ScaleTransform.ScaleYProperty, logoBreathY, HandoffBehavior.SnapshotAndReplace);
+
+        // 4. Studio spotlight pulse flash at musical climax (~4.8s), then soft ambient shimmer
+        var pulseAnim = new DoubleAnimation
+        {
+            From = 0.0,
+            To = 0.30,
+            BeginTime = TimeSpan.FromSeconds(4.80),
+            Duration = TimeSpan.FromSeconds(2.40),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+        OpeningPulseFlash.BeginAnimation(OpacityProperty, pulseAnim, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private void OnPhotoBackdropActivated(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.InvokeAsync(PlayPhotoBackdropAnimation);
+            return;
+        }
+
+        PlayPhotoBackdropAnimation();
+    }
+
+    private void ClearPhotoBackdropAnimations()
+    {
+        PhotoBgScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        PhotoBgScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        PhotoLogoTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        PhotoHeroCard.BeginAnimation(OpacityProperty, null);
+        PhotoHeroScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        PhotoHeroScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        PhotoHostPill.BeginAnimation(OpacityProperty, null);
+    }
+
+    private void PlayPhotoBackdropAnimation()
+    {
+        ClearPhotoBackdropAnimations();
+
+        PhotoBgScale.ScaleX = 1.0;
+        PhotoBgScale.ScaleY = 1.0;
+        PhotoLogoTranslate.Y = -180.0;
+        PhotoHeroCard.Opacity = 0.0;
+        PhotoHeroScale.ScaleX = 0.84;
+        PhotoHeroScale.ScaleY = 0.84;
+        PhotoHostPill.Opacity = 0.0;
+
+        var bounce = new BounceEase { EasingMode = EasingMode.EaseOut, Bounces = 2, Bounciness = 2.4 };
+        RunAnim(PhotoLogoTranslate, TranslateTransform.YProperty, -180.0, 0.0, 0.00, 1.15, bounce);
+
+        var pop = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.28 };
+        RunAnim(PhotoHeroCard, OpacityProperty, 0.0, 1.0, 0.20, 0.45, null);
+        RunAnim(PhotoHeroScale, ScaleTransform.ScaleXProperty, 0.84, 1.0, 0.20, 0.55, pop);
+        RunAnim(PhotoHeroScale, ScaleTransform.ScaleYProperty, 0.84, 1.0, 0.20, 0.55, pop);
+        RunAnim(PhotoHostPill, OpacityProperty, 0.0, 1.0, 0.45, 0.55, new CubicEase { EasingMode = EasingMode.EaseOut });
+
+        var bgLoopX = new DoubleAnimation(1.0, 1.16, TimeSpan.FromSeconds(14.0))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+        var bgLoopY = new DoubleAnimation(1.0, 1.16, TimeSpan.FromSeconds(14.0))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+        PhotoBgScale.BeginAnimation(ScaleTransform.ScaleXProperty, bgLoopX, HandoffBehavior.SnapshotAndReplace);
+        PhotoBgScale.BeginAnimation(ScaleTransform.ScaleYProperty, bgLoopY, HandoffBehavior.SnapshotAndReplace);
     }
 
     private void OnCaseRevealStarted(object? sender, CaseRevealEventArgs e)

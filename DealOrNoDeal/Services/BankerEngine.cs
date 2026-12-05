@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 10:18:00 -> Calibrate Mulligan's 9-round Banker curve directly against 2,174 live offers from Deal Or No Deal - Mulligans.pptm
+// Edited on Dec 5, 2026 @ 10:31:00 -> Enforce strict >= MinRemaining floor across all Banker personalities, equal-case boards, and post-rounding offers
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -83,7 +83,7 @@ public static class BankerEngine
         if (personality == BankerPersonality.Mulligan)
         {
             decimal mulliganRaw = CalculateMulliganRawOffer(remainingAmounts, progress, min, max, ev, previousRoundExpectedValue);
-            decimal mulliganRounded = RoundForShow(mulliganRaw, max);
+            decimal mulliganRounded = Math.Max(min, RoundForShow(mulliganRaw, max));
             double mulliganPct = ev > 0m ? (double)(mulliganRounded / ev) * 100.0 : 0.0;
             string mulliganMsg = BuildBankerMessage(remainingAmounts, max, boardTopPrize ?? max, lastOpenedAmount, currentRound, personality);
 
@@ -116,14 +116,18 @@ public static class BankerEngine
         double effectiveFactor = Math.Clamp(baseFactor * personalityMultiplier, 0.15, 1.05);
         decimal rawOffer = blendedBase * (decimal)effectiveFactor;
 
-        // Clamp strictly within [min, max] when >1 case remains (except wild generosity capped at 99% of max)
+        // Never offer below the minimum remaining case on the board (and cap below max when >1 distinct amount remains)
         if (remainingCount > 1 && max > min)
         {
             decimal upper = Math.Max(min, max * 0.98m);
             rawOffer = Math.Clamp(rawOffer, min, upper);
         }
+        else
+        {
+            rawOffer = Math.Max(min, rawOffer);
+        }
 
-        decimal roundedOffer = RoundForShow(rawOffer, max);
+        decimal roundedOffer = Math.Max(min, RoundForShow(rawOffer, max));
         string message = BuildBankerMessage(remainingAmounts, max, boardTopPrize ?? max, lastOpenedAmount, currentRound, personality);
 
         return new BankerCalculationResult(
@@ -167,9 +171,13 @@ public static class BankerEngine
         decimal offer = ev * (decimal)(factor * momentum);
         if (n > 1 && max > min)
         {
-            // Match Mulligan's ~79.5% EV ceiling while strictly preventing PowerPoint's <MinRemaining bug (e.g. offering $35.50 on [$50, $125])
+            // Match Mulligan's ~79.5% EV ceiling while strictly preventing offers below the lowest remaining case on the board
             decimal upperCap = Math.Max(min, Math.Min(ev * 0.80m, max * 0.95m));
             offer = Math.Clamp(offer, min, upperCap);
+        }
+        else
+        {
+            offer = Math.Max(min, offer);
         }
 
         return offer;

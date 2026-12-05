@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:32:00 -> Migrate "Mulligan's Game" built-in preset name to "Mulligan's Game - 26 cases ($1 - $1000)" on existing databases
+// Edited on Dec 5, 2026 @ 11:18:00 -> Migrate legacy default 'BOURBON BARREL EDITION' badge regardless of selected CaseVisualStyle
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -681,8 +681,7 @@ public sealed class DealDatabaseService : IDealDatabaseService
                     {
                         loaded.WelcomeSubtitle = "Pick Your Case • Beat The Banker";
                     }
-                    if (string.Equals(loaded.PreGameEditionBadge, "🥃 BOURBON BARREL EDITION", StringComparison.OrdinalIgnoreCase) &&
-                        loaded.CaseVisualStyle == CaseVisualStyle.ClassicBriefcase)
+                    if (string.Equals(loaded.PreGameEditionBadge, "🥃 BOURBON BARREL EDITION", StringComparison.OrdinalIgnoreCase))
                     {
                         loaded.PreGameEditionBadge = "💼 LIVE GAME SHOW EDITION";
                     }

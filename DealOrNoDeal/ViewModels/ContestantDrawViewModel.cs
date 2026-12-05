@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:22:00 -> Honor EnableVenueBranding and include VenueLogoDataUri, VenueTagline, and VenueBrandColorHex in mobile /apply portal info
+// Edited on Dec 5, 2026 @ 11:18:00 -> Keep PreGameEditionBadge free of barrel wording on Mobile Sign-Up Portal
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Security.Cryptography;
@@ -276,7 +276,7 @@ public partial class ContestantDrawViewModel : ObservableObject
             VenueBrandColorHex = brandOn ? AudienceDisplayViewModel.NormalizeHexColor(_settings.VenueBrandColorHex, "#F59E0B") : "#F59E0B",
             HostName = string.IsNullOrWhiteSpace(_settings.HostName) ? "Guest DJ" : _settings.HostName.Trim(),
             EditionBadge = string.IsNullOrWhiteSpace(_settings.PreGameEditionBadge)
-                ? (_settings.CaseVisualStyle == CaseVisualStyle.BourbonBarrel ? "🥃 BOURBON BARREL EDITION" : "💼 LIVE GAME SHOW EDITION")
+                ? "💼 LIVE GAME SHOW EDITION"
                 : _settings.PreGameEditionBadge.Trim(),
             TopPrize = _getTopPrizeFormatted(),
             ApplicantCount = EligibleCount

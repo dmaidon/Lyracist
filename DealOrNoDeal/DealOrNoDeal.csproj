@@ -1,4 +1,4 @@
-<!-- Edited on Dec 3, 2026 @ 11:25:00 -> Link Shared/AppUpdateService.cs for website-hosted update checking and 1-click silent installer upgrades -->
+<!-- Edited on Dec 5, 2026 @ 11:04:00 -> Bundle groan.mp3 resource for DJ Soundboard Groan and high-value/top-prize eliminations -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -17,8 +17,8 @@
     <Product>Deal or No Deal — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.2</Version>
-    <AssemblyVersion>26.12.5.38</AssemblyVersion>
-    <FileVersion>26.12.5.38</FileVersion>
+    <AssemblyVersion>26.12.5.45</AssemblyVersion>
+    <FileVersion>26.12.5.45</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\DOND</BaseOutputPath>
@@ -54,6 +54,10 @@
   <ItemGroup>
     <Resource Include="Assets\dond_128.png" />
     <Resource Include="Assets\dond.ico" />
+    <Resource Include="Assets\opening_bg.jpg" />
+    <Resource Include="Assets\opening_logo.png" />
+    <Resource Include="Assets\opening_theme.mp3" />
+    <Resource Include="Assets\groan.mp3" />
     <Content Include="Assets\dond.ico" />
     <None Include="Assets\dond_128.png">
       <Pack>True</Pack>

@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 00:12:00 -> Add BankerPersonality.Mulligan for Mulligan's Game risk-adjusted Banker algorithm
+// Edited on Dec 5, 2026 @ 10:56:00 -> Add AudienceSceneMode.PhotoBackdrop for end-of-game winner photo sessions
 namespace DealOrNoDeal.Models;
 
 public enum GamePhase
@@ -25,7 +25,8 @@ public enum AudienceSceneMode
     FinalResult = 5,
     Blackout = 6,
     ProveoutOffer = 7,
-    ContestantDraw = 8
+    ContestantDraw = 8,
+    PhotoBackdrop = 9
 }
 
 public enum BankerPersonality

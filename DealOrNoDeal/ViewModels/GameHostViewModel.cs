@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 09:42:00 -> Pass RoundStartExpectedValue into live Banker offer preview for Mulligan's algorithm
+// Edited on Dec 5, 2026 @ 10:56:00 -> Hold Opening Screen until host releases it and add Winner Photo Backdrop toggle for end-of-game photo sessions
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -54,7 +54,9 @@ public partial class GameHostViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsSceneRinging))]
     [NotifyPropertyChangedFor(nameof(IsSceneOffer))]
     [NotifyPropertyChangedFor(nameof(IsSceneResult))]
+    [NotifyPropertyChangedFor(nameof(IsScenePhotoBackdrop))]
     [NotifyPropertyChangedFor(nameof(IsSceneBlackout))]
+    [NotifyPropertyChangedFor(nameof(PhotoBackdropButtonText))]
     private AudienceSceneMode _selectedSceneOverride = AudienceSceneMode.Auto;
 
     public bool IsSceneAuto => SelectedSceneOverride == AudienceSceneMode.Auto;
@@ -64,7 +66,11 @@ public partial class GameHostViewModel : ObservableObject
     public bool IsSceneRinging => SelectedSceneOverride == AudienceSceneMode.BankerCalling;
     public bool IsSceneOffer => SelectedSceneOverride == AudienceSceneMode.BankerOffer;
     public bool IsSceneResult => SelectedSceneOverride == AudienceSceneMode.FinalResult;
+    public bool IsScenePhotoBackdrop => SelectedSceneOverride == AudienceSceneMode.PhotoBackdrop;
     public bool IsSceneBlackout => SelectedSceneOverride == AudienceSceneMode.Blackout;
+    public string PhotoBackdropButtonText => IsScenePhotoBackdrop
+        ? "📸 Hide Photo Backdrop (Back to Result)"
+        : "📸 Show Winner Photo Backdrop";
 
     [ObservableProperty]
     private string _phaseBanner = "Configure a preset and click New Game to begin.";
@@ -101,6 +107,9 @@ public partial class GameHostViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isGameActive;
+
+    [ObservableProperty]
+    private bool _isGameOver;
 
     [ObservableProperty]
     private bool _isCaseStaged;
@@ -282,6 +291,7 @@ public partial class GameHostViewModel : ObservableObject
         if (value == AudienceSceneMode.Blackout)
         {
             _audienceVm.CancelCaseReveal();
+            _audienceVm.CancelOpeningIntro(_sound);
         }
         _audienceVm.SyncFromEngine(_engine, _settings, value, SelectedPreset);
         _recovery?.SaveCheckpoint(_engine, value, isCleanExit: false);
@@ -332,6 +342,7 @@ public partial class GameHostViewModel : ObservableObject
 
         NormalizeContestantName();
         _audienceVm.CancelCaseReveal();
+        _audienceVm.CancelOpeningIntro(_sound);
         SelectedSceneOverride = AudienceSceneMode.Auto;
         _engine.StartNewGame(
             preset,
@@ -340,7 +351,10 @@ public partial class GameHostViewModel : ObservableObject
             _settings.VenueName,
             _settings.BankerPersonality);
 
-        _notify($"Started new {preset.CaseCount}-case game ({preset.Name}). Have contestant pick their case!");
+        string topPrizeFormatted = CurrencyFormatter.Format(preset.TopPrize, _engine.CurrencySymbol);
+        _audienceVm.StartOpeningIntro(_engine.ContestantName, topPrizeFormatted, _settings.HostName, _sound);
+
+        _notify($"Started new {preset.CaseCount}-case game ({preset.Name}). Opening Screen held on Audience TV — click 'Release Opening Screen' (or pick a case) when ready!");
         AutoSaveIfEnabled();
     }
 
@@ -368,6 +382,7 @@ public partial class GameHostViewModel : ObservableObject
         }
 
         _audienceVm.CancelCaseReveal();
+        _audienceVm.CancelOpeningIntro(_sound);
         snap.SavedGameId = record.Id;
         ContestantName = snap.ContestantName;
         GameNotes = snap.Notes;
@@ -380,6 +395,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
         _audienceVm.CancelCaseReveal();
+        _audienceVm.CancelOpeningIntro(_sound);
         ContestantName = checkpoint.Snapshot.ContestantName;
         GameNotes = checkpoint.Snapshot.Notes;
         SelectedSceneOverride = checkpoint.SceneOverride;
@@ -429,6 +445,10 @@ public partial class GameHostViewModel : ObservableObject
     private void ClickBriefcase(BriefcaseItem? item)
     {
         if (item == null) return;
+        if (_audienceVm.IsOpeningIntroVisible)
+        {
+            _audienceVm.CancelOpeningIntro(_sound);
+        }
         if (_engine.InteractWithCase(item.CaseNumber, SuspenseModeEnabled))
         {
             AutoSaveIfEnabled();
@@ -457,6 +477,30 @@ public partial class GameHostViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void ReleaseOpeningScreen()
+    {
+        _audienceVm.ReleaseOpeningIntro(_sound);
+        _notify("Opening Screen released — live Game Board is now on Audience TV!");
+    }
+
+    [RelayCommand]
+    private void SkipOpeningIntro() => ReleaseOpeningScreen();
+
+    [RelayCommand]
+    private void TogglePhotoBackdrop()
+    {
+        _audienceVm.ReleaseOpeningIntro(_sound);
+        if (SelectedSceneOverride == AudienceSceneMode.PhotoBackdrop)
+        {
+            SelectedSceneOverride = AudienceSceneMode.Auto;
+        }
+        else
+        {
+            SelectedSceneOverride = AudienceSceneMode.PhotoBackdrop;
+        }
+    }
+
+    [RelayCommand]
     private void TriggerBankerCallNow()
     {
         if (_engine.TriggerBankerCallNow())
@@ -472,6 +516,7 @@ public partial class GameHostViewModel : ObservableObject
         decimal? overrideAmt = TryParseDecimal(CustomOfferInput);
         if (_engine.PresentBankerOffer(overrideAmt, BankerMessageInput))
         {
+            CustomOfferInput = (_engine.CurrentBankerOffer ?? 0m).ToString("F2", CultureInfo.InvariantCulture);
             _notify($"Banker Offer displayed: {CurrencyFormatter.FormatOffer(_engine.CurrentBankerOffer ?? 0m, _engine.CurrencySymbol)}");
             AutoSaveIfEnabled();
         }
@@ -480,8 +525,9 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void NudgeOfferDown()
     {
-        decimal current = TryParseDecimal(CustomOfferInput) ?? _engine.SuggestedBankerOffer ?? 0m;
-        decimal nudged = BankerEngine.RoundForShow(current * 0.90m, _engine.BoardTopPrize);
+        decimal minFloor = Math.Max(0m, _engine.MinRemainingAmount);
+        decimal current = TryParseDecimal(CustomOfferInput) ?? _engine.SuggestedBankerOffer ?? minFloor;
+        decimal nudged = Math.Max(minFloor, BankerEngine.RoundForShow(current * 0.90m, _engine.BoardTopPrize));
         CustomOfferInput = nudged.ToString("F2", CultureInfo.InvariantCulture);
     }
 
@@ -671,6 +717,11 @@ public partial class GameHostViewModel : ObservableObject
             return;
         }
 
+        if (_audienceVm.IsOpeningIntroVisible && mode != AudienceSceneMode.Auto)
+        {
+            _audienceVm.ReleaseOpeningIntro(_sound);
+        }
+
         if (mode == AudienceSceneMode.Blackout)
         {
             if (SelectedSceneOverride == AudienceSceneMode.Blackout)
@@ -741,6 +792,7 @@ public partial class GameHostViewModel : ObservableObject
 
         CaseGridColumns = _audienceVm.CaseGridColumns;
         IsGameActive = _engine.Phase != GamePhase.Ready;
+        IsGameOver = _engine.Phase == GamePhase.GameOver;
         IsCaseStaged = _engine.Phase == GamePhase.CaseStaged;
         StagedCaseLabel = _engine.StagedCaseNumber.HasValue ? $"CASE #{_engine.StagedCaseNumber}" : string.Empty;
         IsBankerCalling = _engine.Phase == GamePhase.BankerCalling;

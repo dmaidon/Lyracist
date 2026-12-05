@@ -1,4 +1,4 @@
-<!-- Edited on Dec 4, 2026 @ 12:38:00 -> Add Contestants tab to top navigation bar for random contestant draw & phone sign-up -->
+<!-- Edited on Dec 5, 2026 @ 11:38:00 -> Update footer copyright label to ©PAROLE Software -->
 <Window x:Class="DealOrNoDeal.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -156,7 +156,7 @@
                     <TextBlock Text="{Binding StatusNotification}" FontSize="11" Foreground="#9CA3AF" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <TextBlock Grid.Column="1" Text="Deal or No Deal — Host Edition • PAROLE Software" FontSize="11" Foreground="#6B7280" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="Deal or No Deal — Host Edition • ©PAROLE Software" FontSize="11" Foreground="#6B7280" VerticalAlignment="Center" />
             </Grid>
         </Border>
     </Grid>

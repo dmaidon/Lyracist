@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 10:18:00 -> Verify Mulligan's 2,174-sample PowerPoint-calibrated EV curve, exclusive lock, and >= MinRemaining safety clamp
+// Edited on Dec 5, 2026 @ 11:23:00 -> Verify pub-oak briefcases emit zero barrel wording on Audience Display, Portal, and WebCast /board
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1180,5 +1180,191 @@ public sealed class DealOrNoDealTests : IDisposable
 
         var tight80And90 = BankerEngine.CalculateOffer([80m, 90m], 26, 9, BankerPersonality.Mulligan, previousRoundExpectedValue: 390m);
         Assert.InRange(tight80And90.SuggestedOffer, 80m, 90m);
+
+        // Equal-valued remaining cases ([50, 50]) and tight high-floor early rounds ([100, 125, ..., 200] in Round 1) never drop below MinRemaining
+        foreach (var p in Enum.GetValues<BankerPersonality>())
+        {
+            var equalPair = BankerEngine.CalculateOffer([50m, 50m], 26, 9, p);
+            Assert.True(equalPair.SuggestedOffer >= 50m);
+
+            var tightEarly = BankerEngine.CalculateOffer([100m, 110m, 120m, 130m, 140m, 150m], 26, 1, p);
+            Assert.True(tightEarly.SuggestedOffer >= 100m);
+        }
+
+        // Manual custom offers, Proveout offers, and Host -10% NudgeDown also never drop below MinRemainingAmount
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var floorEngine = new DealGameEngine();
+        var audienceVm = new AudienceDisplayViewModel();
+        using var sound = new DealSoundService { IsEnabled = false };
+        var hostVm = new GameHostViewModel(floorEngine, db, sound, audienceVm, db.LoadSettings(), _ => { }, () => { });
+
+        floorEngine.StartNewGame(preset, "Floor Test", "Guest DJ", "Mulligan's", BankerPersonality.Mulligan, deterministicMap);
+        Assert.True(floorEngine.SelectContestantCase(floorEngine.Cases.First(c => c.Amount == 500m).CaseNumber));
+        // Eliminate all low cases $1..$45 so MinRemainingAmount becomes $50.00!
+        foreach (decimal low in new[] { 1m, 3m, 5m, 10m, 15m, 20m, 25m, 30m, 35m, 40m, 45m })
+        {
+            var c = floorEngine.Cases.First(x => !x.IsOpened && !x.IsContestantCase && x.Amount == low);
+            Assert.True(floorEngine.InteractWithCase(c.CaseNumber, suspenseMode: false));
+            if (floorEngine.Phase == GamePhase.BankerCalling)
+            {
+                Assert.True(floorEngine.PresentBankerOffer());
+                Assert.True(floorEngine.CurrentBankerOffer >= floorEngine.MinRemainingAmount);
+                Assert.True(floorEngine.RejectDeal(allowSwapAtFinalTwo: true));
+            }
+        }
+
+        Assert.Equal(50m, floorEngine.MinRemainingAmount);
+        Assert.True(floorEngine.TriggerBankerCallNow());
+
+        // Attempting to present $12.00 when MinRemainingAmount is $50.00 clamps up to $50.00
+        hostVm.CustomOfferInput = "12.00";
+        hostVm.ShowBankerOfferCommand.Execute(null);
+        Assert.Equal(50m, floorEngine.CurrentBankerOffer);
+        Assert.Equal("50.00", hostVm.CustomOfferInput);
+
+        // Repeatedly clicking -10% NudgeOfferDown never goes below $50.00
+        hostVm.NudgeOfferDownCommand.Execute(null);
+        hostVm.NudgeOfferDownCommand.Execute(null);
+        Assert.Equal("50.00", hostVm.CustomOfferInput);
+
+        // Accept Deal, start Proveout, and verify Proveout offer also enforces >= MinRemainingAmount
+        Assert.True(floorEngine.AcceptDeal());
+        Assert.True(floorEngine.StartProveout());
+        Assert.True(floorEngine.ShowProveoutOfferNow(customOfferAmount: 5m));
+        Assert.Equal(50m, floorEngine.CurrentBankerOffer);
+    }
+
+    [Fact]
+    public async Task NewGame_HoldsOpeningScreenWithHostNameUntilReleased_AndSupportsWinnerPhotoBackdropAtGameEnd()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+        settings.HostName = "DJ Dennis & Kristy";
+        settings.VenueName = "Mulligan's";
+        db.SaveSettings(settings);
+
+        var engine = new DealGameEngine();
+        var audienceVm = new AudienceDisplayViewModel();
+        using var sound = new DealSoundService { IsEnabled = false };
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+
+        // 1. Clicking New Game starts the Opening Screen and HOLDS it in place (including Host Name) until released by Host
+        hostVm.ContestantName = "sarah o'neal";
+        hostVm.StartNewGame();
+
+        Assert.True(audienceVm.IsOpeningIntroVisible);
+        Assert.Equal(1, audienceVm.OpeningIntroSequenceId);
+        Assert.Contains("SARAH O'NEAL", audienceVm.OpeningIntroSubtitle);
+        Assert.Contains("TOP PRIZE", audienceVm.OpeningIntroSubtitle);
+        Assert.Contains("DJ Dennis & Kristy", audienceVm.OpeningIntroHostLine);
+        Assert.True(audienceVm.ShowOpeningIntroHostLine);
+
+        // Verify it stays held across time (does NOT auto-dismiss before host releases it)
+        await Task.Delay(120, ct);
+        Assert.True(audienceVm.IsOpeningIntroVisible);
+
+        var heldPayload = audienceVm.ToBroadcastPayload();
+        Assert.True(heldPayload.IsOpeningIntroVisible);
+        Assert.Contains("DJ Dennis & Kristy", heldPayload.OpeningIntroHostLine);
+
+        // 2. Verify DealWebCastServer serves the bundled Slide 1 background & logo graphics cleanly
+        int port = Random.Shared.Next(34000, 44000);
+        using var server = new DealWebCastServer(() => audienceVm.ToBroadcastPayload());
+        Assert.True(server.Start(port));
+
+        using var http = new HttpClient();
+        byte[] bgBytes = await http.GetByteArrayAsync($"http://127.0.0.1:{port}/assets/opening-bg.jpg", ct);
+        byte[] logoBytes = await http.GetByteArrayAsync($"http://127.0.0.1:{port}/assets/opening-logo.png", ct);
+        Assert.True(bgBytes.Length > 50_000);
+        Assert.True(logoBytes.Length > 10_000);
+        server.Stop();
+
+        byte[]? groanBytes = DealSoundService.ReadBundledAsset("assets/groan.mp3");
+        Assert.NotNull(groanBytes);
+        Assert.True(groanBytes!.Length > 50_000);
+
+        // 3. Host clicks Release Opening Screen -> immediately transitions to Live Game Board
+        hostVm.ReleaseOpeningScreenCommand.Execute(null);
+        Assert.False(audienceVm.IsOpeningIntroVisible);
+        Assert.Equal(AudienceSceneMode.GameBoard, audienceVm.EffectiveScene);
+
+        // 4. Finish game with an accepted Deal ($294.27) and toggle Winner Photo Backdrop for photo session!
+        Assert.True(engine.SelectContestantCase(1));
+        Assert.True(engine.TriggerBankerCallNow());
+        Assert.True(engine.PresentBankerOffer(294.27m));
+        Assert.True(engine.AcceptDeal());
+
+        Assert.True(hostVm.IsGameOver);
+        Assert.Equal(AudienceSceneMode.FinalResult, audienceVm.EffectiveScene);
+        Assert.False(audienceVm.IsPhotoBackdropVisible);
+
+        bool photoEventFired = false;
+        audienceVm.PhotoBackdropActivated += (_, _) => photoEventFired = true;
+
+        hostVm.TogglePhotoBackdropCommand.Execute(null);
+        Assert.True(photoEventFired);
+        Assert.True(hostVm.IsScenePhotoBackdrop);
+        Assert.True(audienceVm.IsPhotoBackdropVisible);
+        Assert.Equal("PhotoBackdrop", audienceVm.ToBroadcastPayload().EffectiveScene);
+        Assert.Equal("Sarah O'Neal", audienceVm.PhotoWinnerName);
+        Assert.Equal("$294.27", audienceVm.PhotoAmountWon);
+        Assert.Contains("DJ Dennis & Kristy", audienceVm.PhotoHostLine);
+        Assert.True(audienceVm.ShowPhotoHostLine);
+
+        var photoPayload = audienceVm.ToBroadcastPayload();
+        Assert.Equal("Sarah O'Neal", photoPayload.PhotoWinnerName);
+        Assert.Equal("$294.27", photoPayload.PhotoAmountWon);
+        Assert.Contains("DJ Dennis & Kristy", photoPayload.PhotoHostLine);
+
+        // Toggling Photo Backdrop a second time returns cleanly to FinalResult
+        hostVm.TogglePhotoBackdropCommand.Execute(null);
+        Assert.False(hostVm.IsScenePhotoBackdrop);
+        Assert.False(audienceVm.IsPhotoBackdropVisible);
+        Assert.Equal(AudienceSceneMode.FinalResult, audienceVm.EffectiveScene);
+    }
+
+    [Fact]
+    public async Task PubOakBriefcaseStyle_HasZeroBarrelTextOutsideSettings_AndMigratesLegacyBarrelBadge()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+
+        var settings = db.LoadSettings();
+        settings.CaseVisualStyle = CaseVisualStyle.BourbonBarrel;
+        settings.PreGameEditionBadge = "🥃 BOURBON BARREL EDITION";
+        db.SaveSettings(settings);
+
+        // Legacy default barrel badge migrates to LIVE GAME SHOW EDITION even when Oak style is active
+        var migrated = db.LoadSettings();
+        Assert.Equal(CaseVisualStyle.BourbonBarrel, migrated.CaseVisualStyle);
+        Assert.Equal("💼 LIVE GAME SHOW EDITION", migrated.PreGameEditionBadge);
+
+        // Blank badge fallback also stays free of barrel wording in Oak style
+        migrated.PreGameEditionBadge = string.Empty;
+        var engine = new DealGameEngine();
+        var audienceVm = new AudienceDisplayViewModel();
+        audienceVm.SyncFromEngine(engine, migrated, AudienceSceneMode.Auto);
+        Assert.True(audienceVm.IsBarrelStyle);
+        Assert.Equal("💼 LIVE GAME SHOW EDITION", audienceVm.PreGameEditionBadge);
+        Assert.DoesNotContain("BARREL", audienceVm.PreGameEditionBadge, StringComparison.OrdinalIgnoreCase);
+
+        // WebCast /board and /apply HTML contain zero visible barrel titles
+        int port = Random.Shared.Next(34000, 44000);
+        using var server = new DealWebCastServer(() => audienceVm.ToBroadcastPayload());
+        Assert.True(server.Start(port));
+
+        using var http = new HttpClient();
+        string boardHtml = await http.GetStringAsync($"http://127.0.0.1:{port}/board", ct);
+        string applyHtml = await http.GetStringAsync($"http://127.0.0.1:{port}/apply", ct);
+        server.Stop();
+
+        Assert.DoesNotContain("BOURBON BARREL", boardHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("SINGLE BARREL", boardHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("CHARRED WHITE OAK", boardHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("BOURBON BARREL", applyHtml, StringComparison.OrdinalIgnoreCase);
     }
 }

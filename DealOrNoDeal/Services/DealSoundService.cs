@@ -1,6 +1,8 @@
-// Edited on Dec 1, 2026 @ 09:12:00 -> Add metallic PlayCaseLatch sound effect for animated briefcase opening sequence
+// Edited on Dec 5, 2026 @ 11:04:00 -> Use bundled groan.mp3 for Groan soundboard button and high-value / top-prize case eliminations
+using System.Collections;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Resources;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
@@ -22,14 +24,18 @@ public interface IDealSoundService : IDisposable
     void PlayDealAccepted();
     void PlayNoDeal();
     void PlayGrandWinner();
+    void PlayOpeningIntro();
+    void StopOpeningIntro();
 }
 
 public sealed class DealSoundService : IDealSoundService
 {
     // WAVs are synthesized once at full gain and cached on disk; playback volume is applied per player.
     private const double GenGain = 1.0;
+    private static readonly ConcurrentDictionary<string, byte[]> BundledAssetCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _cachedFiles = new();
     private readonly string _cacheDir = Path.Combine(Path.GetTempPath(), $"DealOrNoDeal_sfx_{Environment.ProcessId}");
+    private MediaPlayer? _introPlayer;
     private bool _disposed;
     private double _volume = 0.85;
 
@@ -53,18 +59,24 @@ public sealed class DealSoundService : IDealSoundService
         (783.99, 150, 0.34)
     ]));
 
-    public void PlayHighReveal() => PlayAsync(() => GenerateToneSequence([
-        (220.0, 150, 0.38),
-        (185.0, 170, 0.38),
-        (146.83, 280, 0.40)
-    ]));
+    public void PlayHighReveal() => PlayBundledMp3(
+        "assets/groan.mp3",
+        "GroanMp3",
+        () => GenerateToneSequence([
+            (220.0, 150, 0.38),
+            (185.0, 170, 0.38),
+            (146.83, 280, 0.40)
+        ]));
 
-    public void PlayTopPrizeEliminated() => PlayAsync(() => GenerateToneSequence([
-        (293.66, 140, 0.40),
-        (261.63, 140, 0.40),
-        (220.00, 160, 0.40),
-        (130.81, 380, 0.44)
-    ]));
+    public void PlayTopPrizeEliminated() => PlayBundledMp3(
+        "assets/groan.mp3",
+        "GroanMp3",
+        () => GenerateToneSequence([
+            (293.66, 140, 0.40),
+            (261.63, 140, 0.40),
+            (220.00, 160, 0.40),
+            (130.81, 380, 0.44)
+        ]));
 
     public void PlayBankerRing() => PlayAsync(GeneratePhoneRing);
 
@@ -99,6 +111,165 @@ public sealed class DealSoundService : IDealSoundService
         (1046.50, 120, 0.42),
         (1318.51, 360, 0.45)
     ]));
+
+    public void PlayOpeningIntro()
+    {
+        if (!IsEnabled || _disposed || _volume <= 0.001) return;
+
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null) return;
+        double volume = _volume;
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                byte[]? mp3Bytes = ReadBundledAsset("assets/opening_theme.mp3");
+                if (mp3Bytes == null || mp3Bytes.Length == 0) return;
+
+                string path = _cachedFiles.GetOrAdd("OpeningThemeMp3", _ =>
+                {
+                    Directory.CreateDirectory(_cacheDir);
+                    string file = Path.Combine(_cacheDir, "opening_theme.mp3");
+                    File.WriteAllBytes(file, mp3Bytes);
+                    return file;
+                });
+
+                dispatcher.BeginInvoke(() =>
+                {
+                    if (_disposed) return;
+                    CloseIntroPlayerOnUi();
+                    var player = new MediaPlayer { Volume = volume };
+                    player.MediaEnded += (_, _) =>
+                    {
+                        player.Close();
+                        if (ReferenceEquals(_introPlayer, player)) _introPlayer = null;
+                    };
+                    player.MediaFailed += (_, _) =>
+                    {
+                        player.Close();
+                        if (ReferenceEquals(_introPlayer, player)) _introPlayer = null;
+                    };
+                    _introPlayer = player;
+                    player.Open(new Uri(path));
+                    player.Play();
+                });
+            }
+            catch
+            {
+                // Ignore audio output errors on headless or muted systems
+            }
+        });
+    }
+
+    public void StopOpeningIntro()
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null) return;
+
+        if (dispatcher.CheckAccess())
+        {
+            CloseIntroPlayerOnUi();
+        }
+        else
+        {
+            dispatcher.BeginInvoke(CloseIntroPlayerOnUi);
+        }
+    }
+
+    private void CloseIntroPlayerOnUi()
+    {
+        if (_introPlayer != null)
+        {
+            try { _introPlayer.Stop(); } catch { }
+            try { _introPlayer.Close(); } catch { }
+            _introPlayer = null;
+        }
+    }
+
+    public static byte[]? ReadBundledAsset(string resourceKey)
+    {
+        string normalized = resourceKey.Replace('\\', '/').TrimStart('/').ToLowerInvariant();
+        if (BundledAssetCache.TryGetValue(normalized, out var cached))
+        {
+            return cached;
+        }
+
+        try
+        {
+            var asm = typeof(DealSoundService).Assembly;
+            string resContainer = (asm.GetName().Name ?? "DealOrNoDeal") + ".g.resources";
+            using var resStream = asm.GetManifestResourceStream(resContainer);
+            if (resStream != null)
+            {
+                using var reader = new ResourceReader(resStream);
+                foreach (DictionaryEntry entry in reader)
+                {
+                    if (entry.Key is string key &&
+                        string.Equals(key, normalized, StringComparison.OrdinalIgnoreCase) &&
+                        entry.Value is Stream s)
+                    {
+                        using var ms = new MemoryStream();
+                        s.CopyTo(ms);
+                        byte[] data = ms.ToArray();
+                        BundledAssetCache[normalized] = data;
+                        return data;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Ignore resource lookup errors
+        }
+
+        return null;
+    }
+
+    private void PlayBundledMp3(string resourceKey, string cacheKey, Func<byte[]> fallbackWavFactory)
+    {
+        if (!IsEnabled || _disposed || _volume <= 0.001) return;
+
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null) return;
+        double volume = _volume;
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                byte[]? mp3Bytes = ReadBundledAsset(resourceKey);
+                string path = _cachedFiles.GetOrAdd(cacheKey, key =>
+                {
+                    Directory.CreateDirectory(_cacheDir);
+                    if (mp3Bytes is { Length: > 0 })
+                    {
+                        string mp3File = Path.Combine(_cacheDir, key + ".mp3");
+                        File.WriteAllBytes(mp3File, mp3Bytes);
+                        return mp3File;
+                    }
+
+                    string wavFile = Path.Combine(_cacheDir, key + ".wav");
+                    File.WriteAllBytes(wavFile, fallbackWavFactory());
+                    return wavFile;
+                });
+
+                dispatcher.BeginInvoke(() =>
+                {
+                    if (_disposed) return;
+                    var player = new MediaPlayer { Volume = volume };
+                    player.MediaEnded += (_, _) => player.Close();
+                    player.MediaFailed += (_, _) => player.Close();
+                    player.Open(new Uri(path));
+                    player.Play();
+                });
+            }
+            catch
+            {
+                // Ignore audio output errors on headless or muted systems
+            }
+        });
+    }
 
     // The caller's method name is the cache key (PlayCaseSelect, PlayBankerRing, ...).
     private void PlayAsync(Func<byte[]> wavFactory, [CallerMemberName] string cacheKey = "")
@@ -296,6 +467,7 @@ public sealed class DealSoundService : IDealSoundService
     public void Dispose()
     {
         _disposed = true;
+        StopOpeningIntro();
         try { if (Directory.Exists(_cacheDir)) Directory.Delete(_cacheDir, recursive: true); } catch { }
     }
 }

@@ -1,4 +1,4 @@
-<!-- Edited on Dec 4, 2026 @ 23:10:00 -> Replace Barrel with Case, highlight pending side-badge elimination, and support Classic Briefcase & Bourbon Barrel visuals -->
+<!-- Edited on Dec 5, 2026 @ 11:31:00 -> Remove top carry handles from Host Console case tiles (Audience & WebCast only) -->
 <UserControl x:Class="DealOrNoDeal.Views.GameHostView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -209,6 +209,24 @@
                             </Style>
                         </Button.Style>
                     </Button>
+                    <Button Content="📸 Photo" Command="{Binding SetSceneModeCommand}" CommandParameter="PhotoBackdrop" Margin="0,0,4,0" Padding="9,3" FontSize="11" Cursor="Hand"
+                            ToolTip="Display the Winner Photo Backdrop (golden studio light-wall + Deal or No Deal logo + Winner Name + Amount Won + Host Name) for end-of-game photos.">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="#1E1B2E" />
+                                <Setter Property="Foreground" Value="#D1D5DB" />
+                                <Setter Property="BorderBrush" Value="#322C4A" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsScenePhotoBackdrop}" Value="True">
+                                        <Setter Property="Background" Value="#047857" />
+                                        <Setter Property="Foreground" Value="White" />
+                                        <Setter Property="BorderBrush" Value="#6EE7B7" />
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <Button Command="{Binding SetSceneModeCommand}" CommandParameter="Blackout" Padding="9,3" FontSize="11" Cursor="Hand"
                             ToolTip="Click to black out the Audience Display; click again to restore the screen.">
                         <Button.Style>
@@ -370,8 +388,28 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- Dynamic Contextual Action Strip (Animated Reveal / Staged Reveal / Final Two / Proveout / Manual Swap) -->
+                    <!-- Dynamic Contextual Action Strip (Opening Intro / Animated Reveal / Staged Reveal / Final Two / Proveout / Manual Swap) -->
                     <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                        <!-- Held Opening Screen Banner on Host Console (Stays on Audience TV until released by Host) -->
+                        <Border Visibility="{Binding AudienceVm.IsOpeningIntroVisible, Converter={StaticResource BoolToVis}}"
+                                Background="#261B0A" BorderBrush="#F59E0B" BorderThickness="2" CornerRadius="10" Padding="12,9" Margin="0,0,0,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="🎬 OPENING SCREEN HELD ON AUDIENCE DISPLAY"
+                                               FontSize="13.5" FontWeight="Black" Foreground="#FDE047" />
+                                    <TextBlock Text="{Binding AudienceVm.OpeningIntroSubtitle}"
+                                               FontSize="11.5" FontWeight="SemiBold" Foreground="#F3F4F6" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ui:Button Grid.Column="1" Content="▶ Release Opening Screen (Show Board)" Appearance="Success"
+                                           Style="{StaticResource ColoredDjStripButtonStyle}"
+                                           Command="{Binding ReleaseOpeningScreenCommand}" Height="36" />
+                            </Grid>
+                        </Border>
+
                         <!-- Live Animated Briefcase Opening Indicator on Host Console -->
                         <Border Visibility="{Binding AudienceVm.IsRevealAnimationVisible, Converter={StaticResource BoolToVis}}"
                                 Background="#1D223B" BorderBrush="#FDE047" BorderThickness="2" CornerRadius="10" Padding="12,8" Margin="0,0,0,6">
@@ -464,8 +502,13 @@
                             </Grid>
                         </Border>
 
-                        <!-- Post-Deal Proveout & Reveal Contestant Case Strip -->
+                        <!-- Post-Game Photo Backdrop, Proveout & Reveal Contestant Case Strip -->
                         <WrapPanel Margin="0,0,0,4">
+                            <ui:Button Content="{Binding PhotoBackdropButtonText}" Appearance="Success" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding TogglePhotoBackdropCommand}"
+                                       Visibility="{Binding IsGameOver, Converter={StaticResource BoolToVis}}"
+                                       ToolTip="Show the Opening Screen stage light-wall + Deal or No Deal logo with Winner's Name, Amount Won, and Host Name on Audience TVs for photos!"
+                                       Height="34" Margin="0,0,8,4" />
                             <ui:Button Content="🔍 Reveal Contestant's Case Now" Appearance="Caution" Style="{StaticResource ColoredDjStripButtonStyle}"
                                        Command="{Binding RevealContestantCaseNowCommand}"
                                        Visibility="{Binding CanRevealContestantCase, Converter={StaticResource BoolToVis}}"
@@ -505,31 +548,7 @@
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
                                                 <Grid>
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="*" />
-                                                    </Grid.RowDefinitions>
-
-                                                    <!-- Classic Briefcase Top Carry Handle (Visible when IsBriefcaseStyle) -->
-                                                    <Border Grid.Row="0" Width="46" Height="8" HorizontalAlignment="Center" Margin="0,0,0,-1"
-                                                            CornerRadius="5,5,0,0" BorderThickness="3,3,3,0" Background="#1E293B"
-                                                            Visibility="{Binding DataContext.IsBriefcaseStyle, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
-                                                        <Border.Style>
-                                                            <Style TargetType="Border">
-                                                                <Setter Property="BorderBrush" Value="#CBD5E1" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsContestantCase}" Value="True">
-                                                                        <Setter Property="BorderBrush" Value="#FDE047" />
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding IsOpened}" Value="True">
-                                                                        <Setter Property="Opacity" Value="0.35" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Border.Style>
-                                                    </Border>
-
-                                                    <Border x:Name="CaseBorder" Grid.Row="1" BorderThickness="2" Padding="0" ClipToBounds="True">
+                                                    <Border x:Name="CaseBorder" BorderThickness="2" Padding="0" ClipToBounds="True">
                                                         <Border.Style>
                                                             <Style TargetType="Border">
                                                                 <!-- Default: Classic Metallic Brushed-Chrome TV Briefcase -->
@@ -546,9 +565,9 @@
                                                                 </Setter>
                                                                 <Setter Property="BorderBrush" Value="#E2E8F0" />
                                                                 <Style.Triggers>
-                                                                    <!-- Optional Bourbon Barrel Style -->
+                                                                    <!-- Optional Charred-Oak Pub Briefcase Style -->
                                                                     <DataTrigger Binding="{Binding DataContext.IsBarrelStyle, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                                                                        <Setter Property="CornerRadius" Value="16" />
+                                                                        <Setter Property="CornerRadius" Value="8" />
                                                                         <Setter Property="Background">
                                                                             <Setter.Value>
                                                                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">

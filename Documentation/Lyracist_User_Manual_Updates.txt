@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 10:22:00 -> Document Previous Banker Offers strip and exclusive Mulligan's 9-round Banker Algorithm in Deal or No Deal
+// Edited on Dec 5, 2026 @ 11:38:00 -> Document held Opening Screen, Winner Photo Backdrop, min-case Banker floor, groan.mp3 & pub-oak briefcases in Deal or No Deal
 Lyracist, KSRotation, KSRotation.Maui & LyracistDbEditor: Custom Karaoke Track Studio, 1-Click False Start & Undo Finish, Fuzzy / Abbreviation / Crate Search, Indie Originals Upload, Promo Print Utilities & Database Editor Pro Upgrades - (November 2026)
 
 Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Library Management
@@ -3412,3 +3412,21 @@ Section: Deal or No Deal — Previous Banker Offers Strip & Exclusive Mulligan's
 2. Exclusive Mulligan's 9-Round Banker Algorithm ('Mulligan's Game - 26 cases ($1 - $1000)'):
    - Selecting 'Mulligan's Game - 26 cases ($1 - $1000)' automatically and permanently locks the game to Mulligan's dedicated 9-round Banker Algorithm (no option to switch to another Banker personality on Mulligan's Game, while Stingy / Classic / Generous / Wildcard remain available on all other boards).
    - Calibrated directly against 2,174 live offers sampled across full 9-round games of Mulligan's PowerPoint deck (15.4% -> 17.7% -> 26.5% -> 35.2% -> 48.1% -> 60.0%..67.5% of Expected Value with gentle round-over-round EV momentum), matching Mulligan's exact house payout budget while eliminating PowerPoint's random Rnd() whiplash and preventing offers below the lowest remaining case on the board.
+
+
+================================================================================
+Date: December 5, 2026
+Section: Deal or No Deal — Host-Held Opening Screen, Winner Photo Backdrop, Minimum-Case Offer Floor, Pub-Oak Briefcases & Crowd Groan Audio
+================================================================================
+
+[Update Details]
+1. Host-Held Opening Screen Animation & End-of-Game Winner Photo Backdrop:
+   - Clicking 'New Game' launches the Slide 1 Opening Screen Animation with synced theme music across Audience Monitors and Smart TV BrowserCast (/board) — featuring the golden studio light-wall zoom, bouncing gold/black 'DEAL OR NO DEAL' banner, Contestant & Top Prize callout, and 'HOSTED BY ...' pill — and holds it on screen until released by the Host ('Release Opening Screen (Show Board)' or first case click).
+   - At the end of a game, clicking 'Show Winner Photo Backdrop' (or the 'Photo' TV Scene button) displays the stage light-wall and 'DEAL OR NO DEAL' banner with the Winner's Name, Amount Won, Host Name, and optional Venue Branding as an end-of-game photo-session backdrop.
+
+2. Universal Minimum-Case Banker Offer Floor & Real Crowd Groan Audio:
+   - Strictly enforces Offer >= MinRemainingAmount across all Banker AI personalities (including equal-valued remaining cases), -10% host nudges, manual custom offers, and Proveout 'What If?' offers so the Banker never offers lower than the lowest case remaining on the board.
+   - Bundled real crowd groan audio (Assets\groan.mp3) wired to the DJ Soundboard 'Groan' button as well as high-value and top-prize case eliminations.
+
+3. Charred-Oak Barrel-Wood Pub Briefcases (Zero Barrel Wording Outside Settings):
+   - Updated the 'Charred-Oak Barrel-Wood Briefcases (Pub / Venue Theme)' option so Audience Monitors and Smart TV BrowserCast (/board) render charred-oak briefcases with top briefcase carry handles, vertical oak staves, blackened-iron bands, and twin brass latches (keeping Host Console tiles compact and handle-free), while removing all barrel text ('SINGLE BARREL RESERVE', 'BOURBON BARREL', 'DRUM') everywhere outside the Settings screen.
