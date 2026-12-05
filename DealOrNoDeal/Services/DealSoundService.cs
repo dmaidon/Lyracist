@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:52:00 -> Support optional external Sounds/ folder, optional local Assets/*.mp3|*.wav, and synthesized fallbacks when developer audio files are absent
+// Edited on Dec 5, 2026 @ 13:56:00 -> Add smooth FadeOutOpeningIntro volume ramp-down when Opening Screen is released
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -30,6 +30,7 @@ public interface IDealSoundService : IDisposable
     void PlayNoDeal();
     void PlayGrandWinner();
     void PlayOpeningIntro();
+    void FadeOutOpeningIntro(int durationMs = 1150);
     void StopOpeningIntro();
     void PlayChooseCase();
     void StopChooseCase();
@@ -47,6 +48,7 @@ public sealed class DealSoundService : IDealSoundService
     private readonly string _cacheDir = Path.Combine(Path.GetTempPath(), $"DealOrNoDeal_sfx_{Environment.ProcessId}");
     private readonly string? _customSoundsDir;
     private readonly List<MediaPlayer> _activeOneShots = [];
+    private readonly List<MediaPlayer> _fadingPlayers = [];
     private MediaPlayer? _cuePlayer;
     private string? _activeCueKey;
     private MediaPlayer? _bgmPlayer;
@@ -76,6 +78,7 @@ public sealed class DealSoundService : IDealSoundService
                 if (!value)
                 {
                     CloseCuePlayerOnUi();
+                    CloseFadingPlayersOnUi();
                     PauseBgmOnUi();
                     CloseAllOneShotsOnUi();
                 }
@@ -243,6 +246,71 @@ public sealed class DealSoundService : IDealSoundService
 
     public void StopOpeningIntro() => StopExclusiveCue("OpeningThemeCue");
 
+    public void FadeOutOpeningIntro(int durationMs = 1150)
+    {
+        if (durationMs <= 0)
+        {
+            StopOpeningIntro();
+            return;
+        }
+
+        DispatchUi(() =>
+        {
+            if (!string.Equals(_activeCueKey, "OpeningThemeCue", StringComparison.Ordinal) || _cuePlayer == null)
+            {
+                return;
+            }
+
+            var fading = _cuePlayer;
+            _cuePlayer = null;
+            _activeCueKey = null;
+            _fadingPlayers.Add(fading);
+
+            double startVolume = Math.Max(0.0, fading.Volume);
+            _ = RampDownAndCloseAsync(fading, startVolume, durationMs);
+        });
+    }
+
+    private async Task RampDownAndCloseAsync(MediaPlayer player, double startVolume, int durationMs)
+    {
+        const int stepMs = 40;
+        int steps = Math.Max(1, durationMs / stepMs);
+
+        try
+        {
+            for (int i = 1; i <= steps; i++)
+            {
+                await Task.Delay(stepMs);
+                if (_disposed) break;
+
+                double progress = (double)i / steps;
+                double curved = Math.Pow(Math.Max(0.0, 1.0 - progress), 1.35);
+                double nextVol = startVolume * curved;
+
+                DispatchUi(() =>
+                {
+                    if (_fadingPlayers.Contains(player))
+                    {
+                        try { player.Volume = nextVol; } catch { }
+                    }
+                });
+            }
+        }
+        catch
+        {
+            // Ignore delay interruptions
+        }
+
+        DispatchUi(() =>
+        {
+            if (_fadingPlayers.Remove(player))
+            {
+                try { player.Stop(); } catch { }
+                try { player.Close(); } catch { }
+            }
+        });
+    }
+
     public void PlayChooseCase() => PlayExclusiveCue(
         "choose_case",
         "ChooseCaseCue",
@@ -267,6 +335,7 @@ public sealed class DealSoundService : IDealSoundService
             if (effectiveScene == AudienceSceneMode.Blackout)
             {
                 CloseCuePlayerOnUi();
+                CloseFadingPlayersOnUi();
             }
             ApplyBgmStateOnUi();
         });
@@ -277,6 +346,7 @@ public sealed class DealSoundService : IDealSoundService
         DispatchUi(() =>
         {
             CloseCuePlayerOnUi();
+            CloseFadingPlayersOnUi();
             CloseBgmPlayerOnUi();
             CloseAllOneShotsOnUi();
         });
@@ -582,6 +652,16 @@ public sealed class DealSoundService : IDealSoundService
             try { p.Close(); } catch { }
         }
         _activeOneShots.Clear();
+    }
+
+    private void CloseFadingPlayersOnUi()
+    {
+        foreach (var p in _fadingPlayers.ToArray())
+        {
+            try { p.Stop(); } catch { }
+            try { p.Close(); } catch { }
+        }
+        _fadingPlayers.Clear();
     }
 
     public static byte[]? ReadBundledAsset(string resourceKey)

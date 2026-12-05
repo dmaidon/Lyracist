@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:42:00 -> Add EnableBackgroundMusic setting and document full 8-cue Deal or No Deal audio suite in Help
+// Edited on Dec 5, 2026 @ 14:13:00 -> Document smooth Opening Screen visual + audio fade-out in Help topics
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -248,7 +248,7 @@ public partial class HelpViewModel : ObservableObject
                 "2. Pick or Draw Your Contestant & Start a Game:\n" +
                 "   • Open '🎟️ Contestants' to enter applicant names manually or start the Phone Sign-Up Portal so guests scan a QR code on their phones, then click '🎲 SHUFFLE & DRAW WINNER' and '🚀 Send Winner to Game'!\n" +
                 "   • Select any saved dollar board (e.g., Classic $1M TV Show, Mulligan's Game - 26 cases ($1 - $1000), Venue Jackpot $1,000, Bar & Pub Night $100, or Quick 16-Case Blitz) in the '🎮 Game Host' tab.\n" +
-                "   • Enter or confirm the Contestant's Name (auto-capitalizes properly while preserving names like McLamb, DeaR, and O'Neal) and click '🚀 New Game' — Audience Monitors & Smart TVs launch the Opening Screen Animation + theme music (with Contestant Name, Top Prize, and '🎙️ HOSTED BY ...') and hold it on screen until you click '▶ Release Opening Screen (Show Board)'!\n\n" +
+                "   • Enter or confirm the Contestant's Name (auto-capitalizes properly while preserving names like McLamb, DeaR, and O'Neal) and click '🚀 New Game' — Audience Monitors & Smart TVs launch the Opening Screen Animation + theme music (with Contestant Name, Top Prize, and '🎙️ HOSTED BY ...') and hold it on screen until you click '▶ Release Opening Screen (Show Board)', which smoothly fades out both the Opening Screen and theme music onto the live Game Board!\n\n" +
                 "3. Run the Show & Take Winner Photos:\n" +
                 "   • Step 1: Click the Case the contestant picks as their Personal Case.\n" +
                 "   • Step 2: Click cases to open each round — each case plays a 4-second animated opening sequence, returns to the Game Board, and pauses briefly before clearing that dollar badge from the side ladder! (Optionally check '🎭 2-Step Suspense' to spotlight first, then click again or press REVEAL CASE.)\n" +

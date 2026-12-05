@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:42:00 -> Sync BGM & Choose-My-Case audio transitions with Opening Screen release and delayed round-end transitions
+// Edited on Dec 5, 2026 @ 13:56:00 -> Smoothly fade out Opening Screen visual overlay and audio on ReleaseOpeningIntro
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -15,6 +15,7 @@ namespace DealOrNoDeal.ViewModels;
 public partial class AudienceDisplayViewModel : ObservableObject
 {
     private CancellationTokenSource? _revealCts;
+    private CancellationTokenSource? _introFadeCts;
     private decimal? _pendingEliminationAmount;
     private bool _holdBoardForBadgeClear;
     private DealGameEngine? _lastEngine;
@@ -29,10 +30,12 @@ public partial class AudienceDisplayViewModel : ObservableObject
     public int RevealOverlayHoldMs { get; set; } = 3250;
     public int BadgeClearDelayMs { get; set; } = 2400;
     public int PostBadgeClearSceneHoldMs { get; set; } = 900;
+    public int OpeningIntroFadeOutMs { get; set; } = 1150;
 
     public event EventHandler<CaseRevealEventArgs>? CaseRevealStarted;
     public event EventHandler? CaseRevealCancelled;
     public event EventHandler? OpeningIntroStarted;
+    public event EventHandler<int>? OpeningIntroFadeOutStarted;
     public event EventHandler? OpeningIntroCancelled;
     public event EventHandler? PhotoBackdropActivated;
 
@@ -326,7 +329,14 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
     // Animated Opening Screen Intro overlay properties (triggered when New Game is clicked; stays on screen until released by host)
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowReleaseOpeningBanner))]
     private bool _isOpeningIntroVisible;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowReleaseOpeningBanner))]
+    private bool _isOpeningIntroFadingOut;
+
+    public bool ShowReleaseOpeningBanner => IsOpeningIntroVisible && !IsOpeningIntroFadingOut;
 
     [ObservableProperty]
     private int _openingIntroSequenceId;
@@ -358,6 +368,8 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
     public void StartOpeningIntro(string contestantName, string topPrizeFormatted, string hostName, IDealSoundService? sound)
     {
+        CancelIntroFadeTimer();
+        IsOpeningIntroFadingOut = false;
         sound?.StopOpeningIntro();
 
         string cleanName = contestantName?.Trim() ?? string.Empty;
@@ -381,13 +393,40 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
     public void ReleaseOpeningIntro(IDealSoundService? sound = null, bool playChooseCaseCue = false)
     {
+        if (!IsOpeningIntroVisible || IsOpeningIntroFadingOut)
+        {
+            return;
+        }
+
+        int fadeMs = Math.Max(0, OpeningIntroFadeOutMs);
+        if (fadeMs == 0)
+        {
+            CancelOpeningIntro(sound);
+            if (playChooseCaseCue && _lastEngine?.Phase == GamePhase.SelectContestantCase)
+            {
+                sound?.PlayChooseCase();
+            }
+            SyncAudioIfAvailable(sound);
+            return;
+        }
+
+        CancelIntroFadeTimer();
+        IsOpeningIntroFadingOut = true;
+        sound?.FadeOutOpeningIntro(fadeMs);
+        OpeningIntroFadeOutStarted?.Invoke(this, fadeMs);
+
+        var cts = new CancellationTokenSource();
+        _introFadeCts = cts;
+        _ = CompleteOpeningIntroFadeAsync(fadeMs, sound, playChooseCaseCue, cts.Token);
+    }
+
+    public void CancelOpeningIntro(IDealSoundService? sound = null)
+    {
+        CancelIntroFadeTimer();
         bool wasVisible = IsOpeningIntroVisible;
+        IsOpeningIntroFadingOut = false;
         IsOpeningIntroVisible = false;
         sound?.StopOpeningIntro();
-        if (wasVisible && playChooseCaseCue)
-        {
-            sound?.PlayChooseCase();
-        }
         SyncAudioIfAvailable(sound);
         if (wasVisible)
         {
@@ -395,7 +434,39 @@ public partial class AudienceDisplayViewModel : ObservableObject
         }
     }
 
-    public void CancelOpeningIntro(IDealSoundService? sound = null) => ReleaseOpeningIntro(sound, playChooseCaseCue: false);
+    private void CancelIntroFadeTimer()
+    {
+        if (_introFadeCts != null)
+        {
+            try { _introFadeCts.Cancel(); } catch { }
+            _introFadeCts.Dispose();
+            _introFadeCts = null;
+        }
+    }
+
+    private async Task CompleteOpeningIntroFadeAsync(int fadeMs, IDealSoundService? sound, bool playChooseCaseCue, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(fadeMs, token);
+            RunOnUi(() =>
+            {
+                if (token.IsCancellationRequested) return;
+                IsOpeningIntroFadingOut = false;
+                IsOpeningIntroVisible = false;
+                OpeningIntroCancelled?.Invoke(this, EventArgs.Empty);
+                if (playChooseCaseCue && _lastEngine?.Phase == GamePhase.SelectContestantCase)
+                {
+                    sound?.PlayChooseCase();
+                }
+                SyncAudioIfAvailable(sound);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelled by New Game or Blackout
+        }
+    }
 
     private void SyncAudioIfAvailable(IDealSoundService? sound)
     {
@@ -1210,6 +1281,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
             RevealBackdropOpacity = RevealBackdropOpacity,
             OpeningIntroSequenceId = OpeningIntroSequenceId,
             IsOpeningIntroVisible = IsOpeningIntroVisible,
+            IsOpeningIntroFadingOut = IsOpeningIntroFadingOut,
             OpeningIntroSubtitle = OpeningIntroSubtitle,
             OpeningIntroHostLine = OpeningIntroHostLine,
             PhotoWinnerName = PhotoWinnerName,

@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:42:00 -> Wire Choose-My-Case cue, BGM toggle, Deal/Stop soundboard buttons, and live game audio state sync
+// Edited on Dec 5, 2026 @ 13:56:00 -> Smoothly fade out Opening Screen and audio when clicking a case or releasing Opening Screen
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -464,7 +464,7 @@ public partial class GameHostViewModel : ObservableObject
         if (item == null) return;
         if (_audienceVm.IsOpeningIntroVisible)
         {
-            _audienceVm.CancelOpeningIntro(_sound);
+            _audienceVm.ReleaseOpeningIntro(_sound, playChooseCaseCue: false);
         }
         if (_engine.InteractWithCase(item.CaseNumber, SuspenseModeEnabled))
         {
@@ -498,7 +498,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         _audienceVm.ReleaseOpeningIntro(_sound, playChooseCaseCue: _engine.Phase == GamePhase.SelectContestantCase);
         _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
-        _notify("Opening Screen released — live Game Board is now on Audience TV!");
+        _notify("Fading out Opening Screen to live Game Board...");
     }
 
     [RelayCommand]

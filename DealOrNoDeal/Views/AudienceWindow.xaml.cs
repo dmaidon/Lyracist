@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 10:58:00 -> Keep Opening Screen looping ambiently until host releases it and animate Winner Photo Backdrop entrance
+// Edited on Dec 5, 2026 @ 13:56:00 -> Animate smooth screen crossfade when Opening Screen is released by host
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -30,6 +30,7 @@ public partial class AudienceWindow : Window, ICaptureSource
             _subscribedVm.CaseRevealStarted -= OnCaseRevealStarted;
             _subscribedVm.CaseRevealCancelled -= OnCaseRevealCancelled;
             _subscribedVm.OpeningIntroStarted -= OnOpeningIntroStarted;
+            _subscribedVm.OpeningIntroFadeOutStarted -= OnOpeningIntroFadeOutStarted;
             _subscribedVm.OpeningIntroCancelled -= OnOpeningIntroCancelled;
             _subscribedVm.PhotoBackdropActivated -= OnPhotoBackdropActivated;
             _subscribedVm = null;
@@ -41,6 +42,7 @@ public partial class AudienceWindow : Window, ICaptureSource
             _subscribedVm.CaseRevealStarted += OnCaseRevealStarted;
             _subscribedVm.CaseRevealCancelled += OnCaseRevealCancelled;
             _subscribedVm.OpeningIntroStarted += OnOpeningIntroStarted;
+            _subscribedVm.OpeningIntroFadeOutStarted += OnOpeningIntroFadeOutStarted;
             _subscribedVm.OpeningIntroCancelled += OnOpeningIntroCancelled;
             _subscribedVm.PhotoBackdropActivated += OnPhotoBackdropActivated;
         }
@@ -53,6 +55,7 @@ public partial class AudienceWindow : Window, ICaptureSource
             _subscribedVm.CaseRevealStarted -= OnCaseRevealStarted;
             _subscribedVm.CaseRevealCancelled -= OnCaseRevealCancelled;
             _subscribedVm.OpeningIntroStarted -= OnOpeningIntroStarted;
+            _subscribedVm.OpeningIntroFadeOutStarted -= OnOpeningIntroFadeOutStarted;
             _subscribedVm.OpeningIntroCancelled -= OnOpeningIntroCancelled;
             _subscribedVm.PhotoBackdropActivated -= OnPhotoBackdropActivated;
             _subscribedVm = null;
@@ -71,6 +74,29 @@ public partial class AudienceWindow : Window, ICaptureSource
         }
 
         PlayOpeningIntroAnimation();
+    }
+
+    private void OnOpeningIntroFadeOutStarted(object? sender, int fadeDurationMs)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.InvokeAsync(() => PlayOpeningIntroFadeOutAnimation(fadeDurationMs));
+            return;
+        }
+
+        PlayOpeningIntroFadeOutAnimation(fadeDurationMs);
+    }
+
+    private void PlayOpeningIntroFadeOutAnimation(int fadeDurationMs)
+    {
+        double durSec = Math.Max(0.15, fadeDurationMs / 1000.0);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        var fadeAnim = new DoubleAnimation(OpeningIntroOverlay.Opacity, 0.0, TimeSpan.FromSeconds(durSec))
+        {
+            EasingFunction = ease,
+            FillBehavior = FillBehavior.HoldEnd
+        };
+        OpeningIntroOverlay.BeginAnimation(OpacityProperty, fadeAnim, HandoffBehavior.SnapshotAndReplace);
     }
 
     private void OnOpeningIntroCancelled(object? sender, EventArgs e)

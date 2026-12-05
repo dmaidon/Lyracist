@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 13:42:00 -> Add BGM checkbox and Pick/Deal/Stop controls to DJ Soundboard -->
+<!-- Edited on Dec 5, 2026 @ 13:56:00 -> Hide Release Opening Screen prompt immediately while Audience screen smoothly fades out -->
 <UserControl x:Class="DealOrNoDeal.Views.GameHostView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -391,7 +391,7 @@
                     <!-- Dynamic Contextual Action Strip (Opening Intro / Animated Reveal / Staged Reveal / Final Two / Proveout / Manual Swap) -->
                     <StackPanel Grid.Row="0" Margin="0,0,0,8">
                         <!-- Held Opening Screen Banner on Host Console (Stays on Audience TV until released by Host) -->
-                        <Border Visibility="{Binding AudienceVm.IsOpeningIntroVisible, Converter={StaticResource BoolToVis}}"
+                        <Border Visibility="{Binding AudienceVm.ShowReleaseOpeningBanner, Converter={StaticResource BoolToVis}}"
                                 Background="#261B0A" BorderBrush="#F59E0B" BorderThickness="2" CornerRadius="10" Padding="12,9" Margin="0,0,0,6">
                             <Grid>
                                 <Grid.ColumnDefinitions>

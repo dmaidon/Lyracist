@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:53:00 -> Make show audio tests independent of git-ignored MP3 files while verifying external Sounds/ lookup and BGM controls
+// Edited on Dec 5, 2026 @ 13:57:00 -> Verify smooth Opening Screen visual + audio fade-out lifecycle on ReleaseOpeningScreen
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1282,8 +1282,20 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.True(logoBytes.Length > 10_000);
         server.Stop();
 
-        // 3. Host clicks Release Opening Screen -> immediately transitions to Live Game Board
+        // 3. Host clicks Release Opening Screen -> smoothly crossfades screen & ramps down audio before removing overlay
+        audienceVm.OpeningIntroFadeOutMs = 120;
+        int capturedFadeMs = 0;
+        audienceVm.OpeningIntroFadeOutStarted += (_, ms) => capturedFadeMs = ms;
+
         hostVm.ReleaseOpeningScreenCommand.Execute(null);
+        Assert.Equal(120, capturedFadeMs);
+        Assert.True(audienceVm.IsOpeningIntroFadingOut);
+        Assert.False(audienceVm.ShowReleaseOpeningBanner);
+        Assert.True(audienceVm.IsOpeningIntroVisible);
+        Assert.True(audienceVm.ToBroadcastPayload().IsOpeningIntroFadingOut);
+
+        await Task.Delay(230, ct);
+        Assert.False(audienceVm.IsOpeningIntroFadingOut);
         Assert.False(audienceVm.IsOpeningIntroVisible);
         Assert.Equal(AudienceSceneMode.GameBoard, audienceVm.EffectiveScene);
 

@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 13:50:00 -> Use optional wildcard globs for local user-supplied Assets/*.mp3 and *.wav files (not distributed in Git) -->
+<!-- Edited on Dec 5, 2026 @ 14:13:00 -> Bump AssemblyVersion/FileVersion to 26.12.5.48 with optional wildcard audio globs -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -17,8 +17,8 @@
     <Product>Deal or No Deal — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.2</Version>
-    <AssemblyVersion>26.12.5.47</AssemblyVersion>
-    <FileVersion>26.12.5.47</FileVersion>
+    <AssemblyVersion>26.12.5.48</AssemblyVersion>
+    <FileVersion>26.12.5.48</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\DOND</BaseOutputPath>

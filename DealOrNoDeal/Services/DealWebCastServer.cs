@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 11:20:00 -> Remove barrel wording from /board and style charred-oak cases as handled briefcases
+// Edited on Dec 5, 2026 @ 13:56:00 -> Add smooth CSS opacity crossfade on /board when Opening Screen is released
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -482,8 +482,9 @@ public sealed class DealWebCastServer : IDisposable
   @keyframes lidFlip { from { transform: rotateX(0deg); } to { transform: rotateX(132deg); opacity: 0; } }
   @keyframes cardPop { to { opacity: 1; transform: translateY(-16px) scale(1); } }
   @keyframes moodPop { to { opacity: 1; transform: scale(1); } }
-  .intro-ov { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000; z-index: 90; overflow: hidden; }
+  .intro-ov { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000; z-index: 90; overflow: hidden; opacity: 1; transition: opacity 1.1s ease-in-out; }
   .intro-ov.show { display: flex; }
+  .intro-ov.fading { opacity: 0; pointer-events: none; }
   .intro-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: introBgZoom 12s ease-in-out infinite alternate; }
   .intro-grad { position: absolute; left: 0; right: 0; bottom: 0; height: 80%; background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(5,4,8,0.68) 56%, rgba(5,4,8,0.95) 100%); }
   .intro-logo { position: relative; z-index: 3; width: 81.5vw; max-width: 1566px; filter: drop-shadow(0 10px 26px rgba(0,0,0,0.78)); transform: translateY(72vh); animation: introLogoBounce 2.5s cubic-bezier(.22,1.28,.36,1) forwards; margin-bottom: 2.5vh; }
@@ -693,7 +694,7 @@ async function poll() {
         lastIntroSeq = d.OpeningIntroSequenceId;
         iov.innerHTML = `<img class="intro-bg" src="/assets/opening-bg.jpg" alt=""/><div class="intro-grad"></div><img class="intro-logo" src="/assets/opening-logo.png" alt="Deal or No Deal"/>${d.OpeningIntroSubtitle ? `<div class="intro-sub">${esc(d.OpeningIntroSubtitle)}</div>` : ''}${d.OpeningIntroHostLine ? `<div class="intro-host">${esc(d.OpeningIntroHostLine)}</div>` : ''}`;
       }
-      iov.className = 'intro-ov show';
+      iov.className = d.IsOpeningIntroFadingOut ? 'intro-ov show fading' : 'intro-ov show';
     } else {
       iov.className = 'intro-ov';
     }
@@ -931,6 +932,7 @@ public class AudienceBroadcastPayload
     public double RevealBackdropOpacity { get; set; } = 0.55;
     public int OpeningIntroSequenceId { get; set; }
     public bool IsOpeningIntroVisible { get; set; }
+    public bool IsOpeningIntroFadingOut { get; set; }
     public string OpeningIntroSubtitle { get; set; } = string.Empty;
     public string OpeningIntroHostLine { get; set; } = string.Empty;
     public string PhotoWinnerName { get; set; } = string.Empty;
