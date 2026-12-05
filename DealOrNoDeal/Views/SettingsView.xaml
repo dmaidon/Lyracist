@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 11:23:00 -> Update Stage Case Visual Style label to Charred-Oak Barrel-Wood Briefcases -->
+<!-- Edited on Dec 5, 2026 @ 13:42:00 -> Add EnableBackgroundMusic checkbox under Audio & Network Casting -->
 <UserControl x:Class="DealOrNoDeal.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -176,10 +176,13 @@
 
                         <TextBlock Text="🔊 Audio &amp; Network Casting" FontSize="14" FontWeight="Bold" Foreground="#A78BFA" Margin="0,0,0,10" />
 
-                        <CheckBox Content="Enable Synthesized Game-Show Sound Effects"
-                                  IsChecked="{Binding EnableSoundEffects}" Foreground="#E5E7EB" Margin="0,0,0,10" />
+                        <CheckBox Content="🔊 Enable Game-Show Sound Effects &amp; Music"
+                                  IsChecked="{Binding EnableSoundEffects}" Foreground="#E5E7EB" Margin="0,0,0,8" />
 
-                        <TextBlock Text="Master SFX Volume" FontSize="12" Foreground="#9CA3AF" Margin="0,0,0,4" />
+                        <CheckBox Content="🎵 Play Background Tension Music (BGM) During Active Rounds"
+                                  IsChecked="{Binding EnableBackgroundMusic}" Foreground="#E5E7EB" Margin="0,0,0,10" />
+
+                        <TextBlock Text="Master Audio Volume" FontSize="12" Foreground="#9CA3AF" Margin="0,0,0,4" />
                         <Slider Minimum="0" Maximum="1" Value="{Binding SoundVolume}" Margin="0,0,0,14" />
 
                         <DockPanel Margin="0,0,0,4">

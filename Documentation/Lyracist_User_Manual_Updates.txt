@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 11:38:00 -> Document held Opening Screen, Winner Photo Backdrop, min-case Banker floor, groan.mp3 & pub-oak briefcases in Deal or No Deal
+// Edited on Dec 5, 2026 @ 13:46:00 -> Document full 8-cue Deal or No Deal broadcast audio suite, looping BGM toggle & expanded DJ Soundboard
 Lyracist, KSRotation, KSRotation.Maui & LyracistDbEditor: Custom Karaoke Track Studio, 1-Click False Start & Undo Finish, Fuzzy / Abbreviation / Crate Search, Indie Originals Upload, Promo Print Utilities & Database Editor Pro Upgrades - (November 2026)
 
 Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Library Management
@@ -3424,9 +3424,9 @@ Section: Deal or No Deal — Host-Held Opening Screen, Winner Photo Backdrop, Mi
    - Clicking 'New Game' launches the Slide 1 Opening Screen Animation with synced theme music across Audience Monitors and Smart TV BrowserCast (/board) — featuring the golden studio light-wall zoom, bouncing gold/black 'DEAL OR NO DEAL' banner, Contestant & Top Prize callout, and 'HOSTED BY ...' pill — and holds it on screen until released by the Host ('Release Opening Screen (Show Board)' or first case click).
    - At the end of a game, clicking 'Show Winner Photo Backdrop' (or the 'Photo' TV Scene button) displays the stage light-wall and 'DEAL OR NO DEAL' banner with the Winner's Name, Amount Won, Host Name, and optional Venue Branding as an end-of-game photo-session backdrop.
 
-2. Universal Minimum-Case Banker Offer Floor & Real Crowd Groan Audio:
+2. Universal Minimum-Case Banker Offer Floor & Full Broadcast Show Audio Suite:
    - Strictly enforces Offer >= MinRemainingAmount across all Banker AI personalities (including equal-valued remaining cases), -10% host nudges, manual custom offers, and Proveout 'What If?' offers so the Banker never offers lower than the lowest case remaining on the board.
-   - Bundled real crowd groan audio (Assets\groan.mp3) wired to the DJ Soundboard 'Groan' button as well as high-value and top-prize case eliminations.
+   - Incorporated all 8 authentic show audio tracks alongside groan.mp3: full 30.0s Opening Theme (opening_theme.mp3), Pick-Your-Case cue (choose_case.mp3 played when releasing the Opening Screen until the personal case is selected), looping Game Background Tension Music (game_bgm.mp3 with automatic pause during Banker Calling/Offer and 1-click 'BGM' toggles on the DJ Soundboard and in Settings), Case Open SFX (open_case.mp3), Banker Phone Ring (banker_ring.mp3, auto-stopped when showing the offer), Deal Accepted & Winner themes (deal_yes.mp3 + accept_offer.mp3), No Deal sting (no_deal.mp3), Crowd Groan (groan.mp3), and an expanded 8-button DJ Soundboard (Pick, Ring, Roll, Groan, Deal, No Deal, Win, Stop).
 
 3. Charred-Oak Barrel-Wood Pub Briefcases (Zero Barrel Wording Outside Settings):
    - Updated the 'Charred-Oak Barrel-Wood Briefcases (Pub / Venue Theme)' option so Audience Monitors and Smart TV BrowserCast (/board) render charred-oak briefcases with top briefcase carry handles, vertical oak staves, blackened-iron bands, and twin brass latches (keeping Host Console tiles compact and handle-free), while removing all barrel text ('SINGLE BARREL RESERVE', 'BOURBON BARREL', 'DRUM') everywhere outside the Settings screen.

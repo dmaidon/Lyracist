@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 11:38:00 -> Update in-app Help topics for held Opening Screen, Winner Photo Backdrop, min-case Banker floor, groan.mp3, and pub-oak briefcases
+// Edited on Dec 5, 2026 @ 13:42:00 -> Add EnableBackgroundMusic setting and document full 8-cue Deal or No Deal audio suite in Help
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -55,6 +55,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _allowSwapAtFinalTwo;
     [ObservableProperty] private bool _autoSaveInProgress;
     [ObservableProperty] private bool _enableSoundEffects;
+    [ObservableProperty] private bool _enableBackgroundMusic;
     [ObservableProperty] private double _soundVolume;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RevealBackdropOpacityLabel))]
@@ -108,6 +109,7 @@ public partial class SettingsViewModel : ObservableObject
         _allowSwapAtFinalTwo = settings.AllowSwapAtFinalTwo;
         _autoSaveInProgress = settings.AutoSaveInProgress;
         _enableSoundEffects = settings.EnableSoundEffects;
+        _enableBackgroundMusic = settings.EnableBackgroundMusic;
         _soundVolume = settings.SoundVolume;
         _revealBackdropOpacity = Math.Clamp(settings.RevealBackdropOpacity, 0.0, 0.95);
         _showExpectedValueToHost = settings.ShowExpectedValueToHost;
@@ -186,6 +188,7 @@ public partial class SettingsViewModel : ObservableObject
         _settings.AllowSwapAtFinalTwo = AllowSwapAtFinalTwo;
         _settings.AutoSaveInProgress = AutoSaveInProgress;
         _settings.EnableSoundEffects = EnableSoundEffects;
+        _settings.EnableBackgroundMusic = EnableBackgroundMusic;
         _settings.SoundVolume = Math.Clamp(SoundVolume, 0.0, 1.0);
         _settings.RevealBackdropOpacity = Math.Clamp(RevealBackdropOpacity, 0.0, 0.95);
         _settings.ShowExpectedValueToHost = ShowExpectedValueToHost;
@@ -259,7 +262,7 @@ public partial class HelpViewModel : ObservableObject
             AccentColor = "#10B981",
             Summary = "Built specifically for live hosts who need flexibility, drama, and zero mid-show panic.",
             Content =
-                "• Classic Metallic OR Pub Oak Briefcase Styles: Choose between sleek brushed-chrome TV briefcases (default) and rustic pub-oak briefcases (charred oak staves, iron bands & brass latches — with briefcase carry handles on Audience Monitors & BrowserCast, compact handle-free tiles on your Host Console, and zero barrel wording outside Settings)! Every opened case zooms onto center stage, pops its latches, swings open, lifts the dollar placard out, returns to the Game Board, and pauses before clearing the corresponding side dollar badge (with '⏭ Skip Animation', configurable 'Case Opening Backdrop Dimming', and real crowd groan audio on big-money eliminations & the '😬 Groan' SFX button).\n\n" +
+                "• Classic Metallic OR Pub Oak Briefcase Styles & Full Broadcast Audio Suite: Choose between sleek brushed-chrome TV briefcases (default) and rustic pub-oak briefcases (charred oak staves, iron bands & brass latches — with briefcase carry handles on Audience Monitors & BrowserCast, compact handle-free tiles on your Host Console, and zero barrel wording outside Settings)! Includes authentic TV show music & SFX across every phase: 30s Opening Theme, 'Pick Your Case' cue on Opening Screen release, looping Game Background Tension Music ('🎵 BGM' toggleable anytime), Case Open SFX, Banker Phone Ring, Deal Accepted & Winner celebration music, No Deal sting, and crowd groan audio on big-money eliminations & the DJ Soundboard!\n\n" +
                 "• Host Peek Mode: Toggle '👁️ Host Peek' to secretly view every unopened case's dollar amount on your Host Console — NEVER revealed on the Audience Display!\n\n" +
                 "• Full Undo Stack: Accidentally clicked Case #12 instead of Case #21? Press '↩ Undo' to step cleanly backward without breaking the board.\n\n" +
                 "• Optional 2-Step Suspense Reveal: Leave unchecked for instant 1-click case opening, or check '🎭 2-Step Suspense' to spotlight 'OPENING CASE #14...' with a drumroll until you click the case again or press '💥 REVEAL CASE'.\n\n" +

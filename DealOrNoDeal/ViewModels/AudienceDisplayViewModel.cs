@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 11:16:00 -> Remove Bourbon Barrel fallback text from Audience screens so barrel wording only appears in Settings
+// Edited on Dec 5, 2026 @ 13:42:00 -> Sync BGM & Choose-My-Case audio transitions with Opening Screen release and delayed round-end transitions
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -375,21 +375,35 @@ public partial class AudienceDisplayViewModel : ObservableObject
         OpeningIntroSequenceId++;
         IsOpeningIntroVisible = true;
         OpeningIntroStarted?.Invoke(this, EventArgs.Empty);
+        SyncAudioIfAvailable(sound);
         sound?.PlayOpeningIntro();
     }
 
-    public void ReleaseOpeningIntro(IDealSoundService? sound = null)
+    public void ReleaseOpeningIntro(IDealSoundService? sound = null, bool playChooseCaseCue = false)
     {
         bool wasVisible = IsOpeningIntroVisible;
         IsOpeningIntroVisible = false;
         sound?.StopOpeningIntro();
+        if (wasVisible && playChooseCaseCue)
+        {
+            sound?.PlayChooseCase();
+        }
+        SyncAudioIfAvailable(sound);
         if (wasVisible)
         {
             OpeningIntroCancelled?.Invoke(this, EventArgs.Empty);
         }
     }
 
-    public void CancelOpeningIntro(IDealSoundService? sound = null) => ReleaseOpeningIntro(sound);
+    public void CancelOpeningIntro(IDealSoundService? sound = null) => ReleaseOpeningIntro(sound, playChooseCaseCue: false);
+
+    private void SyncAudioIfAvailable(IDealSoundService? sound)
+    {
+        if (sound != null && _lastEngine != null)
+        {
+            sound.SyncGameAudioState(_lastEngine.Phase, EffectiveScene, IsOpeningIntroVisible);
+        }
+    }
 
     public void StartCaseReveal(CaseRevealEventArgs args, IDealSoundService? sound)
     {
@@ -544,6 +558,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
                     }
 
                     ResyncCachedState();
+                    SyncAudioIfAvailable(sound);
                     sound?.PlayCaseSelect();
                 }
             });
@@ -559,6 +574,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
                     {
                         _holdBoardForBadgeClear = false;
                         ResyncCachedState();
+                        SyncAudioIfAvailable(sound);
                     });
 
                     if (args.TriggeredBankerCall)

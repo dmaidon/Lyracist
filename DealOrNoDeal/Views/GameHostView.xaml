@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 11:31:00 -> Remove top carry handles from Host Console case tiles (Audience & WebCast only) -->
+<!-- Edited on Dec 5, 2026 @ 13:42:00 -> Add BGM checkbox and Pick/Deal/Stop controls to DJ Soundboard -->
 <UserControl x:Class="DealOrNoDeal.Views.GameHostView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -806,21 +806,36 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- DJ Quick SFX Soundboard -->
+                        <!-- DJ Quick SFX & BGM Soundboard -->
                         <Border Background="#1A1629" BorderBrush="#2E2846" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
                                 <Grid Margin="0,0,0,6">
                                     <TextBlock Text="🔊 DJ SOUNDBOARD" FontSize="11" FontWeight="Black" Foreground="#38BDF8" VerticalAlignment="Center" />
-                                    <CheckBox Content="SFX On" IsChecked="{Binding IsSoundEnabled}" HorizontalAlignment="Right" FontSize="11" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <CheckBox Content="🎵 BGM" IsChecked="{Binding IsBgmEnabled}" FontSize="11" Margin="0,0,10,0"
+                                                  ToolTip="Toggle looping background tension music during active rounds" />
+                                        <CheckBox Content="SFX On" IsChecked="{Binding IsSoundEnabled}" FontSize="11"
+                                                  ToolTip="Master toggle for all Deal or No Deal sound effects and music" />
+                                    </StackPanel>
                                 </Grid>
-                                <UniformGrid Columns="3" Margin="0,0,0,6">
-                                    <Button Content="📞 Ring" Command="{Binding SfxPhoneRingCommand}" Margin="0,0,3,3" Height="28" FontSize="11" Cursor="Hand" />
-                                    <Button Content="🥁 Roll" Command="{Binding SfxDrumrollCommand}" Margin="3,0,3,3" Height="28" FontSize="11" Cursor="Hand" />
-                                    <Button Content="🎉 Win" Command="{Binding SfxFanfareCommand}" Margin="3,0,0,3" Height="28" FontSize="11" Cursor="Hand" />
-                                    <Button Content="😬 Groan" Command="{Binding SfxGroanCommand}" Margin="0,3,3,0" Height="28" FontSize="11" Cursor="Hand" />
-                                    <Button Content="🔥 No Deal" Command="{Binding SfxNoDealCommand}" Margin="3,3,3,0" Height="28" FontSize="11" Cursor="Hand" />
-                                    <Slider Minimum="0" Maximum="1" Value="{Binding SoundVolume}" VerticalAlignment="Center" Margin="4,3,0,0" ToolTip="Master SFX Volume" />
+                                <UniformGrid Columns="4" Margin="0,0,0,6">
+                                    <Button Content="🎯 Pick" Command="{Binding SfxChooseCaseCommand}" Margin="0,0,2,3" Height="27" FontSize="10.5" Cursor="Hand" ToolTip="Play 'Pick Your Case' theme" />
+                                    <Button Content="📞 Ring" Command="{Binding SfxPhoneRingCommand}" Margin="2,0,2,3" Height="27" FontSize="10.5" Cursor="Hand" ToolTip="Play Banker Phone Ring" />
+                                    <Button Content="🥁 Roll" Command="{Binding SfxDrumrollCommand}" Margin="2,0,2,3" Height="27" FontSize="10.5" Cursor="Hand" ToolTip="Play Suspense Drumroll" />
+                                    <Button Content="😬 Groan" Command="{Binding SfxGroanCommand}" Margin="2,0,0,3" Height="27" FontSize="10.5" Cursor="Hand" ToolTip="Play Crowd Groan" />
+                                    <Button Content="🤝 Deal" Command="{Binding SfxDealCommand}" Margin="0,2,2,0" Height="27" FontSize="10.5" Cursor="Hand" ToolTip="Play Deal Accepted SFX &amp; Theme" />
+                                    <Button Content="🔥 No Deal" Command="{Binding SfxNoDealCommand}" Margin="2,2,2,0" Height="27" FontSize="10.5" Cursor="Hand" ToolTip="Play No Deal SFX" />
+                                    <Button Content="🎉 Win" Command="{Binding SfxFanfareCommand}" Margin="2,2,2,0" Height="27" FontSize="10.5" Cursor="Hand" ToolTip="Play Winner Theme" />
+                                    <Button Content="⏹ Stop" Command="{Binding SfxStopAllCommand}" Margin="2,2,0,0" Height="27" FontSize="10.5" Cursor="Hand" ToolTip="Stop active music/SFX immediately" />
                                 </UniformGrid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Vol" FontSize="10.5" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding SoundVolume}" VerticalAlignment="Center" ToolTip="Master SFX &amp; Music Volume" />
+                                </Grid>
                             </StackPanel>
                         </Border>
 

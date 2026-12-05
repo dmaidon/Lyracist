@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 10:56:00 -> Hold Opening Screen until host releases it and add Winner Photo Backdrop toggle for end-of-game photo sessions
+// Edited on Dec 5, 2026 @ 13:42:00 -> Wire Choose-My-Case cue, BGM toggle, Deal/Stop soundboard buttons, and live game audio state sync
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -166,6 +166,9 @@ public partial class GameHostViewModel : ObservableObject
     private bool _isSoundEnabled = true;
 
     [ObservableProperty]
+    private bool _isBgmEnabled = true;
+
+    [ObservableProperty]
     private double _soundVolume = 0.85;
 
     [ObservableProperty]
@@ -201,10 +204,14 @@ public partial class GameHostViewModel : ObservableObject
 
         _suspenseModeEnabled = settings.SuspenseRevealMode;
         _isSoundEnabled = settings.EnableSoundEffects;
+        _isBgmEnabled = settings.EnableBackgroundMusic;
         _soundVolume = settings.SoundVolume;
         _showExpectedValue = settings.ShowExpectedValueToHost;
         _isBarrelStyle = settings.CaseVisualStyle == CaseVisualStyle.BourbonBarrel;
         _isBriefcaseStyle = !IsBarrelStyle;
+        _sound.IsEnabled = _isSoundEnabled;
+        _sound.IsBgmEnabled = _isBgmEnabled;
+        _sound.Volume = _soundVolume;
 
         _engine.StateChanged += (_, _) => RefreshFromEngine();
         _engine.CaseOpened += (_, args) => _audienceVm.StartCaseReveal(args, _sound);
@@ -218,6 +225,7 @@ public partial class GameHostViewModel : ObservableObject
         _settings = settings;
         SuspenseModeEnabled = settings.SuspenseRevealMode;
         IsSoundEnabled = settings.EnableSoundEffects;
+        IsBgmEnabled = settings.EnableBackgroundMusic;
         SoundVolume = settings.SoundVolume;
         ShowExpectedValue = settings.ShowExpectedValueToHost;
         IsBarrelStyle = settings.CaseVisualStyle == CaseVisualStyle.BourbonBarrel;
@@ -226,6 +234,7 @@ public partial class GameHostViewModel : ObservableObject
         _engine.HostName = settings.HostName;
         _engine.VenueName = settings.VenueName;
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
+        _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
     }
 
     partial void OnSelectedPresetChanged(PrizeBoardPreset? value)
@@ -249,6 +258,13 @@ public partial class GameHostViewModel : ObservableObject
     {
         _sound.IsEnabled = value;
         _settings.EnableSoundEffects = value;
+        _db.SaveSettings(_settings);
+    }
+
+    partial void OnIsBgmEnabledChanged(bool value)
+    {
+        _sound.IsBgmEnabled = value;
+        _settings.EnableBackgroundMusic = value;
         _db.SaveSettings(_settings);
     }
 
@@ -294,6 +310,7 @@ public partial class GameHostViewModel : ObservableObject
             _audienceVm.CancelOpeningIntro(_sound);
         }
         _audienceVm.SyncFromEngine(_engine, _settings, value, SelectedPreset);
+        _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
         _recovery?.SaveCheckpoint(_engine, value, isCleanExit: false);
         _notify($"Audience display scene set to: {value}");
     }
@@ -479,7 +496,8 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void ReleaseOpeningScreen()
     {
-        _audienceVm.ReleaseOpeningIntro(_sound);
+        _audienceVm.ReleaseOpeningIntro(_sound, playChooseCaseCue: _engine.Phase == GamePhase.SelectContestantCase);
+        _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
         _notify("Opening Screen released — live Game Board is now on Audience TV!");
     }
 
@@ -746,11 +764,14 @@ public partial class GameHostViewModel : ObservableObject
     }
 
     // Quick DJ Soundboard triggers
+    [RelayCommand] private void SfxChooseCase() => _sound.PlayChooseCase();
     [RelayCommand] private void SfxPhoneRing() => _sound.PlayBankerRing();
     [RelayCommand] private void SfxDrumroll() => _sound.PlaySuspenseDrumroll();
+    [RelayCommand] private void SfxDeal() => _sound.PlayDealAccepted();
     [RelayCommand] private void SfxFanfare() => _sound.PlayGrandWinner();
     [RelayCommand] private void SfxGroan() => _sound.PlayTopPrizeEliminated();
     [RelayCommand] private void SfxNoDeal() => _sound.PlayNoDeal();
+    [RelayCommand] private void SfxStopAll() => _sound.StopAll();
 
     private void AutoSaveIfEnabled()
     {
@@ -777,6 +798,7 @@ public partial class GameHostViewModel : ObservableObject
     private void RefreshFromEngine()
     {
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
+        _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
 
         // The items are shared instances that update in place, so only re-copy when the set itself changed
         MirrorIfChanged(LowSlots, _audienceVm.LowSlots);

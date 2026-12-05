@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 11:23:00 -> Verify pub-oak briefcases emit zero barrel wording on Audience Display, Portal, and WebCast /board
+// Edited on Dec 5, 2026 @ 13:45:00 -> Verify all 9 bundled Deal or No Deal MP3 audio resources, BGM setting persistence, and DJ Soundboard commands
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1366,5 +1366,63 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.DoesNotContain("SINGLE BARREL", boardHtml, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("CHARRED WHITE OAK", boardHtml, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("BOURBON BARREL", applyHtml, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void BundledShowAudioSuite_EmbedsAllNineTracks_PersistsBgmSetting_AndExecutesSoundboardCommands()
+    {
+        string[] requiredAssets =
+        [
+            "assets/opening_theme.mp3",
+            "assets/choose_case.mp3",
+            "assets/game_bgm.mp3",
+            "assets/open_case.mp3",
+            "assets/banker_ring.mp3",
+            "assets/accept_offer.mp3",
+            "assets/deal_yes.mp3",
+            "assets/no_deal.mp3",
+            "assets/groan.mp3"
+        ];
+
+        foreach (string asset in requiredAssets)
+        {
+            byte[]? bytes = DealSoundService.ReadBundledAsset(asset);
+            Assert.NotNull(bytes);
+            Assert.True(bytes!.Length > 20_000, $"Expected bundled asset '{asset}' to be >20 KB, got {bytes.Length} bytes.");
+        }
+
+        // Full 30s opening theme should be >400 KB (replacing the earlier 82 KB clip)
+        Assert.True(DealSoundService.ReadBundledAsset("assets/opening_theme.mp3")!.Length > 400_000);
+
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+        Assert.True(settings.EnableBackgroundMusic);
+
+        using var sound = new DealSoundService { IsEnabled = false };
+        var engine = new DealGameEngine(sound);
+        var audienceVm = new AudienceDisplayViewModel();
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+
+        Assert.True(hostVm.IsBgmEnabled);
+        Assert.True(sound.IsBgmEnabled);
+
+        hostVm.IsBgmEnabled = false;
+        Assert.False(sound.IsBgmEnabled);
+        Assert.False(db.LoadSettings().EnableBackgroundMusic);
+
+        hostVm.IsBgmEnabled = true;
+        Assert.True(sound.IsBgmEnabled);
+        Assert.True(db.LoadSettings().EnableBackgroundMusic);
+
+        // Execute all DJ Soundboard commands safely
+        hostVm.SfxChooseCaseCommand.Execute(null);
+        hostVm.SfxPhoneRingCommand.Execute(null);
+        hostVm.SfxDrumrollCommand.Execute(null);
+        hostVm.SfxGroanCommand.Execute(null);
+        hostVm.SfxDealCommand.Execute(null);
+        hostVm.SfxNoDealCommand.Execute(null);
+        hostVm.SfxFanfareCommand.Execute(null);
+        hostVm.SfxStopAllCommand.Execute(null);
     }
 }

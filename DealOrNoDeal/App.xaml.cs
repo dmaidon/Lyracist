@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 23:10:00 -> Replace barrels remaining wording with cases remaining in startup recovery prompt
+// Edited on Dec 5, 2026 @ 13:38:00 -> Initialize DealSoundService.IsBgmEnabled from persisted DealSettings.EnableBackgroundMusic
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
@@ -51,6 +51,7 @@ public partial class App : Application
             var sound = new DealSoundService
             {
                 IsEnabled = settings.EnableSoundEffects,
+                IsBgmEnabled = settings.EnableBackgroundMusic,
                 Volume = settings.SoundVolume
             };
             _soundService = sound;

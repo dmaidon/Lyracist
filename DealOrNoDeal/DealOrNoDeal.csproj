@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 11:04:00 -> Bundle groan.mp3 resource for DJ Soundboard Groan and high-value/top-prize eliminations -->
+<!-- Edited on Dec 5, 2026 @ 13:38:00 -> Bundle all 8 authentic Deal or No Deal show audio MP3 resources -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -17,8 +17,8 @@
     <Product>Deal or No Deal — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.2</Version>
-    <AssemblyVersion>26.12.5.45</AssemblyVersion>
-    <FileVersion>26.12.5.45</FileVersion>
+    <AssemblyVersion>26.12.5.47</AssemblyVersion>
+    <FileVersion>26.12.5.47</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\DOND</BaseOutputPath>
@@ -57,6 +57,13 @@
     <Resource Include="Assets\opening_bg.jpg" />
     <Resource Include="Assets\opening_logo.png" />
     <Resource Include="Assets\opening_theme.mp3" />
+    <Resource Include="Assets\choose_case.mp3" />
+    <Resource Include="Assets\game_bgm.mp3" />
+    <Resource Include="Assets\open_case.mp3" />
+    <Resource Include="Assets\banker_ring.mp3" />
+    <Resource Include="Assets\accept_offer.mp3" />
+    <Resource Include="Assets\deal_yes.mp3" />
+    <Resource Include="Assets\no_deal.mp3" />
     <Resource Include="Assets\groan.mp3" />
     <Content Include="Assets\dond.ico" />
     <None Include="Assets\dond_128.png">

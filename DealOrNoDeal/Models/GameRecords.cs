@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 09:21:00 -> Persist BankerPersonality in GameSnapshot
+// Edited on Dec 5, 2026 @ 13:40:00 -> Add EnableBackgroundMusic to DealSettings for looping game BGM control
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lyracist.Shared;
@@ -205,6 +205,7 @@ public class DealSettings
     public bool AllowSwapAtFinalTwo { get; set; } = true;
     public bool AutoSaveInProgress { get; set; } = true;
     public bool EnableSoundEffects { get; set; } = true;
+    public bool EnableBackgroundMusic { get; set; } = true;
     public double SoundVolume { get; set; } = 0.85;
     public double RevealBackdropOpacity { get; set; } = 0.55;
     public bool ShowExpectedValueToHost { get; set; } = true;

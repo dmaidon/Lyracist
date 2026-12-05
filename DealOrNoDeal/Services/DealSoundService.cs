@@ -1,17 +1,20 @@
-// Edited on Dec 5, 2026 @ 11:04:00 -> Use bundled groan.mp3 for Groan soundboard button and high-value / top-prize case eliminations
+// Edited on Dec 5, 2026 @ 13:40:00 -> Wire all 8 PowerPoint show audio cues (opening_theme, choose_case, game_bgm, open_case, banker_ring, accept_offer, deal_yes, no_deal) + live BGM bed control
 using System.Collections;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Resources;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
+using DealOrNoDeal.Models;
 
 namespace DealOrNoDeal.Services;
 
 public interface IDealSoundService : IDisposable
 {
     bool IsEnabled { get; set; }
+    bool IsBgmEnabled { get; set; }
     double Volume { get; set; }
     void PlayCaseSelect();
     void PlayCaseLatch();
@@ -20,36 +23,104 @@ public interface IDealSoundService : IDisposable
     void PlayHighReveal();
     void PlayTopPrizeEliminated();
     void PlayBankerRing();
+    void StopBankerRing();
     void PlayOfferReveal();
     void PlayDealAccepted();
     void PlayNoDeal();
     void PlayGrandWinner();
     void PlayOpeningIntro();
     void StopOpeningIntro();
+    void PlayChooseCase();
+    void StopChooseCase();
+    void SyncGameAudioState(GamePhase phase, AudienceSceneMode effectiveScene, bool isOpeningIntroVisible);
+    void StopAll();
 }
 
 public sealed class DealSoundService : IDealSoundService
 {
     // WAVs are synthesized once at full gain and cached on disk; playback volume is applied per player.
     private const double GenGain = 1.0;
+    private const double BgmGainFactor = 0.34;
     private static readonly ConcurrentDictionary<string, byte[]> BundledAssetCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _cachedFiles = new();
     private readonly string _cacheDir = Path.Combine(Path.GetTempPath(), $"DealOrNoDeal_sfx_{Environment.ProcessId}");
-    private MediaPlayer? _introPlayer;
+    private readonly List<MediaPlayer> _activeOneShots = [];
+    private MediaPlayer? _cuePlayer;
+    private string? _activeCueKey;
+    private MediaPlayer? _bgmPlayer;
+    private bool _bgmIsPlaying;
+    private GamePhase _lastPhase = GamePhase.Ready;
+    private AudienceSceneMode _lastScene = AudienceSceneMode.TitleScreen;
+    private bool _lastOpeningIntroVisible;
     private bool _disposed;
+    private bool _isEnabled = true;
+    private bool _isBgmEnabled = true;
     private double _volume = 0.85;
 
-    public bool IsEnabled { get; set; } = true;
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set
+        {
+            if (_isEnabled == value) return;
+            _isEnabled = value;
+            DispatchUi(() =>
+            {
+                if (!value)
+                {
+                    CloseCuePlayerOnUi();
+                    PauseBgmOnUi();
+                    CloseAllOneShotsOnUi();
+                }
+                else
+                {
+                    ApplyBgmStateOnUi();
+                }
+            });
+        }
+    }
+
+    public bool IsBgmEnabled
+    {
+        get => _isBgmEnabled;
+        set
+        {
+            if (_isBgmEnabled == value) return;
+            _isBgmEnabled = value;
+            DispatchUi(ApplyBgmStateOnUi);
+        }
+    }
 
     public double Volume
     {
         get => _volume;
-        set => _volume = Math.Clamp(value, 0.0, 1.0);
+        set
+        {
+            double clamped = Math.Clamp(value, 0.0, 1.0);
+            _volume = clamped;
+            DispatchUi(() =>
+            {
+                if (_cuePlayer != null) _cuePlayer.Volume = clamped;
+                if (_bgmPlayer != null) _bgmPlayer.Volume = clamped * BgmGainFactor;
+                foreach (var p in _activeOneShots)
+                {
+                    try { p.Volume = clamped; } catch { }
+                }
+                ApplyBgmStateOnUi();
+            });
+        }
     }
 
-    public void PlayCaseSelect() => PlayAsync(() => GenerateToneSequence([(660.0, 55, 0.30), (880.0, 80, 0.32)]));
+    public void PlayCaseSelect()
+    {
+        StopChooseCase();
+        PlayAsync(() => GenerateToneSequence([(660.0, 55, 0.30), (880.0, 80, 0.32)]));
+    }
 
-    public void PlayCaseLatch() => PlayAsync(GenerateCaseLatch);
+    public void PlayCaseLatch() => PlayBundledMp3(
+        "assets/open_case.mp3",
+        "OpenCaseMp3",
+        GenerateCaseLatch);
 
     public void PlaySuspenseDrumroll() => PlayAsync(GenerateDrumroll);
 
@@ -78,43 +149,219 @@ public sealed class DealSoundService : IDealSoundService
             (130.81, 380, 0.44)
         ]));
 
-    public void PlayBankerRing() => PlayAsync(GeneratePhoneRing);
+    public void PlayBankerRing() => PlayExclusiveCue(
+        "assets/banker_ring.mp3",
+        "BankerRingMp3",
+        pauseBgm: true,
+        stopBgm: false,
+        fallbackWavFactory: GeneratePhoneRing);
 
-    public void PlayOfferReveal() => PlayAsync(() => GenerateToneSequence([
-        (392.00, 110, 0.32),
-        (493.88, 110, 0.34),
-        (587.33, 120, 0.36),
-        (783.99, 260, 0.40)
-    ]));
+    public void StopBankerRing() => StopExclusiveCue("BankerRingMp3");
 
-    public void PlayDealAccepted() => PlayAsync(() => GenerateToneSequence([
-        (523.25, 95, 0.36),
-        (659.25, 95, 0.36),
-        (783.99, 95, 0.36),
-        (1046.50, 140, 0.40),
-        (783.99, 85, 0.34),
-        (1046.50, 320, 0.42)
-    ]));
-
-    public void PlayNoDeal() => PlayAsync(() => GenerateToneSequence([
-        (196.00, 90, 0.40),
-        (261.63, 110, 0.40),
-        (329.63, 200, 0.42)
-    ]));
-
-    public void PlayGrandWinner() => PlayAsync(() => GenerateToneSequence([
-        (523.25, 90, 0.38),
-        (659.25, 90, 0.38),
-        (783.99, 90, 0.38),
-        (1046.50, 120, 0.42),
-        (987.77, 80, 0.36),
-        (1046.50, 120, 0.42),
-        (1318.51, 360, 0.45)
-    ]));
-
-    public void PlayOpeningIntro()
+    public void PlayOfferReveal()
     {
-        if (!IsEnabled || _disposed || _volume <= 0.001) return;
+        StopBankerRing();
+        PlayAsync(() => GenerateToneSequence([
+            (392.00, 110, 0.32),
+            (493.88, 110, 0.34),
+            (587.33, 120, 0.36),
+            (783.99, 260, 0.40)
+        ]));
+    }
+
+    public void PlayDealAccepted()
+    {
+        PlayBundledMp3(
+            "assets/deal_yes.mp3",
+            "DealYesMp3",
+            () => GenerateToneSequence([
+                (523.25, 95, 0.36),
+                (659.25, 95, 0.36),
+                (783.99, 95, 0.36),
+                (1046.50, 140, 0.40),
+                (783.99, 85, 0.34),
+                (1046.50, 320, 0.42)
+            ]));
+
+        PlayExclusiveCue(
+            "assets/accept_offer.mp3",
+            "AcceptOfferMp3",
+            pauseBgm: false,
+            stopBgm: true);
+    }
+
+    public void PlayNoDeal() => PlayBundledMp3(
+        "assets/no_deal.mp3",
+        "NoDealMp3",
+        () => GenerateToneSequence([
+            (196.00, 90, 0.40),
+            (261.63, 110, 0.40),
+            (329.63, 200, 0.42)
+        ]));
+
+    public void PlayGrandWinner() => PlayExclusiveCue(
+        "assets/accept_offer.mp3",
+        "AcceptOfferMp3",
+        pauseBgm: false,
+        stopBgm: true,
+        fallbackWavFactory: () => GenerateToneSequence([
+            (523.25, 90, 0.38),
+            (659.25, 90, 0.38),
+            (783.99, 90, 0.38),
+            (1046.50, 120, 0.42),
+            (987.77, 80, 0.36),
+            (1046.50, 120, 0.42),
+            (1318.51, 360, 0.45)
+        ]));
+
+    public void PlayOpeningIntro() => PlayExclusiveCue(
+        "assets/opening_theme.mp3",
+        "OpeningThemeMp3",
+        pauseBgm: false,
+        stopBgm: true);
+
+    public void StopOpeningIntro() => StopExclusiveCue("OpeningThemeMp3");
+
+    public void PlayChooseCase() => PlayExclusiveCue(
+        "assets/choose_case.mp3",
+        "ChooseCaseMp3",
+        pauseBgm: true,
+        stopBgm: false);
+
+    public void StopChooseCase() => StopExclusiveCue("ChooseCaseMp3");
+
+    public void SyncGameAudioState(GamePhase phase, AudienceSceneMode effectiveScene, bool isOpeningIntroVisible)
+    {
+        _lastPhase = phase;
+        _lastScene = effectiveScene;
+        _lastOpeningIntroVisible = isOpeningIntroVisible;
+
+        DispatchUi(() =>
+        {
+            if (effectiveScene == AudienceSceneMode.Blackout)
+            {
+                CloseCuePlayerOnUi();
+            }
+            ApplyBgmStateOnUi();
+        });
+    }
+
+    public void StopAll()
+    {
+        DispatchUi(() =>
+        {
+            CloseCuePlayerOnUi();
+            CloseBgmPlayerOnUi();
+            CloseAllOneShotsOnUi();
+        });
+    }
+
+    private void ApplyBgmStateOnUi()
+    {
+        if (_disposed) return;
+
+        if (_lastPhase is GamePhase.Ready or GamePhase.GameOver)
+        {
+            CloseBgmPlayerOnUi();
+            return;
+        }
+
+        bool shouldPlayBgm = _isEnabled
+            && _isBgmEnabled
+            && _volume > 0.001
+            && !_lastOpeningIntroVisible
+            && _lastScene == AudienceSceneMode.GameBoard
+            && _lastPhase is GamePhase.OpenCases or GamePhase.CaseStaged or GamePhase.FinalTwoDecision or GamePhase.Proveout;
+
+        if (!shouldPlayBgm)
+        {
+            PauseBgmOnUi();
+            return;
+        }
+
+        if (_bgmPlayer != null)
+        {
+            _bgmPlayer.Volume = _volume * BgmGainFactor;
+            if (!_bgmIsPlaying)
+            {
+                try
+                {
+                    _bgmPlayer.Play();
+                    _bgmIsPlaying = true;
+                }
+                catch { }
+            }
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                byte[]? mp3Bytes = ReadBundledAsset("assets/game_bgm.mp3");
+                if (mp3Bytes is not { Length: > 0 }) return;
+
+                string path = _cachedFiles.GetOrAdd("GameBgmMp3", _ =>
+                {
+                    Directory.CreateDirectory(_cacheDir);
+                    string file = Path.Combine(_cacheDir, "game_bgm.mp3");
+                    File.WriteAllBytes(file, mp3Bytes);
+                    return file;
+                });
+
+                DispatchUi(() =>
+                {
+                    if (_disposed || _bgmPlayer != null) return;
+
+                    // Re-check state after async disk cache write
+                    bool stillShouldPlay = _isEnabled
+                        && _isBgmEnabled
+                        && _volume > 0.001
+                        && !_lastOpeningIntroVisible
+                        && _lastScene == AudienceSceneMode.GameBoard
+                        && _lastPhase is GamePhase.OpenCases or GamePhase.CaseStaged or GamePhase.FinalTwoDecision or GamePhase.Proveout;
+
+                    if (!stillShouldPlay) return;
+
+                    var player = new MediaPlayer { Volume = _volume * BgmGainFactor };
+                    player.MediaEnded += (_, _) =>
+                    {
+                        if (_disposed || !ReferenceEquals(_bgmPlayer, player)) return;
+                        try
+                        {
+                            player.Position = TimeSpan.Zero;
+                            player.Play();
+                        }
+                        catch { }
+                    };
+                    player.MediaFailed += (_, _) =>
+                    {
+                        if (ReferenceEquals(_bgmPlayer, player))
+                        {
+                            CloseBgmPlayerOnUi();
+                        }
+                    };
+                    _bgmPlayer = player;
+                    player.Open(new Uri(path));
+                    player.Play();
+                    _bgmIsPlaying = true;
+                });
+            }
+            catch
+            {
+                // Ignore audio output errors on headless or muted systems
+            }
+        });
+    }
+
+    private void PlayExclusiveCue(
+        string resourceKey,
+        string cacheKey,
+        bool pauseBgm,
+        bool stopBgm,
+        Func<byte[]>? fallbackWavFactory = null)
+    {
+        if (!_isEnabled || _disposed || _volume <= 0.001) return;
 
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher == null) return;
@@ -124,33 +371,52 @@ public sealed class DealSoundService : IDealSoundService
         {
             try
             {
-                byte[]? mp3Bytes = ReadBundledAsset("assets/opening_theme.mp3");
-                if (mp3Bytes == null || mp3Bytes.Length == 0) return;
+                byte[]? mp3Bytes = ReadBundledAsset(resourceKey);
+                if ((mp3Bytes == null || mp3Bytes.Length == 0) && fallbackWavFactory == null) return;
 
-                string path = _cachedFiles.GetOrAdd("OpeningThemeMp3", _ =>
+                string path = _cachedFiles.GetOrAdd(cacheKey, key =>
                 {
                     Directory.CreateDirectory(_cacheDir);
-                    string file = Path.Combine(_cacheDir, "opening_theme.mp3");
-                    File.WriteAllBytes(file, mp3Bytes);
-                    return file;
+                    if (mp3Bytes is { Length: > 0 })
+                    {
+                        string mp3File = Path.Combine(_cacheDir, key + ".mp3");
+                        File.WriteAllBytes(mp3File, mp3Bytes);
+                        return mp3File;
+                    }
+
+                    string wavFile = Path.Combine(_cacheDir, key + ".wav");
+                    File.WriteAllBytes(wavFile, fallbackWavFactory!());
+                    return wavFile;
                 });
 
                 dispatcher.BeginInvoke(() =>
                 {
-                    if (_disposed) return;
-                    CloseIntroPlayerOnUi();
+                    if (_disposed || !_isEnabled) return;
+                    if (stopBgm) CloseBgmPlayerOnUi();
+                    else if (pauseBgm) PauseBgmOnUi();
+
+                    CloseCuePlayerOnUi();
                     var player = new MediaPlayer { Volume = volume };
                     player.MediaEnded += (_, _) =>
                     {
                         player.Close();
-                        if (ReferenceEquals(_introPlayer, player)) _introPlayer = null;
+                        if (ReferenceEquals(_cuePlayer, player))
+                        {
+                            _cuePlayer = null;
+                            _activeCueKey = null;
+                        }
                     };
                     player.MediaFailed += (_, _) =>
                     {
                         player.Close();
-                        if (ReferenceEquals(_introPlayer, player)) _introPlayer = null;
+                        if (ReferenceEquals(_cuePlayer, player))
+                        {
+                            _cuePlayer = null;
+                            _activeCueKey = null;
+                        }
                     };
-                    _introPlayer = player;
+                    _cuePlayer = player;
+                    _activeCueKey = cacheKey;
                     player.Open(new Uri(path));
                     player.Play();
                 });
@@ -162,29 +428,70 @@ public sealed class DealSoundService : IDealSoundService
         });
     }
 
-    public void StopOpeningIntro()
+    private void StopExclusiveCue(string cueKey)
+    {
+        DispatchUi(() =>
+        {
+            if (string.Equals(_activeCueKey, cueKey, StringComparison.Ordinal))
+            {
+                CloseCuePlayerOnUi();
+            }
+        });
+    }
+
+    private static void DispatchUi(Action action)
     {
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher == null) return;
-
         if (dispatcher.CheckAccess())
         {
-            CloseIntroPlayerOnUi();
+            action();
         }
         else
         {
-            dispatcher.BeginInvoke(CloseIntroPlayerOnUi);
+            dispatcher.BeginInvoke(action);
         }
     }
 
-    private void CloseIntroPlayerOnUi()
+    private void CloseCuePlayerOnUi()
     {
-        if (_introPlayer != null)
+        if (_cuePlayer != null)
         {
-            try { _introPlayer.Stop(); } catch { }
-            try { _introPlayer.Close(); } catch { }
-            _introPlayer = null;
+            try { _cuePlayer.Stop(); } catch { }
+            try { _cuePlayer.Close(); } catch { }
+            _cuePlayer = null;
+            _activeCueKey = null;
         }
+    }
+
+    private void PauseBgmOnUi()
+    {
+        if (_bgmPlayer != null && _bgmIsPlaying)
+        {
+            try { _bgmPlayer.Pause(); } catch { }
+            _bgmIsPlaying = false;
+        }
+    }
+
+    private void CloseBgmPlayerOnUi()
+    {
+        if (_bgmPlayer != null)
+        {
+            try { _bgmPlayer.Stop(); } catch { }
+            try { _bgmPlayer.Close(); } catch { }
+            _bgmPlayer = null;
+            _bgmIsPlaying = false;
+        }
+    }
+
+    private void CloseAllOneShotsOnUi()
+    {
+        foreach (var p in _activeOneShots.ToArray())
+        {
+            try { p.Stop(); } catch { }
+            try { p.Close(); } catch { }
+        }
+        _activeOneShots.Clear();
     }
 
     public static byte[]? ReadBundledAsset(string resourceKey)
@@ -228,7 +535,7 @@ public sealed class DealSoundService : IDealSoundService
 
     private void PlayBundledMp3(string resourceKey, string cacheKey, Func<byte[]> fallbackWavFactory)
     {
-        if (!IsEnabled || _disposed || _volume <= 0.001) return;
+        if (!_isEnabled || _disposed || _volume <= 0.001) return;
 
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher == null) return;
@@ -256,12 +563,8 @@ public sealed class DealSoundService : IDealSoundService
 
                 dispatcher.BeginInvoke(() =>
                 {
-                    if (_disposed) return;
-                    var player = new MediaPlayer { Volume = volume };
-                    player.MediaEnded += (_, _) => player.Close();
-                    player.MediaFailed += (_, _) => player.Close();
-                    player.Open(new Uri(path));
-                    player.Play();
+                    if (_disposed || !_isEnabled) return;
+                    StartTrackedOneShotOnUi(path, volume);
                 });
             }
             catch
@@ -271,10 +574,10 @@ public sealed class DealSoundService : IDealSoundService
         });
     }
 
-    // The caller's method name is the cache key (PlayCaseSelect, PlayBankerRing, ...).
+    // The caller's method name is the cache key (PlayCaseSelect, PlayLowReveal, ...).
     private void PlayAsync(Func<byte[]> wavFactory, [CallerMemberName] string cacheKey = "")
     {
-        if (!IsEnabled || _disposed || _volume <= 0.001) return;
+        if (!_isEnabled || _disposed || _volume <= 0.001) return;
 
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher == null) return;
@@ -292,15 +595,10 @@ public sealed class DealSoundService : IDealSoundService
                     return file;
                 });
 
-                // MediaPlayer instances mix independently, so overlapping effects no longer cut each other off.
                 dispatcher.BeginInvoke(() =>
                 {
-                    if (_disposed) return;
-                    var player = new MediaPlayer { Volume = volume };
-                    player.MediaEnded += (_, _) => player.Close();
-                    player.MediaFailed += (_, _) => player.Close();
-                    player.Open(new Uri(path));
-                    player.Play();
+                    if (_disposed || !_isEnabled) return;
+                    StartTrackedOneShotOnUi(path, volume);
                 });
             }
             catch
@@ -308,6 +606,24 @@ public sealed class DealSoundService : IDealSoundService
                 // Ignore audio output errors on headless or muted systems
             }
         });
+    }
+
+    private void StartTrackedOneShotOnUi(string path, double volume)
+    {
+        var player = new MediaPlayer { Volume = volume };
+        _activeOneShots.Add(player);
+        player.MediaEnded += (_, _) =>
+        {
+            _activeOneShots.Remove(player);
+            player.Close();
+        };
+        player.MediaFailed += (_, _) =>
+        {
+            _activeOneShots.Remove(player);
+            player.Close();
+        };
+        player.Open(new Uri(path));
+        player.Play();
     }
 
     private byte[] GenerateToneSequence((double FrequencyHz, int DurationMs, double Gain)[] notes)
@@ -467,7 +783,7 @@ public sealed class DealSoundService : IDealSoundService
     public void Dispose()
     {
         _disposed = true;
-        StopOpeningIntro();
+        StopAll();
         try { if (Directory.Exists(_cacheDir)) Directory.Delete(_cacheDir, recursive: true); } catch { }
     }
 }
