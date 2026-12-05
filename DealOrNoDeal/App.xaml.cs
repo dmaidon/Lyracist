@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 12:39:00 -> Wire ContestantDrawViewModel for Contestants tab, mobile phone /apply sign-up portal, and Send Winner to Game
+// Edited on Dec 4, 2026 @ 23:10:00 -> Replace barrels remaining wording with cases remaining in startup recovery prompt
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
@@ -179,7 +179,7 @@ public partial class App : Application
                         $"{reasonLine}\n\n" +
                         $"  • Contestant: {contestant}\n" +
                         $"  • Board: {snap.PresetName}\n" +
-                        $"  • Progress: Round {snap.CurrentRound} ({unopened}/{snap.Cases.Count} barrels remaining)\n" +
+                        $"  • Progress: Round {snap.CurrentRound} ({unopened}/{snap.Cases.Count} cases remaining)\n" +
                         $"  • Last Saved: {savedLocal}\n\n" +
                         "Restore this game right where you left off?\n(Choosing No saves it to History & Saves instead.)",
                         "Deal or No Deal — Restore Unfinished Game",

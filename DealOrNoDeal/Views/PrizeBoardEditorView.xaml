@@ -1,4 +1,4 @@
-<!-- Edited on Dec 1, 2026 @ 16:04:00 -> Replace Cases wording with Barrels in PrizeBoardEditorView -->
+<!-- Edited on Dec 4, 2026 @ 23:10:00 -> Use Case/Cases wording in PrizeBoardEditorView -->
 <UserControl x:Class="DealOrNoDeal.Views.PrizeBoardEditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -24,7 +24,7 @@
             <Grid>
                 <StackPanel>
                     <TextBlock Text="💵 PRIZE BOARDS &amp; DOLLAR AMOUNT CONFIGURATION" FontSize="17" FontWeight="Black" Foreground="#F59E0B" />
-                    <TextBlock Text="Customize dollar amounts, bar-tab labels, board sizes (6–26 barrels), and round schedules. Stored in SQLite and persisted across games."
+                    <TextBlock Text="Customize dollar amounts, bar-tab labels, board sizes (6–26 cases), and round schedules. Stored in SQLite and persisted across games."
                                FontSize="11.5" Foreground="#9CA3AF" Margin="0,2,0,0" />
                 </StackPanel>
                 <Border Background="#1F1B2E" CornerRadius="6" Padding="12,5" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -125,8 +125,8 @@
                     <Border Grid.Row="1" Background="#1B172C" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button Content="+2 Barrels" Command="{Binding AddTwoSlotsCommand}" Margin="0,0,6,0" Padding="10,4" Cursor="Hand" />
-                                <Button Content="-2 Barrels" Command="{Binding RemoveTwoSlotsCommand}" Margin="0,0,6,0" Padding="10,4" Cursor="Hand" />
+                                <Button Content="+2 Cases" Command="{Binding AddTwoSlotsCommand}" Margin="0,0,6,0" Padding="10,4" Cursor="Hand" />
+                                <Button Content="-2 Cases" Command="{Binding RemoveTwoSlotsCommand}" Margin="0,0,6,0" Padding="10,4" Cursor="Hand" />
                                 <Button Content="⇅ Sort Low→High" Command="{Binding SortAscendingCommand}" Padding="10,4" Cursor="Hand" />
                             </StackPanel>
 

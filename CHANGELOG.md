@@ -1,5 +1,5 @@
-<!-- Edited on Dec 4, 2026 @ 12:41:00 -> Add Contestant Draw & Mobile Phone QR Sign-Up tab (/apply) to changelog -->
-Last Edit: Dec 4, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `Shared`, `DealOrNoDeal.Tests`, `Deploy`)**: **Contestant Draw & Phone QR Sign-Ups Tab (`🎟️ Contestants` + `/apply`)** with manual/bulk entry, mobile Wi-Fi QR portal, cryptographic Bourbon Barrel shuffle on Audience & Smart TV displays, and 1-click Send Winner to Game; **$1,000 Venue Jackpot** built-in board; website-hosted **Auto-Update Checker & 1-Click Silent Upgrade**; and configurable **Pre-Game Bourbon Barrel Banner**.
+<!-- Edited on Dec 4, 2026 @ 23:33:00 -> Document $00.00 cents Banker offers and "Mulligan's Game - 26 cases ($1 - $1000)" board -->
+Last Edit: Dec 4, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `Shared`, `DealOrNoDeal.Tests`, `Deploy`)**: **Venue Branding Suite (Logo, Tagline, Brand Accent Color & Master Toggle) + Clean Text-Free Welcome Barrels + `"Mulligan's Game"` ($1–$1,000) Board**; **Case Terminology + Classic Briefcase & Bourbon Barrel Visual Option + Post-Reveal Delayed Side-Badge Elimination**; and **Contestant Draw & Phone QR Sign-Ups Tab (`🎟️ Contestants` + `/apply`)**.
 
 # Changelog
 
@@ -7,8 +7,21 @@ All notable changes to the Lyracist project are documented here. The format is b
 
 ## [Unreleased] - 2026-12-04
 
+### Changed
+
+- **Case Terminology, Delayed Side-Badge Elimination & Selectable Briefcase / Bourbon Barrel Visuals (`DealOrNoDeal/Models/*`, `Services/*`, `ViewModels/*`, `Views/*`, `DealOrNoDeal.Tests`)**:
+  - **Replaced `"Barrel"` / `"Barrels"` with `"Case"` / `"Cases"`** across all UI screens, built-in preset names (automatically migrating existing `dealornodeal.db` built-in preset names and default banner text on startup), Banker quips, Cheat Sheet export, History & CSV headers, Contestant Draw & `/apply` portal, Settings, and Help topics.
+  - **Delayed Side Dollar-Badge Elimination After Returning to Game Board**: Opening a case no longer crosses out its corresponding left/right dollar badge during the ~4.1s case-opening animation. Instead, the reveal finishes and **returns to the live Game Board with the corresponding side dollar badge still lit and highlighted (`IsPendingElimination`)**, **pauses for ~2.4 seconds** on the Game Board, and **then** clears/dims the dollar badge (`IsEliminated = true`) — holding briefly on the cleared board before transitioning to `BankerCalling`, `ProveoutOffer`, or `FinalResult` on round-ending cases!
+  - **Selectable Stage Case Visual Style (`Settings -> Stage Case Visual Style`)**: Added `CaseVisualStyle` defaulting to **`💼 Classic Metallic TV Briefcases`** (sleek brushed silver-chrome cases with top carry handle, twin gold latches, horizontal ribbing, and gold Contestant Case) while keeping **`🥃 Charred-Oak Bourbon Barrels`** (curved oak staves & riveted iron hoops) as a selectable option across the Host Console, Audience Display (grid, Pre-Game Banner, Contestant Draw, and 3D animated case-opening sequence), and Smart TV BrowserCast (`/board`).
+
 ### Added
 
+- **Venue Branding Suite & Clean Welcome Screen Barrels (`DealOrNoDeal/Views/SettingsView.xaml`, `AudienceWindow.xaml`, `AudienceDisplayViewModel.cs`, `MainViewModel.cs`, `ContestantDrawViewModel.cs`, `DealWebCastServer.cs`)**:
+  - Added a dedicated **`🏟️ Venue Branding`** card in Settings featuring a master **`Enable Venue Branding`** checkbox, **Custom Venue Logo Image** browser & live preview (`.png`, `.jpg`, `.webp`, `.bmp`, `.gif` — displayed on the Pre-Game Welcome Screen, Live Game Board header, Final Result Winner screen, Smart TV BrowserCast `/board`, and Mobile Phone Sign-Up `/apply`), **Venue Tagline / Sponsor Line**, and a 5-preset **Venue Brand Accent Color** selector (including **Irish / Pub Emerald `#10B981`**).
+  - Removed all text badges from the flanking Bourbon Barrels on the Welcome / Pre-Game screen (`AudienceWindow.xaml` and BrowserCast `/board`) so they render as clean, realistic charred white-oak barrels.
+- **`"Mulligan's Game - 26 cases ($1 - $1000)"` Built-In Prize Board & `$00.00` Banker Offer Precision (`DealOrNoDeal/Models/PrizeBoardPreset.cs`, `BankerEngine.cs`, `BriefcaseItem.cs`, `DealDatabaseService.cs`)**:
+  - Added built-in 26-case board **`Mulligan's Game - 26 cases ($1 - $1000)`** (`$1, $3, $5, $10, $15, $20, $25, $30, $35, $40, $45, $50, $60, $70, $80, $90, $100, $125, $150, $175, $200, $300, $400, $500, $750, $1,000`), auto-seeded/migrated non-destructively in existing `dealornodeal.db` databases on startup.
+  - Updated `BankerEngine.RoundForShow` and `CurrencyFormatter.FormatOffer` so Banker offers calculate and display to exact cents (`$00.00`, e.g., `$147.83`) instead of rounding to coarse whole-dollar steps.
 - **Contestant Draw & Mobile Phone QR Sign-Up Tab (`DealOrNoDeal/Views/ContestantDrawView.xaml`, `ContestantDrawViewModel.cs`, `DealWebCastServer.cs`, `DealDatabaseService.cs`, `AudienceWindow.xaml`, `AudienceDisplayViewModel.cs`)**:
   - Added the **`🎟️ Contestants`** navigation tab where hosts can enter applicant names manually (1-by-1 or multi-line/comma bulk paste), click **`🧪 Add 25 Test Names`** to populate 25 random realistic test names, or click **`📡 Start Phone Sign-Up Server`** (`http://<ip>:8088/apply`).
   - **Integrated Pre-Game Announcement QR & Phone Login Instructions**: Starting the Phone Sign-Up Server (when **`📱 Allow Phone Sign-In`** is enabled in Settings or the Contestants tab) automatically opens/switches the Audience Monitors & Smart TV BrowserCast (`/board`) to the **Pre-Game Announcement Banner**, seamlessly replacing the right decorative barrel with a high-contrast scannable **QR Code**, URL pill, **numbered 1-2-3 phone login instructions**, and a live **`🥃 X PLAYERS IN THE BARREL`** counter (when Phone Sign-In is disabled or stopped, the symmetrical right Bourbon Barrel returns automatically).

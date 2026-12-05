@@ -1,8 +1,10 @@
-// Edited on Dec 4, 2026 @ 13:06:00 -> Add AllowPhoneSignIn to SettingsViewModel for integrated Pre-Game Announcement QR & phone login instructions
+// Edited on Dec 4, 2026 @ 23:43:00 -> Document Venue Branding, $00.00 Banker offers, and Mulligan's Game in HelpViewModel
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DealOrNoDeal.Models;
@@ -19,8 +21,24 @@ public partial class SettingsViewModel : ObservableObject
     private readonly Action<string> _notify;
     private readonly Func<Task>? _checkForUpdatesAsync;
 
+    public static readonly string[] BrandColorPalette =
+    [
+        "#F59E0B", // Classic Gold
+        "#10B981", // Irish / Pub Emerald
+        "#38BDF8", // Electric Blue
+        "#EF4444", // Crimson Jackpot
+        "#A78BFA"  // Neon Lounge Purple
+    ];
+
     [ObservableProperty] private string _hostName;
+    [ObservableProperty] private bool _enableVenueBranding;
     [ObservableProperty] private string _venueName;
+    [ObservableProperty] private string _venueTagline;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVenueLogo))]
+    [NotifyPropertyChangedFor(nameof(VenueLogoPreview))]
+    private string _venueLogoPath;
+    [ObservableProperty] private int _venueBrandColorIndex;
     [ObservableProperty] private string _welcomeTitle;
     [ObservableProperty] private string _welcomeSubtitle;
     [ObservableProperty] private bool _showPreGameBanner;
@@ -31,6 +49,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _showPreGameHosts;
     [ObservableProperty] private bool _showPreGameVenue;
     [ObservableProperty] private bool _allowPhoneSignIn;
+    [ObservableProperty] private int _caseVisualStyleIndex;
     [ObservableProperty] private int _bankerPersonalityIndex;
     [ObservableProperty] private bool _suspenseRevealMode;
     [ObservableProperty] private bool _allowSwapAtFinalTwo;
@@ -48,6 +67,10 @@ public partial class SettingsViewModel : ObservableObject
 
     public string RevealBackdropOpacityLabel => $"{Math.Round(RevealBackdropOpacity * 100)}%";
 
+    public bool HasVenueLogo => !string.IsNullOrWhiteSpace(VenueLogoPath) && File.Exists(VenueLogoPath);
+
+    public BitmapImage? VenueLogoPreview => AudienceDisplayViewModel.LoadVenueLogoAssets(VenueLogoPath).Bitmap;
+
     public string DatabasePath => _db.DatabasePath;
 
     public SettingsViewModel(
@@ -64,7 +87,11 @@ public partial class SettingsViewModel : ObservableObject
         _checkForUpdatesAsync = checkForUpdatesAsync;
 
         _hostName = settings.HostName;
+        _enableVenueBranding = settings.EnableVenueBranding;
         _venueName = settings.VenueName;
+        _venueTagline = settings.VenueTagline;
+        _venueLogoPath = settings.VenueLogoPath;
+        _venueBrandColorIndex = ResolveBrandColorIndex(settings.VenueBrandColorHex);
         _welcomeTitle = settings.WelcomeTitle;
         _welcomeSubtitle = settings.WelcomeSubtitle;
         _showPreGameBanner = settings.ShowPreGameBanner;
@@ -75,6 +102,7 @@ public partial class SettingsViewModel : ObservableObject
         _showPreGameHosts = settings.ShowPreGameHosts;
         _showPreGameVenue = settings.ShowPreGameVenue;
         _allowPhoneSignIn = settings.AllowPhoneSignIn;
+        _caseVisualStyleIndex = (int)settings.CaseVisualStyle;
         _bankerPersonalityIndex = (int)settings.BankerPersonality;
         _suspenseRevealMode = settings.SuspenseRevealMode;
         _allowSwapAtFinalTwo = settings.AllowSwapAtFinalTwo;
@@ -91,21 +119,68 @@ public partial class SettingsViewModel : ObservableObject
             : settings.UpdateManifestUrl;
     }
 
+    public static int ResolveBrandColorIndex(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return 0;
+        for (int i = 0; i < BrandColorPalette.Length; i++)
+        {
+            if (string.Equals(BrandColorPalette[i], hex.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    [RelayCommand]
+    private void BrowseVenueLogo()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Select Venue Logo Image",
+            Filter = "Image Files (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif|All Files (*.*)|*.*",
+            CheckFileExists = true
+        };
+
+        if (Directory.Exists(Globals.BannersDir))
+        {
+            dlg.InitialDirectory = Globals.BannersDir;
+        }
+
+        if (dlg.ShowDialog() == true)
+        {
+            VenueLogoPath = dlg.FileName;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearVenueLogo()
+    {
+        VenueLogoPath = string.Empty;
+    }
+
     [RelayCommand]
     private void SaveSettings()
     {
         _settings.HostName = string.IsNullOrWhiteSpace(HostName) ? "Guest DJ" : HostName.Trim();
+        _settings.EnableVenueBranding = EnableVenueBranding;
         _settings.VenueName = VenueName?.Trim() ?? string.Empty;
+        _settings.VenueTagline = VenueTagline?.Trim() ?? string.Empty;
+        _settings.VenueLogoPath = VenueLogoPath?.Trim() ?? string.Empty;
+        _settings.VenueBrandColorHex = BrandColorPalette[Math.Clamp(VenueBrandColorIndex, 0, BrandColorPalette.Length - 1)];
         _settings.WelcomeTitle = string.IsNullOrWhiteSpace(WelcomeTitle) ? "DEAL OR NO DEAL" : WelcomeTitle.Trim();
         _settings.WelcomeSubtitle = WelcomeSubtitle?.Trim() ?? string.Empty;
         _settings.ShowPreGameBanner = ShowPreGameBanner;
-        _settings.PreGameEditionBadge = string.IsNullOrWhiteSpace(PreGameEditionBadge) ? "🥃 BOURBON BARREL EDITION" : PreGameEditionBadge.Trim();
+        _settings.PreGameEditionBadge = string.IsNullOrWhiteSpace(PreGameEditionBadge)
+            ? (CaseVisualStyleIndex == 1 ? "🥃 BOURBON BARREL EDITION" : "💼 LIVE GAME SHOW EDITION")
+            : PreGameEditionBadge.Trim();
         _settings.PreGameTopPrizeLabel = string.IsNullOrWhiteSpace(PreGameTopPrizeLabel) ? "TOP PRIZE" : PreGameTopPrizeLabel.Trim();
         _settings.PreGamePromoMessage = PreGamePromoMessage?.Trim() ?? string.Empty;
         _settings.ShowPreGameTopPrize = ShowPreGameTopPrize;
         _settings.ShowPreGameHosts = ShowPreGameHosts;
         _settings.ShowPreGameVenue = ShowPreGameVenue;
         _settings.AllowPhoneSignIn = AllowPhoneSignIn;
+        _settings.CaseVisualStyle = (CaseVisualStyle)Math.Clamp(CaseVisualStyleIndex, 0, 1);
         _settings.BankerPersonality = (BankerPersonality)Math.Clamp(BankerPersonalityIndex, 0, 3);
         _settings.SuspenseRevealMode = SuspenseRevealMode;
         _settings.AllowSwapAtFinalTwo = AllowSwapAtFinalTwo;
@@ -163,18 +238,18 @@ public partial class HelpViewModel : ObservableObject
         {
             Title = "1. Quick Start for DJs & Hosts",
             AccentColor = "#F59E0B",
-            Summary = "Run a complete live Bourbon Barrel game in under 60 seconds — with total control over PowerPoint.",
+            Summary = "Run a complete live Deal or No Deal game in under 60 seconds — with total control over PowerPoint.",
             Content =
                 "1. Connect Your Audience Display:\n" +
-                "   • Click '📺 Audience Screen' in the top bar (or open the '📺 Monitors & Casting' tab) to project the 16:9 Bourbon Barrel board to any secondary monitor, projector, Chromecast, Miracast display, or Smart TV browser.\n\n" +
+                "   • Click '📺 Audience Screen' in the top bar (or open the '📺 Monitors & Casting' tab) to project the 16:9 game board to any secondary monitor, projector, Chromecast, Miracast display, or Smart TV browser.\n\n" +
                 "2. Pick or Draw Your Contestant & Start a Game:\n" +
                 "   • Open '🎟️ Contestants' to enter applicant names manually or start the Phone Sign-Up Portal so guests scan a QR code on their phones, then click '🎲 SHUFFLE & DRAW WINNER' and '🚀 Send Winner to Game'!\n" +
-                "   • Select any saved dollar board (e.g., Classic $1M TV Show, Venue Jackpot $1,000, Bar & Pub Night $100, or Quick 16-Barrel Blitz) in the '🎮 Game Host' tab.\n" +
+                "   • Select any saved dollar board (e.g., Classic $1M TV Show, Mulligan's Game - 26 cases ($1 - $1000), Venue Jackpot $1,000, Bar & Pub Night $100, or Quick 16-Case Blitz) in the '🎮 Game Host' tab.\n" +
                 "   • Enter or confirm the Contestant's Name (auto-capitalizes properly while preserving names like McLamb, DeaR, and O'Neal) and click '🚀 New Game'.\n\n" +
                 "3. Run the Show:\n" +
-                "   • Step 1: Click the Bourbon Barrel the contestant picks as their Personal Barrel.\n" +
-                "   • Step 2: Click barrels to open each round — each barrel plays a 4-second animated oak barrel-head opening sequence with synchronized SFX! (Optionally check '🎭 2-Step Suspense' to spotlight first, then click again or press REVEAL BARREL.)\n" +
-                "   • Step 3: At the end of each round, the Banker phone rings right after the final barrel finishes revealing. Review or edit the suggested offer and click '💰 SHOW OFFER ON SCREEN'.\n" +
+                "   • Step 1: Click the Case the contestant picks as their Personal Case.\n" +
+                "   • Step 2: Click cases to open each round — each case plays a 4-second animated opening sequence, returns to the Game Board, and pauses briefly before clearing that dollar badge from the side ladder! (Optionally check '🎭 2-Step Suspense' to spotlight first, then click again or press REVEAL CASE.)\n" +
+                "   • Step 3: At the end of each round, the Banker phone rings right after the final case's dollar badge clears from the board. Review or edit the suggested offer and click '💰 SHOW OFFER ON SCREEN'.\n" +
                 "   • Step 4: Click '✅ DEAL' or '❌ NO DEAL'. Made a misclick? Hit '↩ Undo' anytime!"
         });
 
@@ -184,15 +259,16 @@ public partial class HelpViewModel : ObservableObject
             AccentColor = "#10B981",
             Summary = "Built specifically for live hosts who need flexibility, drama, and zero mid-show panic.",
             Content =
-                "• Animated Charred-Oak Bourbon Barrels: Every opened barrel zooms onto center stage, pops its clasps, swings its oak lid upward with an amber bourbon glow, and lifts the dollar placard out with synchronized SFX (with a '⏭ Skip Animation' button and a configurable 'Barrel Opening Backdrop Dimming' slider in Settings so remaining $ amounts show through behind the barrel).\n\n" +
-                "• Host Peek Mode: Toggle '👁️ Host Peek' to secretly view every unopened barrel's dollar amount on your Host Console — NEVER revealed on the Audience Display!\n\n" +
-                "• Full Undo Stack: Accidentally clicked Barrel #12 instead of Barrel #21? Press '↩ Undo' to step cleanly backward without breaking the board.\n\n" +
-                "• Optional 2-Step Suspense Reveal: Leave unchecked for instant 1-click barrel opening, or check '🎭 2-Step Suspense' to spotlight 'OPENING BARREL #14...' with a drumroll until you click the barrel again or press '💥 REVEAL BARREL'.\n\n" +
-                "• Banker Overrides & Anytime Calls: Accept the mathematically calculated Banker offer, nudge +/-10%, match EV, or type ANY custom dollar figure and message. You can also ring the Banker early at any time.\n\n" +
-                "• Pre-Game Bourbon Barrel Banner (Audience Monitors Only): Before a game starts (or anytime via the '🎬 Pre-Game' TV Scene button), Audience Monitors and Smart TVs display a themed Bourbon Barrel welcome banner showcasing your Host Name(s), Venue, live Top Prize (auto-updated from the selected Prize Board), Edition Badge, and optional promo/sign-up message — configurable in Settings and never shown on the Host screen.\n\n" +
-                "• Toggleable TV Scene Switcher: Flip the TV between Auto, Pre-Game Banner, Live Board, Banker Ringing, Offer, Result, or Blackout. Clicking '⬛ Blackout ON' (or any active override) a second time immediately restores the previous screen!\n\n" +
-                "• Physical Barrel Support: Click '📄 Cheat Sheet' to copy the shuffled Barrel # → Dollar Value list, or swap two barrels manually before play begins.\n\n" +
-                "• Proveout ('What If?') Mode: After a contestant takes a DEAL, launch Proveout Mode to open remaining barrels and automatically display 'If you had said No Deal, then your offer would have been $...' after each round (without ringing the Banker phone) plus reveal the contestant's barrel at the end!"
+                "• Classic Metallic Briefcases OR Bourbon Barrels: Choose between '💼 Classic Metallic TV Briefcases' (default) and '🥃 Charred-Oak Bourbon Barrels' in Settings! Every opened case zooms onto center stage, pops its latches, swings open, lifts the dollar placard out, returns to the Game Board, and pauses before clearing the corresponding side dollar badge (with a '⏭ Skip Animation' button and a configurable 'Case Opening Backdrop Dimming' slider in Settings).\n\n" +
+                "• Host Peek Mode: Toggle '👁️ Host Peek' to secretly view every unopened case's dollar amount on your Host Console — NEVER revealed on the Audience Display!\n\n" +
+                "• Full Undo Stack: Accidentally clicked Case #12 instead of Case #21? Press '↩ Undo' to step cleanly backward without breaking the board.\n\n" +
+                "• Optional 2-Step Suspense Reveal: Leave unchecked for instant 1-click case opening, or check '🎭 2-Step Suspense' to spotlight 'OPENING CASE #14...' with a drumroll until you click the case again or press '💥 REVEAL CASE'.\n\n" +
+                "• Banker Overrides, Cents ($00.00) Precision & Anytime Calls: Banker offers calculate to exact dollars and cents ($00.00) — accept the suggested offer, nudge +/-10%, match EV, or type ANY custom dollar figure and message. You can also ring the Banker early at any time.\n\n" +
+                "• Venue Branding Suite (Logo, Name, Tagline & Brand Color): Configure your Venue Logo image (.png/.jpg/.webp), Venue Name, Venue Tagline/Sponsor line, and Brand Accent Color (including Irish/Pub Emerald) in Settings -> Venue Branding, or uncheck 'Enable Venue Branding' anytime for unbranded private events without deleting your saved venue assets.\n\n" +
+                "• Pre-Game Announcement Banner (Audience Monitors Only): Before a game starts (or anytime via the '🎬 Pre-Game' TV Scene button), Audience Monitors and Smart TVs display a themed welcome banner showcasing your Host Name(s), Venue Logo & Name, live Top Prize, Edition Badge, promo message, and (when Phone Sign-In is active) the scannable QR code & 1-2-3 phone login steps — never shown on the Host screen.\n\n" +
+                "• Toggleable TV Scene Switcher: Flip the TV between Auto, Pre-Game Banner, Contestant Draw, Live Board, Banker Ringing, Offer, Result, or Blackout. Clicking '⬛ Blackout ON' (or any active override) a second time immediately restores the previous screen!\n\n" +
+                "• Physical Case Support: Click '📄 Cheat Sheet' to copy the shuffled Case # → Dollar Value list, or swap two cases manually before play begins.\n\n" +
+                "• Proveout ('What If?') Mode: After a contestant takes a DEAL, launch Proveout Mode to open remaining cases and automatically display 'If you had said No Deal, then your offer would have been $...' after each round (without ringing the Banker phone) plus reveal the contestant's case at the end!"
         });
 
         HelpTopics.Add(new HelpTopic
@@ -202,7 +278,7 @@ public partial class HelpViewModel : ObservableObject
             Summary = "Configure dollar boards once and reuse them across every venue night.",
             Content =
                 "• Open the '💵 Prize Boards' tab to view, create, duplicate, or edit prize boards stored in SQLite (Data\\dealornodeal.db).\n\n" +
-                "• Adjustable Board Sizes: Add or remove slots in pairs from 6 up to 26 barrels (12, 16, 20, and 26 are ideal for bars and events).\n\n" +
+                "• Adjustable Board Sizes: Add or remove slots in pairs from 6 up to 26 cases (12, 16, 20, and 26 are ideal for bars and events).\n\n" +
                 "• Non-Cash & Bar-Tab Prizes: Each slot supports both a numeric Dollar Amount (used by the Banker AI) and an optional Custom Label (e.g., 'Free Drink', 'Bar Tab', 'VIP Table').\n\n" +
                 "• One-Click Top-Prize Scaling: Enter a new top prize (e.g., $250 or $500) and click 'Scale Board' to proportionally scale every slot instantly.\n\n" +
                 "• Default Board Persistence: Click '⭐ Set as Default' so your preferred dollar amounts load automatically from game to game."
@@ -228,7 +304,7 @@ public partial class HelpViewModel : ObservableObject
             Content =
                 "• Power-Failure & Crash Auto-Recovery: Every move is atomically flushed to disk (Data\\dealornodeal_recovery.json via FlushToDisk + SQLite PRAGMA synchronous=FULL). If power cuts out mid-game, relaunching Deal or No Deal automatically detects the interrupted game and offers a 1-click Restore right where you left off!\n\n" +
                 "• Auto-Save & Manual Save: Every move automatically checkpoints to SQLite (when Auto-Save is enabled), and you can click '💾 Save Game' anytime.\n\n" +
-                "• Resume Mid-Game: Open '🗂️ History & Saves', pick any In-Progress game, and click '▶ Resume / Load Game' to pick up on the exact round, barrels, and offers where you left off.\n\n" +
+                "• Resume Mid-Game: Open '🗂️ History & Saves', pick any In-Progress game, and click '▶ Resume / Load Game' to pick up on the exact round, cases, and offers where you left off.\n\n" +
                 "• Beat The Banker Stats & CSV Export: Review every completed game's contestant, payout, highest Banker offer, play-by-play log, and export everything to CSV for venue accounting.\n\n" +
                 "• Automatic Software Updates (maidonww.com): Deal or No Deal checks maidonww.com quietly on startup (failing silently if the venue has no internet) and lets you check anytime from Settings or the About tab. When a newer Package Version is published, you can view What's New and perform a 1-click SHA-256-verified silent upgrade while keeping all prize boards, saved games, and settings intact."
         });
@@ -240,8 +316,8 @@ public partial class HelpViewModel : ObservableObject
             Summary = "Let guests enter from their phones or add names manually, then randomly draw tonight's player on the big screen.",
             Content =
                 "• Host Entry, Bulk Paste & 25-Name Test Generator: Open the '🎟️ Contestants' tab to type applicant names one-by-one (press Enter), click '📋 Bulk' to paste a list of names, or click '🧪 Add 25 Test Names' to populate 25 realistic random names for testing. All entries persist in SQLite (Data\\dealornodeal.db).\n\n" +
-                "• Smartphone QR Sign-Up Portal (/apply): Click '📡 Start Phone Sign-Up Server' to generate a scannable QR code for http://<your-ip>:8088/apply. Guests on the venue Wi-Fi scan the code with their phone camera and drop their name straight into the Bourbon Barrel! Duplicate submissions are filtered automatically, and you can uncheck '🔓 Accepting New Phone Sign-Ups' anytime before drawing.\n\n" +
-                "• 5–10 Second 'Computer Thinking' Audience Light Show: Check '📺 Show Join QR Code on Audience Screens' to display the scannable QR code on the Pre-Game & Contestant Draw TV screens. When ready, click '🎲 SHUFFLE & DRAW WINNER' — for a randomized 5–10 seconds, Audience Monitors and Smart TVs display flashing marquee chase lights, tumbling oak barrels, a 3-slot rolling name drum, bouncing 8-channel analyzer bars, and live RNG telemetry before locking onto a cryptographically random winner!\n\n" +
+                "• Smartphone QR Sign-Up Portal (/apply): Click '📡 Start Phone Sign-Up Server' to generate a scannable QR code for http://<your-ip>:8088/apply. Guests on the venue Wi-Fi scan the code with their phone camera and submit their name straight into the draw pool! Duplicate submissions are filtered automatically, and you can uncheck '🔓 Accepting New Phone Entries Right Now' anytime before drawing.\n\n" +
+                "• 5–10 Second 'Computer Thinking' Audience Light Show: When ready, click '🎲 SHUFFLE & DRAW WINNER' — for a randomized 5–10 seconds, Audience Monitors and Smart TVs display flashing marquee chase lights, tumbling stage props, a 3-slot rolling name drum, bouncing 8-channel analyzer bars, and live RNG telemetry before locking onto a cryptographically random winner!\n\n" +
                 "• 1-Click Send to Game & Redraw: Click '🚀 Send Winner to Game & Open Host Console' to load the winner's name into the Host Console (marking them drawn so future rounds draw from the remaining players), or click '🔄 No-Show — Draw Again' if they stepped away."
         });
 
@@ -458,6 +534,9 @@ public partial class MainViewModel : ObservableObject
         IsSettingsTabActive = true;
         ActiveTabTitle = "DJ, Venue & Game Settings";
         SettingsVM.AllowPhoneSignIn = _settings.AllowPhoneSignIn;
+        SettingsVM.CaseVisualStyleIndex = (int)_settings.CaseVisualStyle;
+        SettingsVM.EnableVenueBranding = _settings.EnableVenueBranding;
+        SettingsVM.VenueBrandColorIndex = SettingsViewModel.ResolveBrandColorIndex(_settings.VenueBrandColorHex);
         CurrentView = SettingsVM;
     }
 

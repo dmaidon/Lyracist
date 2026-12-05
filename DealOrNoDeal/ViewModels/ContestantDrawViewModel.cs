@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 13:04:00 -> Auto-display Pre-Game Announcement with QR & phone instructions on Audience screen when starting Phone Sign-Up Server and sync AllowPhoneSignIn
+// Edited on Dec 4, 2026 @ 23:22:00 -> Honor EnableVenueBranding and include VenueLogoDataUri, VenueTagline, and VenueBrandColorHex in mobile /apply portal info
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Security.Cryptography;
@@ -222,9 +222,9 @@ public partial class ContestantDrawViewModel : ObservableObject
         {
             DisplayRollName = EligibleCount > 0
                 ? $"{EligibleCount} {(EligibleCount == 1 ? "Player" : "Players")} Ready"
-                : "Barrel Empty";
+                : "Pool Empty";
             DrawStatusHeadline = EligibleCount > 0
-                ? $"{EligibleCount} eligible {(EligibleCount == 1 ? "applicant" : "applicants")} in the Bourbon Barrel ({TotalCount} total)."
+                ? $"{EligibleCount} eligible {(EligibleCount == 1 ? "applicant" : "applicants")} in the Contestant Draw ({TotalCount} total)."
                 : "Add names manually, click '🧪 Add 25 Test Names', or let guests scan the Phone Sign-Up QR code!";
             DrawProgressPercent = 0;
             ThinkingTelemetryText = string.Empty;
@@ -266,11 +266,18 @@ public partial class ContestantDrawViewModel : ObservableObject
 
     private ApplicantPortalInfo BuildPortalInfoCore()
     {
+        bool brandOn = _settings.EnableVenueBranding;
         return new ApplicantPortalInfo
         {
             IsOpen = AllowPhoneSignIn && IsRegistrationOpen,
-            VenueName = _settings.VenueName?.Trim() ?? string.Empty,
+            VenueName = brandOn ? (_settings.VenueName?.Trim() ?? string.Empty) : string.Empty,
+            VenueTagline = brandOn ? (_settings.VenueTagline?.Trim() ?? string.Empty) : string.Empty,
+            VenueLogoDataUri = brandOn ? AudienceDisplayViewModel.LoadVenueLogoAssets(_settings.VenueLogoPath).DataUri : string.Empty,
+            VenueBrandColorHex = brandOn ? AudienceDisplayViewModel.NormalizeHexColor(_settings.VenueBrandColorHex, "#F59E0B") : "#F59E0B",
             HostName = string.IsNullOrWhiteSpace(_settings.HostName) ? "Guest DJ" : _settings.HostName.Trim(),
+            EditionBadge = string.IsNullOrWhiteSpace(_settings.PreGameEditionBadge)
+                ? (_settings.CaseVisualStyle == CaseVisualStyle.BourbonBarrel ? "🥃 BOURBON BARREL EDITION" : "💼 LIVE GAME SHOW EDITION")
+                : _settings.PreGameEditionBadge.Trim(),
             TopPrize = _getTopPrizeFormatted(),
             ApplicantCount = EligibleCount
         };
@@ -326,7 +333,7 @@ public partial class ContestantDrawViewModel : ObservableObject
             Applicants.Add(added);
             UpdateCounts();
             _sound?.PlayCaseSelect();
-            _notify($"📱 Phone entry added: {added.Name} ({EligibleCount} in barrel)");
+            _notify($"📱 Phone entry added: {added.Name} ({EligibleCount} in draw pool)");
         }
 
         return new ApplicantSubmitResult
@@ -335,8 +342,8 @@ public partial class ContestantDrawViewModel : ObservableObject
             AlreadyEntered = alreadyExists,
             FormattedName = added.Name,
             Message = alreadyExists
-                ? $"You're already in the barrel, {added.Name}!"
-                : $"You're in the barrel, {added.Name}!",
+                ? $"You're already entered in the draw, {added.Name}!"
+                : $"You're entered in the draw, {added.Name}!",
             ApplicantCount = EligibleCount
         };
     }
@@ -359,11 +366,11 @@ public partial class ContestantDrawViewModel : ObservableObject
             {
                 existing.HasWon = false;
                 existing.IsEligible = true; // AttachApplicantListener saves and UpdateCounts
-                _notify($"Re-enabled '{existing.Name}' in the Bourbon Barrel.");
+                _notify($"Re-enabled '{existing.Name}' in the Contestant Draw.");
             }
             else
             {
-                _notify($"'{added.Name}' is already in the barrel.");
+                _notify($"'{added.Name}' is already in the draw pool.");
             }
             return;
         }
@@ -371,7 +378,7 @@ public partial class ContestantDrawViewModel : ObservableObject
         AttachApplicantListener(added);
         Applicants.Add(added);
         UpdateCounts();
-        _notify($"Added '{added.Name}' to the Bourbon Barrel ({EligibleCount} eligible).");
+        _notify($"Added '{added.Name}' to the Contestant Draw ({EligibleCount} eligible).");
     }
 
     [RelayCommand]
@@ -404,7 +411,7 @@ public partial class ContestantDrawViewModel : ObservableObject
         BulkNamesInput = string.Empty;
         IsBulkPanelOpen = false;
         UpdateCounts();
-        _notify($"Added {addedCount} {(addedCount == 1 ? "applicant" : "applicants")} to the Bourbon Barrel.");
+        _notify($"Added {addedCount} {(addedCount == 1 ? "applicant" : "applicants")} to the Contestant Draw.");
     }
 
     [RelayCommand]
@@ -454,7 +461,7 @@ public partial class ContestantDrawViewModel : ObservableObject
 
         UpdateCounts();
         _sound?.PlayCaseSelect();
-        _notify($"🧪 Populated {addedCount} random test contestants ({EligibleCount} eligible in barrel).");
+        _notify($"🧪 Populated {addedCount} random test contestants ({EligibleCount} eligible in draw pool).");
         return addedCount;
     }
 
@@ -535,7 +542,7 @@ public partial class ContestantDrawViewModel : ObservableObject
         if (Applicants.Count <= 1 || IsSpinning) return;
         ShufflePoolInPlace();
         _sound?.PlayCaseSelect();
-        _notify($"Shuffled {Applicants.Count} names in the Bourbon Barrel.");
+        _notify($"Shuffled {Applicants.Count} names in the Contestant Draw.");
     }
 
     [RelayCommand]
@@ -561,20 +568,20 @@ public partial class ContestantDrawViewModel : ObservableObject
             isSpinning: false,
             isWinnerSelected: true,
             displayName: winner.Name,
-            subtitle: "COME ON UP TO THE STAGE & PICK YOUR BOURBON BARREL!",
+            subtitle: "COME ON UP TO THE STAGE & PICK YOUR CASE!",
             eligibleCount: EligibleCount,
             progressPercent: 100,
             phaseText: "🏆 CONTESTANT LOCKED IN!",
-            telemetryText: "BOURBON BARREL RNG VERIFIED  •  100%");
+            telemetryText: "CRYPTOGRAPHIC RNG VERIFIED  •  100%");
         return winner;
     }
 
     private static string DescribeThinkingStage(double pct, int poolSize)
     {
-        if (pct < 22) return $"⚡ INITIALIZING BOURBON BARREL RNG  •  MIXING {poolSize} TICKETS...";
+        if (pct < 22) return $"⚡ INITIALIZING CONTESTANT DRAW RNG  •  MIXING {poolSize} TICKETS...";
         if (pct < 48) return "🛰️ SCANNING ELIGIBLE CROWD ENTRIES & LUCK MATRIX...";
         if (pct < 74) return "🧮 FILTERING RANDOM ENTROPY & NARROWING CONTENDERS...";
-        if (pct < 92) return "🔍 CALIBRATING FINAL BARREL LOCK...";
+        if (pct < 92) return "🔍 CALIBRATING FINAL CONTESTANT LOCK...";
         return "🔥 ALMOST THERE... LOCKING ON TONIGHT'S CONTESTANT!";
     }
 
@@ -585,7 +592,7 @@ public partial class ContestantDrawViewModel : ObservableObject
         var eligible = Applicants.Where(a => a.IsEligible && !a.HasWon).ToList();
         if (eligible.Count == 0)
         {
-            _notify("No eligible applicants in the barrel! Add names or click '🧪 Add 25 Test Names' first.");
+            _notify("No eligible applicants in the draw pool! Add names or click '🧪 Add 25 Test Names' first.");
             return;
         }
 
@@ -644,8 +651,8 @@ public partial class ContestantDrawViewModel : ObservableObject
                 }
 
                 string currName = eligible[rollingCursor].Name;
-                string prevName = eligible.Count > 1 ? eligible[(rollingCursor + eligible.Count - 1) % eligible.Count].Name : "🥃 BOURBON BARREL";
-                string nextName = eligible.Count > 1 ? eligible[(rollingCursor + 1) % eligible.Count].Name : "🥃 BOURBON BARREL";
+                string prevName = eligible.Count > 1 ? eligible[(rollingCursor + eligible.Count - 1) % eligible.Count].Name : "💼 DEAL OR NO DEAL";
+                string nextName = eligible.Count > 1 ? eligible[(rollingCursor + 1) % eligible.Count].Name : "💼 DEAL OR NO DEAL";
 
                 uint fakeSeed = (uint)RandomNumberGenerator.GetInt32(0x1000, 0xFFFF);
                 string telemetry = $"RNG SEED 0x{fakeSeed:X4}  •  COMPUTING {pct:F0}%  •  CANDIDATE #{rollingCursor + 1}/{eligible.Count}";
@@ -659,7 +666,7 @@ public partial class ContestantDrawViewModel : ObservableObject
                     isSpinning: true,
                     isWinnerSelected: false,
                     displayName: currName,
-                    subtitle: $"Computer evaluating {eligible.Count} {(eligible.Count == 1 ? "player" : "players")} in the Bourbon Barrel...",
+                    subtitle: $"Computer evaluating {eligible.Count} {(eligible.Count == 1 ? "player" : "players")} in the Contestant Draw...",
                     eligibleCount: eligible.Count,
                     prevName: prevName,
                     nextName: nextName,
@@ -697,7 +704,7 @@ public partial class ContestantDrawViewModel : ObservableObject
                 isSpinning: false,
                 isWinnerSelected: true,
                 displayName: winner.Name,
-                subtitle: "COME ON UP TO THE STAGE & PICK YOUR BOURBON BARREL!",
+                subtitle: "COME ON UP TO THE STAGE & PICK YOUR CASE!",
                 eligibleCount: eligible.Count,
                 progressPercent: 100,
                 phaseText: "🏆 CONTESTANT LOCKED IN!",
@@ -772,7 +779,7 @@ public partial class ContestantDrawViewModel : ObservableObject
             HasWinner = false;
         }
         UpdateCounts();
-        _notify($"Removed '{applicant.Name}' from the barrel.");
+        _notify($"Removed '{applicant.Name}' from the draw pool.");
     }
 
     [RelayCommand]
@@ -796,8 +803,8 @@ public partial class ContestantDrawViewModel : ObservableObject
 
         if (Application.Current != null &&
             MessageBox.Show(
-                $"Clear all {Applicants.Count} applicant names from the barrel?",
-                "Deal or No Deal — Clear Contestant Barrel",
+                $"Clear all {Applicants.Count} applicant names from the draw pool?",
+                "Deal or No Deal — Clear Contestant Pool",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
@@ -810,6 +817,6 @@ public partial class ContestantDrawViewModel : ObservableObject
         SelectedWinner = null;
         HasWinner = false;
         UpdateCounts();
-        _notify("Cleared all applicants from the Bourbon Barrel.");
+        _notify("Cleared all applicants from the Contestant Draw.");
     }
 }

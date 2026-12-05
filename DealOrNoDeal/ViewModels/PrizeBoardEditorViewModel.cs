@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 16:06:00 -> Replace Cases wording with Barrels across PrizeBoardEditorViewModel
+// Edited on Dec 4, 2026 @ 23:06:00 -> Use Case / Cases wording across PrizeBoardEditorViewModel
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -56,7 +56,7 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
     private string _scaleTopPrizeInput = "1000";
 
     [ObservableProperty]
-    private string _slotCountSummary = "26 Barrels";
+    private string _slotCountSummary = "26 Cases";
 
     public PrizeBoardEditorViewModel(
         IDealDatabaseService db,
@@ -182,7 +182,7 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
     {
         if (EditableSlots.Count >= 26)
         {
-            _notify("Maximum supported board size is 26 barrels.");
+            _notify("Maximum supported board size is 26 cases.");
             return;
         }
 
@@ -198,7 +198,7 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
     {
         if (EditableSlots.Count <= 6)
         {
-            _notify("Minimum supported board size is 6 barrels.");
+            _notify("Minimum supported board size is 6 cases.");
             return;
         }
 
@@ -268,7 +268,7 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
         long id = _db.SavePreset(preset);
         LoadPresets(id);
         _onPresetsChanged(id);
-        _notify($"Saved prize board '{preset.Name}' ({preset.CaseCount} barrels) to database.");
+        _notify($"Saved prize board '{preset.Name}' ({preset.CaseCount} cases) to database.");
     }
 
     [RelayCommand]
@@ -343,6 +343,6 @@ public partial class PrizeBoardEditorViewModel : ObservableObject
     private void UpdateSlotSummary()
     {
         decimal max = EditableSlots.Count > 0 ? EditableSlots.Max(r => r.Amount) : 0m;
-        SlotCountSummary = $"{EditableSlots.Count} Barrels • Top Prize {CurrencyFormatter.Format(max, EditCurrencySymbol)}";
+        SlotCountSummary = $"{EditableSlots.Count} Cases • Top Prize {CurrencyFormatter.Format(max, EditCurrencySymbol)}";
     }
 }

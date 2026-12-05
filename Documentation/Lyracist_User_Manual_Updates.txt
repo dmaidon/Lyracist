@@ -3375,3 +3375,25 @@ Section: Deal or No Deal & Suite — Website Auto-Updates, 1-Click Silent Upgrad
 
 3. Automated Website Manifest & FTP Staging:
    - Updated Deploy\Build-DealOrNoDeal-Release.ps1 and C:\VB26\Publish\DealOrNoDeal_Publish.iss to read Version and AssemblyVersion from DealOrNoDeal.csproj, compute the installer SHA-256 hash, generate dond-version.json, and automatically stage both files into C:\MaidonWW\downloads and C:\MaidonWW_upload\downloads (keeping C:\MaidonWW_upload_code code-only).
+
+
+================================================================================
+Date: December 4, 2026
+Section: Deal or No Deal — Contestant Draw & Phone QR Portal, Classic Briefcase / Bourbon Barrel Options, Delayed Side-Badge Clearing, Venue Branding & Mulligan's Game ( - ,000)
+================================================================================
+
+[Update Details]
+1. Contestant Draw & Mobile Phone QR Sign-Ups (Contestants Tab + /apply):
+   - Added the Contestants navigation tab where hosts can enter applicant names manually, paste bulk lists, click 'Add 25 Test Names' for instant testing, or start the Phone Sign-Up Server (http://<ip>:8088/apply).
+   - When 'Allow Phone Sign-In' is enabled and the server is running, Audience Monitors and Smart TVs automatically display the Pre-Game Announcement Screen with an integrated scannable QR code, URL pill, 1-2-3 phone login steps, and live player count.
+   - Clicking 'SHUFFLE & DRAW WINNER' runs a randomized 5-10 second 'Computer Thinking' Audience light show with flashing chase bulbs, tumbling stage props, a 3-slot rolling name drum, 8-channel analyzer bars, and live RNG telemetry before locking onto a cryptographically selected winner, followed by 1-click 'Send Winner to Game'.
+
+2. Case Terminology, Selectable Stage Case Visual Styles & Delayed Side-Badge Clearing:
+   - Standardized terminology across all screens, built-in presets, Banker quips, Cheat Sheet export, History/CSV headers, and Help topics to Case / Cases (auto-migrating existing dealornodeal.db built-in preset names on startup).
+   - Added 'Stage Case Visual Style' in Settings: choose between 'Classic Metallic TV Briefcases (Default)' (sleek brushed silver-chrome cases with top carry handle, twin gold latches & gold Contestant Case) and 'Charred-Oak Bourbon Barrels (Pub / Venue Theme)' (with clean text-free barrels on the Welcome Screen).
+   - Delayed Side Dollar-Badge Elimination: When a case is opened, its corresponding dollar badge on the left/right Prize Board stays lit and highlighted during the ~4.1s reveal AND right after returning to the live Game Board, pauses for ~2.4 seconds so the crowd sees it on the ladder, and then clears/dims (holding briefly on the cleared board before any Banker Calling / Proveout / Final Result screen).
+
+3. Venue Branding Suite, .00 Banker Offers & Built-In ,000 Boards:
+   - Added 'Venue Branding' in Settings with a master 'Enable Venue Branding' toggle, Custom Venue Logo Image picker (.png/.jpg/.webp/.bmp/.gif shown on the Welcome Screen, Live Game Board, Winner Screen, Smart TV BrowserCast /board, and Mobile /apply portal), Venue Tagline / Sponsor Line, and 5 Brand Accent Colors (including Irish / Pub Emerald).
+   - Updated Banker AI calculations and formatting so Banker offers compute and display to exact dollars and cents (.00) rather than whole-dollar steps.
+   - Added two built-in ,000 boards: 'Mulligan's Game - 26 cases ( - )' (1, 3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 300, 400, 500, 750, 1000) and 'Venue Jackpot - 26 Cases (.01 - ,000)', auto-seeded into existing SQLite databases on startup.

@@ -1,9 +1,25 @@
+<!-- Edited on Dec 4, 2026 @ 23:33:00 -> Document $00.00 cents Banker offers and "Mulligan's Game - 26 cases ($1 - $1000)" board -->
 # Deal or No Deal — Host Edition: Changelog
 
 All notable changes to `DealOrNoDeal` are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Suite-wide entries (shared code, other apps) live in the repository root `CHANGELOG.md`; DOND changes are mirrored there too.
 
-## [1.0.0] - Unreleased
+## [1.0.1] - Unreleased
+
+### 2026-12-04 — Cases, Delayed Side-Badge Elimination, Briefcase / Barrel Option & Contestant Draw
+
+#### Changed
+
+- **Replaced `"Barrel"` / `"Barrels"` with `"Case"` / `"Cases"`** across all screens, built-in preset names (auto-migrating existing `dealornodeal.db` built-in preset names and default banner text on startup), Banker quips, Cheat Sheet export, History/CSV headers, Contestant Draw, and Help topics.
+- **Delayed side dollar-badge elimination**: opening a case keeps its corresponding left/right dollar badge lit and highlighted (`IsPendingElimination`) during the ~4.1s reveal AND after returning to the live Game Board, pauses for ~2.4 seconds so the audience sees it on the ladder, and then clears/dims the badge (`IsEliminated = true`) — holding briefly on the cleared board before transitioning to Banker Calling / Proveout / Final Result on round-ending cases.
+- **Selectable Stage Case Visual Style (`Settings -> Stage Case Visual Style`)**: defaults to **`💼 Classic Metallic TV Briefcases`** (brushed silver-chrome cases with top carry handle, twin gold latches & gold Contestant Case) while keeping **`🥃 Charred-Oak Bourbon Barrels`** as a selectable option across Host Console, Audience Display, and Smart TV BrowserCast (`/board`).
+
+#### Added
+
+- **Venue Branding (`Settings -> Venue Branding`)**: master `Enable Venue Branding` toggle, custom **Venue Logo** image picker (rendered on Welcome Screen, Live Game Board, Winner Screen, Smart TV BrowserCast `/board`, and Mobile `/apply` portal), **Venue Tagline / Sponsor Line**, and **Venue Brand Accent Color** (*Classic Gold, Irish / Pub Emerald, Electric Blue, Crimson Jackpot, Neon Lounge Purple*). Removed text badges from the Welcome Screen barrels.
+- **`"Mulligan's Game - 26 cases ($1 - $1000)"` built-in board** (`1, 3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 300, 400, 500, 750, 1000`), auto-seeded/migrated into existing SQLite databases on startup, plus **`$00.00` dollar-and-cent Banker offers** (`BankerEngine.RoundForShow` + `CurrencyFormatter.FormatOffer`).
+- **Contestant Draw & Phone QR Sign-Ups (`🎟️ Contestants` + `/apply`)**: manual/bulk applicant entry, **`🧪 Add 25 Test Names`** button, mobile QR sign-up portal (auto-displayed with 1-2-3 login steps on the Pre-Game Announcement screen when Phone Sign-In is active), randomized **5–10s "Computer Thinking"** Audience light show, and 1-click Send Winner to Game.
+- **`$1,000` Venue Jackpot built-in board** (`$0.01` – `$1,000` across 26 cases), auto-seeded into existing SQLite databases on startup.
 
 ### 2026-12-02 — Power-failure recovery
 

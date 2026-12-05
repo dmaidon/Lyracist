@@ -1,4 +1,4 @@
-// Edited on Dec 1, 2026 @ 16:04:00 -> Use Barrel / Barrels wording in Banker quips and messages
+// Edited on Dec 4, 2026 @ 23:32:00 -> Round Banker offers to exact cents ($00.00) instead of coarse whole-dollar steps
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -86,24 +86,13 @@ public static class BankerEngine
     /// <summary>Random Wildcard multiplier in 0.82 .. 1.18. Roll once per round and reuse so previews match the real offer.</summary>
     public static double RollWildcardMultiplier() => 0.82 + (RandomNumberGenerator.GetInt32(0, 37) / 100.0);
 
-    public static decimal RoundForShow(decimal rawAmount, decimal scaleMax)
+    public static decimal RoundForShow(decimal rawAmount, decimal scaleMax = 0m)
     {
+        _ = scaleMax;
         if (rawAmount <= 0m) return 0m;
 
-        decimal step = scaleMax switch
-        {
-            >= 500000m when rawAmount >= 10000m => 1000m,
-            >= 100000m when rawAmount >= 1000m => 500m,
-            >= 10000m when rawAmount >= 500m => 100m,
-            >= 1000m when rawAmount >= 100m => 25m,
-            >= 200m when rawAmount >= 20m => 5m,
-            >= 20m when rawAmount >= 5m => 1m,
-            >= 2m => 0.50m,
-            _ => 0.05m
-        };
-
-        decimal rounded = Math.Round(rawAmount / step, MidpointRounding.AwayFromZero) * step;
-        return Math.Max(step == 0.05m ? 0.01m : Math.Min(rawAmount, step), rounded);
+        decimal rounded = Math.Round(rawAmount, 2, MidpointRounding.AwayFromZero);
+        return Math.Max(0.01m, rounded);
     }
 
     private static string BuildBankerMessage(
@@ -121,18 +110,18 @@ public static class BankerEngine
 
         if (remaining.Count == 2)
         {
-            return "Two barrels left — fifty-fifty odds. Lock in guaranteed money or gamble it all!";
+            return "Two cases left — fifty-fifty odds. Lock in guaranteed money or gamble it all!";
         }
 
         bool topStillAlive = maxRemaining >= boardTopPrize && boardTopPrize > 0;
         if (topStillAlive && round >= 4)
         {
-            return "The grand prize is STILL on the board! I'm putting serious money up to buy your barrel.";
+            return "The grand prize is STILL on the board! I'm putting serious money up to buy your case.";
         }
 
         return personality switch
         {
-            BankerPersonality.Stingy => "You'll have to earn every dollar tonight. Take it or keep opening barrels!",
+            BankerPersonality.Stingy => "You'll have to earn every dollar tonight. Take it or keep opening cases!",
             BankerPersonality.Generous => "I'm feeling generous tonight — walk away a guaranteed winner right now!",
             BankerPersonality.Wildcard => "Feeling lucky? Let's shake things up with a bold offer.",
             _ => topStillAlive

@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 13:08:00 -> Add unit test verifying AllowPhoneSignIn incorporates QR code & login steps into Pre-Game Announcement Banner and WebCast payload
+// Edited on Dec 4, 2026 @ 23:33:00 -> Verify Banker offer $00.00 cents calculation/formatting and "Mulligan's Game - 26 cases ($1 - $1000)" preset name
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -260,7 +260,7 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.True(engine.ContestantCase!.IsOpened);
 
         string cheatSheet = engine.GenerateCaseCheatSheet();
-        Assert.Contains("Barrel # 3", cheatSheet);
+        Assert.Contains("Case # 3", cheatSheet);
     }
 
     [Fact]
@@ -695,7 +695,7 @@ public sealed class DealOrNoDealTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         using var http = new HttpClient();
         string applyHtml = await http.GetStringAsync($"http://127.0.0.1:{testPort}/apply", ct);
-        Assert.Contains("Drop My Name in the Barrel", applyHtml);
+        Assert.Contains("Enter Contestant Draw!", applyHtml);
 
         string infoJson = await http.GetStringAsync($"http://127.0.0.1:{testPort}/api/apply-info", ct);
         Assert.Contains("Kentucky Oak Tavern", infoJson);
@@ -839,7 +839,7 @@ public sealed class DealOrNoDealTests : IDisposable
         audienceVm.UpdateJoinPortalState(showQr: true, sampleUrl, qrImage: null, eligibleCount: 12, qrDataUri: qrDataUri);
         Assert.True(audienceVm.ShowJoinQrCard);
         Assert.False(audienceVm.ShowSymmetricRightBarrel);
-        Assert.Equal("🥃 12 PLAYERS IN THE BARREL", audienceVm.DrawEntriesBadgeText);
+        Assert.Equal("🎟️ 12 PLAYERS ENTERED", audienceVm.DrawEntriesBadgeText);
         Assert.Equal(qrDataUri, audienceVm.ToBroadcastPayload().JoinQrDataUri);
 
         audienceVm.UpdateJoinPortalState(showQr: false, sampleUrl, qrImage: null, eligibleCount: 12, qrDataUri: qrDataUri);
@@ -853,5 +853,179 @@ public sealed class DealOrNoDealTests : IDisposable
         settings.AllowPhoneSignIn = false;
         db.SaveSettings(settings);
         Assert.False(db.LoadSettings().AllowPhoneSignIn);
+    }
+
+    [Fact]
+    public async Task CaseReveal_DelaysSideBadgeEliminationUntilAfterReturningToGameBoard_AndSupportsBriefcaseAndBarrelStyles()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+
+        // 1. Default visual style is ClassicBriefcase (with BourbonBarrel selectable and persisted)
+        Assert.Equal(CaseVisualStyle.ClassicBriefcase, settings.CaseVisualStyle);
+
+        var engine = new DealGameEngine();
+        var audienceVm = new AudienceDisplayViewModel
+        {
+            RevealOpenSoundDelayMs = 15,
+            RevealOverlayHoldMs = 25,
+            BadgeClearDelayMs = 110,
+            PostBadgeClearSceneHoldMs = 30
+        };
+        using var sound = new DealSoundService { IsEnabled = false };
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+
+        Assert.True(hostVm.IsBriefcaseStyle);
+        Assert.False(hostVm.IsBarrelStyle);
+        Assert.True(audienceVm.IsBriefcaseStyle);
+        Assert.False(audienceVm.IsBarrelStyle);
+        Assert.False(audienceVm.ToBroadcastPayload().IsBarrelStyle);
+
+        // Switch to BourbonBarrels via SettingsViewModel and confirm persistence + live propagation
+        var settingsVm = new SettingsViewModel(db, settings, hostVm.ApplySettings, _ => { })
+        {
+            CaseVisualStyleIndex = (int)CaseVisualStyle.BourbonBarrel
+        };
+        settingsVm.SaveSettingsCommand.Execute(null);
+
+        Assert.Equal(CaseVisualStyle.BourbonBarrel, db.LoadSettings().CaseVisualStyle);
+        Assert.True(hostVm.IsBarrelStyle);
+        Assert.False(hostVm.IsBriefcaseStyle);
+        Assert.True(audienceVm.IsBarrelStyle);
+        Assert.True(audienceVm.ToBroadcastPayload().IsBarrelStyle);
+
+        // Switch back to ClassicBriefcase
+        settingsVm.CaseVisualStyleIndex = (int)CaseVisualStyle.ClassicBriefcase;
+        settingsVm.SaveSettingsCommand.Execute(null);
+        Assert.True(hostVm.IsBriefcaseStyle);
+
+        // 2. Start a game and open a case: side dollar badge MUST stay un-eliminated during the reveal AND right after returning to the Game Board!
+        hostVm.StartNewGame();
+        Assert.True(engine.SelectContestantCase(1));
+
+        var targetCase = engine.Cases.First(c => c.CaseNumber == 2);
+        decimal openedAmount = targetCase.Amount;
+        var allSideSlots = audienceVm.LowSlots.Concat(audienceVm.HighSlots).ToList();
+        var matchingSlot = Assert.Single(allSideSlots, s => s.Amount == openedAmount);
+
+        Assert.True(engine.InteractWithCase(2, suspenseMode: false));
+
+        // Immediately during case-opening overlay: overlay is visible, side badge is NOT eliminated yet (it is pending elimination)
+        Assert.True(audienceVm.IsRevealAnimationVisible);
+        Assert.False(matchingSlot.IsEliminated);
+        Assert.True(matchingSlot.IsPendingElimination);
+
+        // Wait for the case-opening overlay to finish and return to the Game Board (before BadgeClearDelayMs elapses)
+        await Task.Delay(65, ct);
+        Assert.False(audienceVm.IsRevealAnimationVisible);
+        Assert.Equal(AudienceSceneMode.GameBoard, audienceVm.EffectiveScene);
+        Assert.False(matchingSlot.IsEliminated);
+        Assert.True(matchingSlot.IsPendingElimination);
+
+        // Wait for the post-return pause (BadgeClearDelayMs) to finish: NOW the side dollar badge clears!
+        await Task.Delay(120, ct);
+        Assert.True(matchingSlot.IsEliminated);
+        Assert.False(matchingSlot.IsPendingElimination);
+    }
+
+    [Fact]
+    public void MulligansGamePreset_AndVenueBrandingOptions_PersistAndSyncAcrossAudienceAndPortal()
+    {
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+
+        // 1. Verify "Mulligan's Game - 26 cases ($1 - $1000)" built-in preset has exact 26 amounts from $1 up to $1,000
+        var presets = db.GetAllPresets();
+        var mulligans = Assert.Single(presets, p => p.Name == "Mulligan's Game - 26 cases ($1 - $1000)");
+        Assert.True(mulligans.IsBuiltIn);
+        Assert.Equal(26, mulligans.CaseCount);
+        Assert.Equal(1000m, mulligans.TopPrize);
+
+        // Verify BankerEngine rounds to exact cents ($00.00) rather than whole-dollar steps and formats with 2 decimals
+        Assert.Equal(147.83m, BankerEngine.RoundForShow(147.834m, 1000m));
+        Assert.Equal("$147.83", CurrencyFormatter.FormatOffer(147.83m));
+        Assert.Equal("$150.00", CurrencyFormatter.FormatOffer(150m));
+
+        decimal[] expectedAmounts =
+        [
+            1m, 3m, 5m, 10m, 15m, 20m, 25m, 30m, 35m, 40m, 45m, 50m, 60m,
+            70m, 80m, 90m, 100m, 125m, 150m, 175m, 200m, 300m, 400m, 500m, 750m, 1000m
+        ];
+        Assert.Equal(expectedAmounts, mulligans.Slots.Select(s => s.Amount).ToArray());
+
+        // 2. Create a valid 1x1 PNG venue logo on disk and configure Venue Branding in SettingsViewModel
+        string logoPath = Path.Combine(_tempDir, "mulligans_logo.png");
+        byte[] onePxPng = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
+        File.WriteAllBytes(logoPath, onePxPng);
+
+        var settings = db.LoadSettings();
+        var engine = new DealGameEngine();
+        var audienceVm = new AudienceDisplayViewModel();
+        using var sound = new DealSoundService { IsEnabled = false };
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+        var drawVm = new ContestantDrawViewModel(
+            db, displayManager: null, audienceVm, sound, settings,
+            () => "$1,000", _ => { }, _ => { }, _ => { });
+
+        var settingsVm = new SettingsViewModel(db, settings, updated =>
+        {
+            hostVm.ApplySettings(updated);
+            drawVm.ApplySettings(updated);
+        }, _ => { })
+        {
+            EnableVenueBranding = true,
+            VenueName = "Mulligan's",
+            VenueTagline = "Thursday $1,000 Night • Cold Drafts",
+            VenueLogoPath = logoPath,
+            VenueBrandColorIndex = 1 // Irish / Pub Emerald (#10B981)
+        };
+        Assert.True(settingsVm.HasVenueLogo);
+        settingsVm.SaveSettingsCommand.Execute(null);
+
+        var reloaded = db.LoadSettings();
+        Assert.True(reloaded.EnableVenueBranding);
+        Assert.Equal("Mulligan's", reloaded.VenueName);
+        Assert.Equal("Thursday $1,000 Night • Cold Drafts", reloaded.VenueTagline);
+        Assert.Equal(logoPath, reloaded.VenueLogoPath);
+        Assert.Equal("#10B981", reloaded.VenueBrandColorHex);
+
+        Assert.True(audienceVm.IsVenueBrandingEnabled);
+        Assert.True(audienceVm.ShowVenueLogo);
+        Assert.True(audienceVm.ShowBoardVenueTagline);
+        Assert.False(audienceVm.ShowBoardDefaultFooter);
+        Assert.Equal("#10B981", audienceVm.VenueBrandAccentHex);
+        Assert.StartsWith("data:image/png;base64,", audienceVm.VenueLogoDataUri, StringComparison.Ordinal);
+
+        var castPayload = audienceVm.ToBroadcastPayload();
+        Assert.Equal("Mulligan's", castPayload.VenueName);
+        Assert.Equal("Thursday $1,000 Night • Cold Drafts", castPayload.VenueTagline);
+        Assert.Equal("#10B981", castPayload.VenueBrandAccentHex);
+        Assert.StartsWith("data:image/png;base64,", castPayload.VenueLogoDataUri, StringComparison.Ordinal);
+
+        var portalInfo = drawVm.BuildPortalInfo();
+        Assert.Equal("Mulligan's", portalInfo.VenueName);
+        Assert.Equal("Thursday $1,000 Night • Cold Drafts", portalInfo.VenueTagline);
+        Assert.Equal("#10B981", portalInfo.VenueBrandColorHex);
+        Assert.StartsWith("data:image/png;base64,", portalInfo.VenueLogoDataUri, StringComparison.Ordinal);
+
+        // 3. Disabling EnableVenueBranding hides venue branding everywhere while keeping saved values intact on disk
+        settingsVm.EnableVenueBranding = false;
+        settingsVm.SaveSettingsCommand.Execute(null);
+
+        Assert.False(audienceVm.IsVenueBrandingEnabled);
+        Assert.False(audienceVm.ShowVenueLogo);
+        Assert.False(audienceVm.ShowPreGameVenueLine);
+        Assert.False(audienceVm.ShowBoardVenueTagline);
+        Assert.True(audienceVm.ShowBoardDefaultFooter);
+        Assert.Equal(string.Empty, audienceVm.VenueName);
+        Assert.Equal(string.Empty, audienceVm.ToBroadcastPayload().VenueLogoDataUri);
+
+        var unbrandedPortal = drawVm.BuildPortalInfo();
+        Assert.Equal(string.Empty, unbrandedPortal.VenueName);
+        Assert.Equal(string.Empty, unbrandedPortal.VenueLogoDataUri);
+        Assert.Equal("Mulligan's", db.LoadSettings().VenueName);
     }
 }

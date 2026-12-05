@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 22:38:00 -> Currency formatting helper and prize slot / briefcase observable models
+// Edited on Dec 4, 2026 @ 23:32:00 -> Add CurrencyFormatter.FormatOffer for $00.00 cents formatting on Banker offers and EV
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -13,6 +13,12 @@ public static class CurrencyFormatter
         {
             return $"{symbol}{amount.ToString("N0", CultureInfo.InvariantCulture)}";
         }
+        return $"{symbol}{amount.ToString("N2", CultureInfo.InvariantCulture)}";
+    }
+
+    public static string FormatOffer(decimal amount, string currencySymbol = "$")
+    {
+        string symbol = string.IsNullOrWhiteSpace(currencySymbol) ? "$" : currencySymbol.Trim();
         return $"{symbol}{amount.ToString("N2", CultureInfo.InvariantCulture)}";
     }
 
@@ -59,6 +65,9 @@ public partial class PrizeSlot : ObservableObject
 
     [ObservableProperty]
     private bool _isEliminated;
+
+    [ObservableProperty]
+    private bool _isPendingElimination;
 
     [ObservableProperty]
     private bool _isJustRevealed;

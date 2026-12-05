@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 12:38:00 -> Add IsSceneDraw property for ContestantDraw TV scene button on GameHostView
+// Edited on Dec 4, 2026 @ 23:33:00 -> Format Banker offers, EV, and CustomOfferInput with $00.00 cents precision
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -118,10 +118,16 @@ public partial class GameHostViewModel : ObservableObject
     private bool _isFinalTwoPhase;
 
     [ObservableProperty]
-    private string _keepCaseButtonText = "Keep Barrel";
+    private bool _isBarrelStyle;
 
     [ObservableProperty]
-    private string _swapCaseButtonText = "Swap Barrel";
+    private bool _isBriefcaseStyle = true;
+
+    [ObservableProperty]
+    private string _keepCaseButtonText = "Keep Case";
+
+    [ObservableProperty]
+    private string _swapCaseButtonText = "Swap Case";
 
     [ObservableProperty]
     private bool _canStartProveout;
@@ -188,6 +194,8 @@ public partial class GameHostViewModel : ObservableObject
         _isSoundEnabled = settings.EnableSoundEffects;
         _soundVolume = settings.SoundVolume;
         _showExpectedValue = settings.ShowExpectedValueToHost;
+        _isBarrelStyle = settings.CaseVisualStyle == CaseVisualStyle.BourbonBarrel;
+        _isBriefcaseStyle = !IsBarrelStyle;
 
         _engine.StateChanged += (_, _) => RefreshFromEngine();
         _engine.CaseOpened += (_, args) => _audienceVm.StartCaseReveal(args, _sound);
@@ -203,6 +211,8 @@ public partial class GameHostViewModel : ObservableObject
         IsSoundEnabled = settings.EnableSoundEffects;
         SoundVolume = settings.SoundVolume;
         ShowExpectedValue = settings.ShowExpectedValueToHost;
+        IsBarrelStyle = settings.CaseVisualStyle == CaseVisualStyle.BourbonBarrel;
+        IsBriefcaseStyle = !IsBarrelStyle;
         _engine.BankerPersonality = settings.BankerPersonality;
         _engine.HostName = settings.HostName;
         _engine.VenueName = settings.VenueName;
@@ -330,7 +340,7 @@ public partial class GameHostViewModel : ObservableObject
             _settings.VenueName,
             _settings.BankerPersonality);
 
-        _notify($"Started new {preset.CaseCount}-barrel game ({preset.Name}). Have contestant pick their barrel!");
+        _notify($"Started new {preset.CaseCount}-case game ({preset.Name}). Have contestant pick their case!");
         AutoSaveIfEnabled();
     }
 
@@ -357,6 +367,7 @@ public partial class GameHostViewModel : ObservableObject
             return;
         }
 
+        _audienceVm.CancelCaseReveal();
         snap.SavedGameId = record.Id;
         ContestantName = snap.ContestantName;
         GameNotes = snap.Notes;
@@ -368,12 +379,13 @@ public partial class GameHostViewModel : ObservableObject
     public void RestoreFromRecoveryCheckpoint(RecoveryCheckpoint checkpoint)
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
+        _audienceVm.CancelCaseReveal();
         ContestantName = checkpoint.Snapshot.ContestantName;
         GameNotes = checkpoint.Snapshot.Notes;
         SelectedSceneOverride = checkpoint.SceneOverride;
         _engine.RestoreFromSnapshot(checkpoint.Snapshot);
         AutoSaveIfEnabled();
-        _notify($"⚡ Restored game right where you left off (Round {_engine.CurrentRound}, {_engine.UnopenedCasesCount}/{_engine.Cases.Count} barrels left).");
+        _notify($"⚡ Restored game right where you left off (Round {_engine.CurrentRound}, {_engine.UnopenedCasesCount}/{_engine.Cases.Count} cases left).");
     }
 
     public void FlushOnCleanExit()
@@ -460,7 +472,7 @@ public partial class GameHostViewModel : ObservableObject
         decimal? overrideAmt = TryParseDecimal(CustomOfferInput);
         if (_engine.PresentBankerOffer(overrideAmt, BankerMessageInput))
         {
-            _notify($"Banker Offer displayed: {CurrencyFormatter.Format(_engine.CurrentBankerOffer ?? 0m, _engine.CurrencySymbol)}");
+            _notify($"Banker Offer displayed: {CurrencyFormatter.FormatOffer(_engine.CurrentBankerOffer ?? 0m, _engine.CurrencySymbol)}");
             AutoSaveIfEnabled();
         }
     }
@@ -470,7 +482,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         decimal current = TryParseDecimal(CustomOfferInput) ?? _engine.SuggestedBankerOffer ?? 0m;
         decimal nudged = BankerEngine.RoundForShow(current * 0.90m, _engine.BoardTopPrize);
-        CustomOfferInput = nudged.ToString(CultureInfo.InvariantCulture);
+        CustomOfferInput = nudged.ToString("F2", CultureInfo.InvariantCulture);
     }
 
     [RelayCommand]
@@ -478,14 +490,14 @@ public partial class GameHostViewModel : ObservableObject
     {
         decimal current = TryParseDecimal(CustomOfferInput) ?? _engine.SuggestedBankerOffer ?? 0m;
         decimal nudged = BankerEngine.RoundForShow(current * 1.10m, _engine.BoardTopPrize);
-        CustomOfferInput = nudged.ToString(CultureInfo.InvariantCulture);
+        CustomOfferInput = nudged.ToString("F2", CultureInfo.InvariantCulture);
     }
 
     [RelayCommand]
     private void MatchExpectedValueOffer()
     {
         decimal evRounded = BankerEngine.RoundForShow(_engine.CurrentExpectedValue, _engine.BoardTopPrize);
-        CustomOfferInput = evRounded.ToString(CultureInfo.InvariantCulture);
+        CustomOfferInput = evRounded.ToString("F2", CultureInfo.InvariantCulture);
     }
 
     [RelayCommand]
@@ -494,7 +506,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.AcceptDeal())
         {
             SaveGameNow();
-            _notify($"DEAL! Contestant won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}! Saved to history.");
+            _notify($"DEAL! Contestant won {CurrencyFormatter.FormatOffer(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}! Saved to history.");
         }
     }
 
@@ -521,7 +533,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.ResolveFinalTwo(swapCase: false))
         {
             SaveGameNow();
-            _notify($"Kept Barrel #{_engine.ContestantCaseNumber}! Won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}!");
+            _notify($"Kept Case #{_engine.ContestantCaseNumber}! Won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}!");
         }
     }
 
@@ -531,7 +543,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.ResolveFinalTwo(swapCase: true))
         {
             SaveGameNow();
-            _notify($"Swapped barrels! Won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}!");
+            _notify($"Swapped cases! Won {CurrencyFormatter.Format(_engine.FinalPayout ?? 0m, _engine.CurrencySymbol)}!");
         }
     }
 
@@ -542,7 +554,7 @@ public partial class GameHostViewModel : ObservableObject
         {
             SelectedSceneOverride = AudienceSceneMode.Auto;
             AutoSaveIfEnabled();
-            _notify("Proveout Mode active — open barrels to see what your offers would have been!");
+            _notify("Proveout Mode active — open cases to see what your offers would have been!");
         }
     }
 
@@ -553,7 +565,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.ShowProveoutOfferNow(overrideAmt, BankerMessageInput))
         {
             AutoSaveIfEnabled();
-            _notify($"Proveout 'What If?' Offer shown: {CurrencyFormatter.Format(_engine.CurrentBankerOffer ?? 0m, _engine.CurrencySymbol)}");
+            _notify($"Proveout 'What If?' Offer shown: {CurrencyFormatter.FormatOffer(_engine.CurrentBankerOffer ?? 0m, _engine.CurrencySymbol)}");
         }
     }
 
@@ -563,7 +575,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.ContinueProveout())
         {
             AutoSaveIfEnabled();
-            _notify($"Continuing Proveout (Round {_engine.CurrentRound}) — open {_engine.CasesRemainingToOpenThisRound} {(_engine.CasesRemainingToOpenThisRound == 1 ? "barrel" : "barrels")}.");
+            _notify($"Continuing Proveout (Round {_engine.CurrentRound}) — open {_engine.CasesRemainingToOpenThisRound} {(_engine.CasesRemainingToOpenThisRound == 1 ? "case" : "cases")}.");
         }
     }
 
@@ -573,7 +585,7 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.RevealContestantCaseNow())
         {
             SaveGameNow();
-            _notify($"Contestant's Barrel #{_engine.ContestantCaseNumber} held {CurrencyFormatter.Format(_engine.ContestantCase?.Amount ?? 0m, _engine.CurrencySymbol)}!");
+            _notify($"Contestant's Case #{_engine.ContestantCaseNumber} held {CurrencyFormatter.Format(_engine.ContestantCase?.Amount ?? 0m, _engine.CurrencySymbol)}!");
         }
     }
 
@@ -586,12 +598,12 @@ public partial class GameHostViewModel : ObservableObject
             {
                 SwapCaseAInput = string.Empty;
                 SwapCaseBInput = string.Empty;
-                _notify($"Swapped Barrel #{a} and Barrel #{b} assignments.");
+                _notify($"Swapped Case #{a} and Case #{b} assignments.");
                 AutoSaveIfEnabled();
             }
             else
             {
-                _notify("Invalid barrel numbers for manual swap.");
+                _notify("Invalid case numbers for manual swap.");
             }
         }
     }
@@ -635,7 +647,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         if (_engine.Cases.Count == 0)
         {
-            _notify("Start a game first to generate a Barrel Packing Cheat Sheet.");
+            _notify("Start a game first to generate a Case Packing Cheat Sheet.");
             return;
         }
 
@@ -643,7 +655,7 @@ public partial class GameHostViewModel : ObservableObject
         try
         {
             Clipboard.SetText(sheet);
-            _notify("Barrel Packing Cheat Sheet copied to clipboard (for stuffing physical barrels/envelopes).");
+            _notify("Case Packing Cheat Sheet copied to clipboard (for stuffing physical cases/envelopes).");
         }
         catch
         {
@@ -730,7 +742,7 @@ public partial class GameHostViewModel : ObservableObject
         CaseGridColumns = _audienceVm.CaseGridColumns;
         IsGameActive = _engine.Phase != GamePhase.Ready;
         IsCaseStaged = _engine.Phase == GamePhase.CaseStaged;
-        StagedCaseLabel = _engine.StagedCaseNumber.HasValue ? $"BARREL #{_engine.StagedCaseNumber}" : string.Empty;
+        StagedCaseLabel = _engine.StagedCaseNumber.HasValue ? $"CASE #{_engine.StagedCaseNumber}" : string.Empty;
         IsBankerCalling = _engine.Phase == GamePhase.BankerCalling;
         IsBankerOfferActive = _engine.Phase == GamePhase.BankerOffer;
         IsFinalTwoPhase = _engine.Phase == GamePhase.FinalTwoDecision;
@@ -751,20 +763,20 @@ public partial class GameHostViewModel : ObservableObject
 
         if (_engine.ContestantCaseNumber.HasValue)
         {
-            KeepCaseButtonText = $"🥃 KEEP BARREL #{_engine.ContestantCaseNumber}";
+            KeepCaseButtonText = $"💼 KEEP CASE #{_engine.ContestantCaseNumber}";
         }
         if (_engine.FinalOtherCase != null)
         {
-            SwapCaseButtonText = $"🔄 SWAP TO BARREL #{_engine.FinalOtherCase.CaseNumber}";
+            SwapCaseButtonText = $"🔄 SWAP TO CASE #{_engine.FinalOtherCase.CaseNumber}";
         }
 
         PhaseBanner = _audienceVm.StatusBanner;
         RoundInfo = _engine.Phase == GamePhase.Ready
             ? "No active game"
-            : $"Round {_engine.CurrentRound} • {_engine.UnopenedCasesCount}/{_engine.Cases.Count} barrels unopened";
+            : $"Round {_engine.CurrentRound} • {_engine.UnopenedCasesCount}/{_engine.Cases.Count} cases unopened";
 
         var remainingAmounts = _engine.Cases.Where(c => !c.IsOpened).Select(c => c.Amount).ToList();
-        ExpectedValueText = CurrencyFormatter.Format(_engine.CurrentExpectedValue, _engine.CurrencySymbol);
+        ExpectedValueText = CurrencyFormatter.FormatOffer(_engine.CurrentExpectedValue, _engine.CurrencySymbol);
         TopRemainingText = remainingAmounts.Count > 0
             ? CurrencyFormatter.Format(remainingAmounts.Max(), _engine.CurrencySymbol)
             : "—";
@@ -783,28 +795,28 @@ public partial class GameHostViewModel : ObservableObject
                 _engine.LastRevealedAmount,
                 _engine.BoardTopPrize,
                 _engine.WildcardMultiplier);
-            SuggestedOfferText = CurrencyFormatter.Format(preview.SuggestedOffer, _engine.CurrencySymbol);
-            CustomOfferInput = preview.SuggestedOffer.ToString(CultureInfo.InvariantCulture);
+            SuggestedOfferText = CurrencyFormatter.FormatOffer(preview.SuggestedOffer, _engine.CurrencySymbol);
+            CustomOfferInput = preview.SuggestedOffer.ToString("F2", CultureInfo.InvariantCulture);
             BankerMessageInput = preview.SuggestedMessage;
         }
         else if (_engine.SuggestedBankerOffer.HasValue)
         {
-            SuggestedOfferText = CurrencyFormatter.Format(_engine.SuggestedBankerOffer.Value, _engine.CurrencySymbol);
+            SuggestedOfferText = CurrencyFormatter.FormatOffer(_engine.SuggestedBankerOffer.Value, _engine.CurrencySymbol);
             if (_engine.Phase is GamePhase.BankerCalling or GamePhase.ProveoutOffer)
             {
-                CustomOfferInput = (_engine.CurrentBankerOffer ?? _engine.SuggestedBankerOffer.Value).ToString(CultureInfo.InvariantCulture);
+                CustomOfferInput = (_engine.CurrentBankerOffer ?? _engine.SuggestedBankerOffer.Value).ToString("F2", CultureInfo.InvariantCulture);
                 BankerMessageInput = _engine.CurrentBankerMessage;
             }
         }
 
         ActiveOfferDisplay = _engine.CurrentBankerOffer.HasValue
-            ? CurrencyFormatter.Format(_engine.CurrentBankerOffer.Value, _engine.CurrencySymbol)
+            ? CurrencyFormatter.FormatOffer(_engine.CurrentBankerOffer.Value, _engine.CurrencySymbol)
             : SuggestedOfferText;
 
         if (IsProveoutActive)
         {
             string dealTaken = _engine.AcceptedDealAmount.HasValue
-                ? CurrencyFormatter.Format(_engine.AcceptedDealAmount.Value, _engine.CurrencySymbol)
+                ? CurrencyFormatter.FormatOffer(_engine.AcceptedDealAmount.Value, _engine.CurrencySymbol)
                 : "—";
             ProveoutBannerSummary = IsProveoutOfferActive
                 ? $"PROVEOUT OFFER SHOWN: {ActiveOfferDisplay}  •  DEAL TAKEN: {dealTaken}"

@@ -1,4 +1,4 @@
-<!-- Edited on Dec 1, 2026 @ 16:04:00 -> Use Barrel # label in saved game detail header -->
+<!-- Edited on Dec 4, 2026 @ 23:10:00 -> Use Case # label in saved game detail header -->
 <UserControl x:Class="DealOrNoDeal.Views.HistoryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -116,7 +116,7 @@
                         <TextBlock FontSize="11.5" Foreground="#9CA3AF" Margin="0,3,0,0">
                             <Run Text="Contestant: " />
                             <Run Text="{Binding SelectedGame.ContestantName, FallbackValue='—'}" Foreground="White" FontWeight="SemiBold" />
-                            <Run Text="  •  Barrel #" />
+                            <Run Text="  •  Case #" />
                             <Run Text="{Binding SelectedGame.ContestantCaseNumber, FallbackValue='—'}" Foreground="#F59E0B" FontWeight="Bold" />
                             <Run Text=" (" />
                             <Run Text="{Binding SelectedGame.ContestantCaseValueFormatted, FallbackValue='—'}" Foreground="#34D399" FontWeight="Bold" />

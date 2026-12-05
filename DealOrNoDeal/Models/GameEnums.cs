@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 12:33:00 -> Add ContestantDraw audience scene mode for live Bourbon Barrel contestant shuffle & phone sign-up display
+// Edited on Dec 4, 2026 @ 23:02:00 -> Add CaseVisualStyle enum (ClassicBriefcase default + BourbonBarrel option)
 namespace DealOrNoDeal.Models;
 
 public enum GamePhase
@@ -49,4 +49,10 @@ public enum PrizeTier
 {
     Low = 0,
     High = 1
+}
+
+public enum CaseVisualStyle
+{
+    ClassicBriefcase = 0,
+    BourbonBarrel = 1
 }

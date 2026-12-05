@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 13:04:00 -> Add AllowPhoneSignIn setting to DealSettings for integrated Pre-Game Announcement QR & phone login instructions
+// Edited on Dec 4, 2026 @ 23:32:00 -> Format BankerOfferRecord and SavedGameRecord offers with $00.00 cents via CurrencyFormatter.FormatOffer
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lyracist.Shared;
@@ -16,9 +16,9 @@ public class BankerOfferRecord
     public string Decision { get; set; } = "Pending";
     public DateTime TimestampUtc { get; set; } = DateTime.UtcNow;
 
-    public string FormattedOffer => CurrencyFormatter.Format(ActualAmount);
-    public string FormattedSuggested => CurrencyFormatter.Format(SuggestedAmount);
-    public string FormattedEv => CurrencyFormatter.Format(ExpectedValue);
+    public string FormattedOffer => CurrencyFormatter.FormatOffer(ActualAmount);
+    public string FormattedSuggested => CurrencyFormatter.FormatOffer(SuggestedAmount);
+    public string FormattedEv => CurrencyFormatter.FormatOffer(ExpectedValue);
 }
 
 public class GameEventEntry
@@ -51,7 +51,11 @@ public class GameSnapshot
     public string CurrencySymbol { get; set; } = "$";
     public string ContestantName { get; set; } = string.Empty;
     public string HostName { get; set; } = "Guest DJ";
+    public bool EnableVenueBranding { get; set; } = true;
     public string VenueName { get; set; } = string.Empty;
+    public string VenueTagline { get; set; } = string.Empty;
+    public string VenueLogoPath { get; set; } = string.Empty;
+    public string VenueBrandColorHex { get; set; } = "#F59E0B";
     public string Notes { get; set; } = string.Empty;
     public GamePhase Phase { get; set; }
     public GameOutcome Outcome { get; set; }
@@ -81,7 +85,11 @@ public class SavedGameRecord
     public string SaveTitle { get; set; } = string.Empty;
     public string ContestantName { get; set; } = string.Empty;
     public string HostName { get; set; } = "Guest DJ";
+    public bool EnableVenueBranding { get; set; } = true;
     public string VenueName { get; set; } = string.Empty;
+    public string VenueTagline { get; set; } = string.Empty;
+    public string VenueLogoPath { get; set; } = string.Empty;
+    public string VenueBrandColorHex { get; set; } = "#F59E0B";
     public long? PresetId { get; set; }
     public string PresetName { get; set; } = string.Empty;
     public string CurrencySymbol { get; set; } = "$";
@@ -107,14 +115,16 @@ public class SavedGameRecord
     {
         GameOutcome.InProgress => "In Progress (Saved)",
         GameOutcome.DealAccepted => "DEAL Accepted",
-        GameOutcome.NoDealKeptCase => "NO DEAL — Kept Barrel",
-        GameOutcome.NoDealSwappedCase => "NO DEAL — Swapped Barrel",
+        GameOutcome.NoDealKeptCase => "NO DEAL — Kept Case",
+        GameOutcome.NoDealSwappedCase => "NO DEAL — Swapped Case",
         GameOutcome.Abandoned => "Abandoned",
         _ => Outcome.ToString()
     };
 
     public string FinalPayoutFormatted => FinalPayout.HasValue
-        ? CurrencyFormatter.Format(FinalPayout.Value, CurrencySymbol)
+        ? (Outcome == GameOutcome.DealAccepted
+            ? CurrencyFormatter.FormatOffer(FinalPayout.Value, CurrencySymbol)
+            : CurrencyFormatter.Format(FinalPayout.Value, CurrencySymbol))
         : "—";
 
     public string ContestantCaseValueFormatted => ContestantCaseValue.HasValue
@@ -122,7 +132,7 @@ public class SavedGameRecord
         : "—";
 
     public string HighestOfferFormatted => HighestBankerOffer.HasValue
-        ? CurrencyFormatter.Format(HighestBankerOffer.Value, CurrencySymbol)
+        ? CurrencyFormatter.FormatOffer(HighestBankerOffer.Value, CurrencySymbol)
         : "—";
 
     public string BeatTheBankerLabel
@@ -173,17 +183,22 @@ public class DealSettings
 {
     public long ActivePresetId { get; set; }
     public string HostName { get; set; } = "Guest DJ";
+    public bool EnableVenueBranding { get; set; } = true;
     public string VenueName { get; set; } = string.Empty;
+    public string VenueTagline { get; set; } = string.Empty;
+    public string VenueLogoPath { get; set; } = string.Empty;
+    public string VenueBrandColorHex { get; set; } = "#F59E0B";
     public string WelcomeTitle { get; set; } = "DEAL OR NO DEAL";
-    public string WelcomeSubtitle { get; set; } = "Pick Your Bourbon Barrel • Beat The Banker";
+    public string WelcomeSubtitle { get; set; } = "Pick Your Case • Beat The Banker";
     public bool ShowPreGameBanner { get; set; } = true;
-    public string PreGameEditionBadge { get; set; } = "🥃 BOURBON BARREL EDITION";
+    public string PreGameEditionBadge { get; set; } = "💼 LIVE GAME SHOW EDITION";
     public string PreGameTopPrizeLabel { get; set; } = "TOP PRIZE";
-    public string PreGamePromoMessage { get; set; } = "Sign up with your host for a chance to crack open a Bourbon Barrel!";
+    public string PreGamePromoMessage { get; set; } = "Sign up with your host for a chance to open a Case & Beat The Banker!";
     public bool ShowPreGameTopPrize { get; set; } = true;
     public bool ShowPreGameHosts { get; set; } = true;
     public bool ShowPreGameVenue { get; set; } = true;
     public bool AllowPhoneSignIn { get; set; } = true;
+    public CaseVisualStyle CaseVisualStyle { get; set; } = CaseVisualStyle.ClassicBriefcase;
     public BankerPersonality BankerPersonality { get; set; } = BankerPersonality.Classic;
     public bool SuspenseRevealMode { get; set; } = false;
     public bool AllowSwapAtFinalTwo { get; set; } = true;
@@ -257,7 +272,7 @@ public partial class ContestantApplicant : ObservableObject
 
     public string StatusBadge => HasWon
         ? "🏆 Drawn"
-        : (IsEligible ? "✅ In Barrel" : "⏸ Paused");
+        : (IsEligible ? "✅ In Pool" : "⏸ Paused");
 
     public string TimeDisplay => CreatedUtc.ToLocalTime().ToString("h:mm tt");
 }
@@ -266,7 +281,11 @@ public sealed class ApplicantPortalInfo
 {
     public bool IsOpen { get; set; } = true;
     public string VenueName { get; set; } = string.Empty;
+    public string VenueTagline { get; set; } = string.Empty;
+    public string VenueLogoDataUri { get; set; } = string.Empty;
+    public string VenueBrandColorHex { get; set; } = "#F59E0B";
     public string HostName { get; set; } = string.Empty;
+    public string EditionBadge { get; set; } = "💼 LIVE GAME SHOW EDITION";
     public string TopPrize { get; set; } = "$1,000,000";
     public int ApplicantCount { get; set; }
 }

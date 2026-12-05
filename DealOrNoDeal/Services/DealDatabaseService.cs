@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 12:33:00 -> Add ContestantApplicants SQLite table and CRUD methods for host/phone contestant sign-ups
+// Edited on Dec 4, 2026 @ 23:32:00 -> Migrate "Mulligan's Game" built-in preset name to "Mulligan's Game - 26 cases ($1 - $1000)" on existing databases
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -192,14 +192,18 @@ public sealed class DealDatabaseService : IDealDatabaseService
         }
         else
         {
-            // Keep built-in preset names/descriptions aligned with Bourbon Barrel terminology on existing databases
+            // Keep built-in preset names/descriptions aligned with Case / Cases terminology on existing databases
             using var migCmd = conn.CreateCommand();
             migCmd.CommandText = @"
                 UPDATE PrizeBoardPresets
-                SET Name = REPLACE(REPLACE(Name, '-Case ', '-Barrel '), ' Cases ', ' Barrels '),
-                    Description = REPLACE(Description, '-case ', '-barrel ')
+                SET Name = REPLACE(REPLACE(Name, '-Barrel ', '-Case '), ' Barrels ', ' Cases '),
+                    Description = REPLACE(Description, '-barrel ', '-case ')
                 WHERE IsBuiltIn = 1
-                  AND (Name LIKE '%Case%' OR Description LIKE '%-case %');";
+                  AND (Name LIKE '%Barrel%' OR Description LIKE '%-barrel %');
+
+                UPDATE PrizeBoardPresets
+                SET Name = 'Mulligan''s Game - 26 cases ($1 - $1000)'
+                WHERE IsBuiltIn = 1 AND Name = 'Mulligan''s Game';";
             migCmd.ExecuteNonQuery();
 
             // Non-destructively insert any newly introduced built-in presets on existing databases
@@ -625,7 +629,7 @@ public sealed class DealDatabaseService : IDealDatabaseService
     public string ExportHistoryToCsv(IEnumerable<SavedGameRecord> records)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Id,Date,SaveTitle,Contestant,Host,Venue,Preset,Barrels,Outcome,ContestantBarrel,ContestantBarrelValue,FinalPayout,HighestOffer,RoundsPlayed,Notes");
+        sb.AppendLine("Id,Date,SaveTitle,Contestant,Host,Venue,Preset,Cases,Outcome,ContestantCase,ContestantCaseValue,FinalPayout,HighestOffer,RoundsPlayed,Notes");
 
         static string Csv(string? value)
         {
@@ -672,9 +676,19 @@ public sealed class DealDatabaseService : IDealDatabaseService
                 {
                     if (string.IsNullOrWhiteSpace(loaded.HostName)) loaded.HostName = "Guest DJ";
                     if (loaded.WebCastPort is < 1024 or > 65535) loaded.WebCastPort = 8088;
-                    if (string.Equals(loaded.WelcomeSubtitle, "Pick Your Briefcase • Beat The Banker", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(loaded.WelcomeSubtitle, "Pick Your Bourbon Barrel • Beat The Banker", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(loaded.WelcomeSubtitle, "Pick Your Briefcase • Beat The Banker", StringComparison.OrdinalIgnoreCase))
                     {
-                        loaded.WelcomeSubtitle = "Pick Your Bourbon Barrel • Beat The Banker";
+                        loaded.WelcomeSubtitle = "Pick Your Case • Beat The Banker";
+                    }
+                    if (string.Equals(loaded.PreGameEditionBadge, "🥃 BOURBON BARREL EDITION", StringComparison.OrdinalIgnoreCase) &&
+                        loaded.CaseVisualStyle == CaseVisualStyle.ClassicBriefcase)
+                    {
+                        loaded.PreGameEditionBadge = "💼 LIVE GAME SHOW EDITION";
+                    }
+                    if (string.Equals(loaded.PreGamePromoMessage, "Sign up with your host for a chance to crack open a Bourbon Barrel!", StringComparison.OrdinalIgnoreCase))
+                    {
+                        loaded.PreGamePromoMessage = "Sign up with your host for a chance to open a Case & Beat The Banker!";
                     }
                     loaded.SelectedMonitorDeviceNames ??= [];
                     return loaded;
