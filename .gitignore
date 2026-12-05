@@ -430,3 +430,9 @@ Shaders/*
 !Shaders/Neon Tunnel.glsl
 !Shaders/Plasma Waves.glsl
 !Shaders/Star Warp.glsl
+
+# Deal or No Deal user-supplied audio files (kept locally, never distributed on GitHub; developers supply their own)
+DealOrNoDeal/Assets/*.mp3
+DealOrNoDeal/Assets/*.wav
+DealOrNoDeal/Sounds/
+Sounds/

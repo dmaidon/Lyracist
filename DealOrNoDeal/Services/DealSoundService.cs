@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:40:00 -> Wire all 8 PowerPoint show audio cues (opening_theme, choose_case, game_bgm, open_case, banker_ring, accept_offer, deal_yes, no_deal) + live BGM bed control
+// Edited on Dec 5, 2026 @ 13:52:00 -> Support optional external Sounds/ folder, optional local Assets/*.mp3|*.wav, and synthesized fallbacks when developer audio files are absent
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
 using DealOrNoDeal.Models;
+using Lyracist.Shared;
 
 namespace DealOrNoDeal.Services;
 
@@ -44,6 +45,7 @@ public sealed class DealSoundService : IDealSoundService
     private static readonly ConcurrentDictionary<string, byte[]> BundledAssetCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _cachedFiles = new();
     private readonly string _cacheDir = Path.Combine(Path.GetTempPath(), $"DealOrNoDeal_sfx_{Environment.ProcessId}");
+    private readonly string? _customSoundsDir;
     private readonly List<MediaPlayer> _activeOneShots = [];
     private MediaPlayer? _cuePlayer;
     private string? _activeCueKey;
@@ -56,6 +58,11 @@ public sealed class DealSoundService : IDealSoundService
     private bool _isEnabled = true;
     private bool _isBgmEnabled = true;
     private double _volume = 0.85;
+
+    public DealSoundService(string? customSoundsDir = null)
+    {
+        _customSoundsDir = customSoundsDir;
+    }
 
     public bool IsEnabled
     {
@@ -117,9 +124,9 @@ public sealed class DealSoundService : IDealSoundService
         PlayAsync(() => GenerateToneSequence([(660.0, 55, 0.30), (880.0, 80, 0.32)]));
     }
 
-    public void PlayCaseLatch() => PlayBundledMp3(
-        "assets/open_case.mp3",
-        "OpenCaseMp3",
+    public void PlayCaseLatch() => PlayOptionalAudio(
+        "open_case",
+        "OpenCaseCue",
         GenerateCaseLatch);
 
     public void PlaySuspenseDrumroll() => PlayAsync(GenerateDrumroll);
@@ -130,18 +137,18 @@ public sealed class DealSoundService : IDealSoundService
         (783.99, 150, 0.34)
     ]));
 
-    public void PlayHighReveal() => PlayBundledMp3(
-        "assets/groan.mp3",
-        "GroanMp3",
+    public void PlayHighReveal() => PlayOptionalAudio(
+        "groan",
+        "GroanCue",
         () => GenerateToneSequence([
             (220.0, 150, 0.38),
             (185.0, 170, 0.38),
             (146.83, 280, 0.40)
         ]));
 
-    public void PlayTopPrizeEliminated() => PlayBundledMp3(
-        "assets/groan.mp3",
-        "GroanMp3",
+    public void PlayTopPrizeEliminated() => PlayOptionalAudio(
+        "groan",
+        "GroanCue",
         () => GenerateToneSequence([
             (293.66, 140, 0.40),
             (261.63, 140, 0.40),
@@ -150,13 +157,13 @@ public sealed class DealSoundService : IDealSoundService
         ]));
 
     public void PlayBankerRing() => PlayExclusiveCue(
-        "assets/banker_ring.mp3",
-        "BankerRingMp3",
+        "banker_ring",
+        "BankerRingCue",
         pauseBgm: true,
         stopBgm: false,
         fallbackWavFactory: GeneratePhoneRing);
 
-    public void StopBankerRing() => StopExclusiveCue("BankerRingMp3");
+    public void StopBankerRing() => StopExclusiveCue("BankerRingCue");
 
     public void PlayOfferReveal()
     {
@@ -171,9 +178,9 @@ public sealed class DealSoundService : IDealSoundService
 
     public void PlayDealAccepted()
     {
-        PlayBundledMp3(
-            "assets/deal_yes.mp3",
-            "DealYesMp3",
+        PlayOptionalAudio(
+            "deal_yes",
+            "DealYesCue",
             () => GenerateToneSequence([
                 (523.25, 95, 0.36),
                 (659.25, 95, 0.36),
@@ -183,16 +190,24 @@ public sealed class DealSoundService : IDealSoundService
                 (1046.50, 320, 0.42)
             ]));
 
-        PlayExclusiveCue(
-            "assets/accept_offer.mp3",
-            "AcceptOfferMp3",
-            pauseBgm: false,
-            stopBgm: true);
+        // Only layer accept_offer celebration music if user supplied accept_offer (.mp3/.wav)
+        if (HasCustomAudio("accept_offer"))
+        {
+            PlayExclusiveCue(
+                "accept_offer",
+                "AcceptOfferCue",
+                pauseBgm: false,
+                stopBgm: true);
+        }
+        else
+        {
+            DispatchUi(CloseBgmPlayerOnUi);
+        }
     }
 
-    public void PlayNoDeal() => PlayBundledMp3(
-        "assets/no_deal.mp3",
-        "NoDealMp3",
+    public void PlayNoDeal() => PlayOptionalAudio(
+        "no_deal",
+        "NoDealCue",
         () => GenerateToneSequence([
             (196.00, 90, 0.40),
             (261.63, 110, 0.40),
@@ -200,8 +215,8 @@ public sealed class DealSoundService : IDealSoundService
         ]));
 
     public void PlayGrandWinner() => PlayExclusiveCue(
-        "assets/accept_offer.mp3",
-        "AcceptOfferMp3",
+        "accept_offer",
+        "AcceptOfferCue",
         pauseBgm: false,
         stopBgm: true,
         fallbackWavFactory: () => GenerateToneSequence([
@@ -215,20 +230,31 @@ public sealed class DealSoundService : IDealSoundService
         ]));
 
     public void PlayOpeningIntro() => PlayExclusiveCue(
-        "assets/opening_theme.mp3",
-        "OpeningThemeMp3",
+        "opening_theme",
+        "OpeningThemeCue",
         pauseBgm: false,
-        stopBgm: true);
+        stopBgm: true,
+        fallbackWavFactory: () => GenerateToneSequence([
+            (392.00, 140, 0.36),
+            (523.25, 140, 0.38),
+            (659.25, 160, 0.40),
+            (783.99, 340, 0.44)
+        ]));
 
-    public void StopOpeningIntro() => StopExclusiveCue("OpeningThemeMp3");
+    public void StopOpeningIntro() => StopExclusiveCue("OpeningThemeCue");
 
     public void PlayChooseCase() => PlayExclusiveCue(
-        "assets/choose_case.mp3",
-        "ChooseCaseMp3",
+        "choose_case",
+        "ChooseCaseCue",
         pauseBgm: true,
-        stopBgm: false);
+        stopBgm: false,
+        fallbackWavFactory: () => GenerateToneSequence([
+            (440.00, 110, 0.34),
+            (554.37, 110, 0.36),
+            (659.25, 220, 0.38)
+        ]));
 
-    public void StopChooseCase() => StopExclusiveCue("ChooseCaseMp3");
+    public void StopChooseCase() => StopExclusiveCue("ChooseCaseCue");
 
     public void SyncGameAudioState(GamePhase phase, AudienceSceneMode effectiveScene, bool isOpeningIntroVisible)
     {
@@ -254,6 +280,94 @@ public sealed class DealSoundService : IDealSoundService
             CloseBgmPlayerOnUi();
             CloseAllOneShotsOnUi();
         });
+    }
+
+    /// <summary>
+    /// Resolves an external audio file (<c>.mp3</c> or <c>.wav</c>) from the configured custom directory,
+    /// <c>&lt;AppBase&gt;\Sounds</c>, or <c>&lt;StartupPath&gt;\Sounds</c> when supplied by the developer/host.
+    /// </summary>
+    public string? ResolveExternalAudioPath(string cueBaseName)
+    {
+        if (string.IsNullOrWhiteSpace(cueBaseName)) return null;
+
+        string[] dirs =
+        [
+            _customSoundsDir ?? string.Empty,
+            Path.Combine(AppContext.BaseDirectory, "Sounds"),
+            Path.Combine(Globals.StartupPath, "Sounds")
+        ];
+
+        string[] exts = [".mp3", ".wav"];
+        foreach (string dir in dirs)
+        {
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) continue;
+            foreach (string ext in exts)
+            {
+                string candidate = Path.Combine(dir, cueBaseName + ext);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public bool HasCustomAudio(string cueBaseName)
+    {
+        if (ResolveExternalAudioPath(cueBaseName) != null) return true;
+        return ReadBundledAsset($"assets/{cueBaseName}.mp3") != null
+            || ReadBundledAsset($"assets/{cueBaseName}.wav") != null;
+    }
+
+    private string? ResolveOrCachePlayableFile(string cueBaseName, string cacheKey, Func<byte[]>? fallbackWavFactory)
+    {
+        // 1. External Sounds/ folder (.mp3 or .wav) takes top priority so hosts/developers can drop files in without rebuilding
+        string? external = ResolveExternalAudioPath(cueBaseName);
+        if (!string.IsNullOrWhiteSpace(external))
+        {
+            return external;
+        }
+
+        // 2. Optional embedded Assets/<cueBaseName>.mp3 or .wav (present when developer built with local Assets)
+        byte[]? mp3Bytes = ReadBundledAsset($"assets/{cueBaseName}.mp3");
+        if (mp3Bytes is { Length: > 0 })
+        {
+            return _cachedFiles.GetOrAdd(cacheKey + "_mp3", _ =>
+            {
+                Directory.CreateDirectory(_cacheDir);
+                string file = Path.Combine(_cacheDir, cueBaseName + ".mp3");
+                File.WriteAllBytes(file, mp3Bytes);
+                return file;
+            });
+        }
+
+        byte[]? wavBytes = ReadBundledAsset($"assets/{cueBaseName}.wav");
+        if (wavBytes is { Length: > 0 })
+        {
+            return _cachedFiles.GetOrAdd(cacheKey + "_wav", _ =>
+            {
+                Directory.CreateDirectory(_cacheDir);
+                string file = Path.Combine(_cacheDir, cueBaseName + ".wav");
+                File.WriteAllBytes(file, wavBytes);
+                return file;
+            });
+        }
+
+        // 3. Built-in synthesized WAV fallback when no audio files are supplied
+        if (fallbackWavFactory != null)
+        {
+            return _cachedFiles.GetOrAdd(cacheKey + "_synth", _ =>
+            {
+                Directory.CreateDirectory(_cacheDir);
+                string file = Path.Combine(_cacheDir, cacheKey + "_synth.wav");
+                File.WriteAllBytes(file, fallbackWavFactory());
+                return file;
+            });
+        }
+
+        return null;
     }
 
     private void ApplyBgmStateOnUi()
@@ -298,22 +412,13 @@ public sealed class DealSoundService : IDealSoundService
         {
             try
             {
-                byte[]? mp3Bytes = ReadBundledAsset("assets/game_bgm.mp3");
-                if (mp3Bytes is not { Length: > 0 }) return;
-
-                string path = _cachedFiles.GetOrAdd("GameBgmMp3", _ =>
-                {
-                    Directory.CreateDirectory(_cacheDir);
-                    string file = Path.Combine(_cacheDir, "game_bgm.mp3");
-                    File.WriteAllBytes(file, mp3Bytes);
-                    return file;
-                });
+                string? path = ResolveOrCachePlayableFile("game_bgm", "GameBgmCue", fallbackWavFactory: null);
+                if (string.IsNullOrWhiteSpace(path)) return;
 
                 DispatchUi(() =>
                 {
                     if (_disposed || _bgmPlayer != null) return;
 
-                    // Re-check state after async disk cache write
                     bool stillShouldPlay = _isEnabled
                         && _isBgmEnabled
                         && _volume > 0.001
@@ -355,7 +460,7 @@ public sealed class DealSoundService : IDealSoundService
     }
 
     private void PlayExclusiveCue(
-        string resourceKey,
+        string cueBaseName,
         string cacheKey,
         bool pauseBgm,
         bool stopBgm,
@@ -371,23 +476,8 @@ public sealed class DealSoundService : IDealSoundService
         {
             try
             {
-                byte[]? mp3Bytes = ReadBundledAsset(resourceKey);
-                if ((mp3Bytes == null || mp3Bytes.Length == 0) && fallbackWavFactory == null) return;
-
-                string path = _cachedFiles.GetOrAdd(cacheKey, key =>
-                {
-                    Directory.CreateDirectory(_cacheDir);
-                    if (mp3Bytes is { Length: > 0 })
-                    {
-                        string mp3File = Path.Combine(_cacheDir, key + ".mp3");
-                        File.WriteAllBytes(mp3File, mp3Bytes);
-                        return mp3File;
-                    }
-
-                    string wavFile = Path.Combine(_cacheDir, key + ".wav");
-                    File.WriteAllBytes(wavFile, fallbackWavFactory!());
-                    return wavFile;
-                });
+                string? path = ResolveOrCachePlayableFile(cueBaseName, cacheKey, fallbackWavFactory);
+                if (string.IsNullOrWhiteSpace(path)) return;
 
                 dispatcher.BeginInvoke(() =>
                 {
@@ -533,7 +623,7 @@ public sealed class DealSoundService : IDealSoundService
         return null;
     }
 
-    private void PlayBundledMp3(string resourceKey, string cacheKey, Func<byte[]> fallbackWavFactory)
+    private void PlayOptionalAudio(string cueBaseName, string cacheKey, Func<byte[]> fallbackWavFactory)
     {
         if (!_isEnabled || _disposed || _volume <= 0.001) return;
 
@@ -545,21 +635,8 @@ public sealed class DealSoundService : IDealSoundService
         {
             try
             {
-                byte[]? mp3Bytes = ReadBundledAsset(resourceKey);
-                string path = _cachedFiles.GetOrAdd(cacheKey, key =>
-                {
-                    Directory.CreateDirectory(_cacheDir);
-                    if (mp3Bytes is { Length: > 0 })
-                    {
-                        string mp3File = Path.Combine(_cacheDir, key + ".mp3");
-                        File.WriteAllBytes(mp3File, mp3Bytes);
-                        return mp3File;
-                    }
-
-                    string wavFile = Path.Combine(_cacheDir, key + ".wav");
-                    File.WriteAllBytes(wavFile, fallbackWavFactory());
-                    return wavFile;
-                });
+                string? path = ResolveOrCachePlayableFile(cueBaseName, cacheKey, fallbackWavFactory);
+                if (string.IsNullOrWhiteSpace(path)) return;
 
                 dispatcher.BeginInvoke(() =>
                 {

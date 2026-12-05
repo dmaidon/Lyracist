@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:45:00 -> Verify all 9 bundled Deal or No Deal MP3 audio resources, BGM setting persistence, and DJ Soundboard commands
+// Edited on Dec 5, 2026 @ 13:53:00 -> Make show audio tests independent of git-ignored MP3 files while verifying external Sounds/ lookup and BGM controls
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1282,10 +1282,6 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.True(logoBytes.Length > 10_000);
         server.Stop();
 
-        byte[]? groanBytes = DealSoundService.ReadBundledAsset("assets/groan.mp3");
-        Assert.NotNull(groanBytes);
-        Assert.True(groanBytes!.Length > 50_000);
-
         // 3. Host clicks Release Opening Screen -> immediately transitions to Live Game Board
         hostVm.ReleaseOpeningScreenCommand.Execute(null);
         Assert.False(audienceVm.IsOpeningIntroVisible);
@@ -1369,60 +1365,58 @@ public sealed class DealOrNoDealTests : IDisposable
     }
 
     [Fact]
-    public void BundledShowAudioSuite_EmbedsAllNineTracks_PersistsBgmSetting_AndExecutesSoundboardCommands()
+    public void OptionalShowAudioSuite_SupportsExternalSoundsFolder_SynthesizedFallback_AndPersistsBgmSetting()
     {
-        string[] requiredAssets =
-        [
-            "assets/opening_theme.mp3",
-            "assets/choose_case.mp3",
-            "assets/game_bgm.mp3",
-            "assets/open_case.mp3",
-            "assets/banker_ring.mp3",
-            "assets/accept_offer.mp3",
-            "assets/deal_yes.mp3",
-            "assets/no_deal.mp3",
-            "assets/groan.mp3"
-        ];
-
-        foreach (string asset in requiredAssets)
+        string tempSoundsDir = Path.Combine(Path.GetTempPath(), $"dond_sounds_test_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempSoundsDir);
+        try
         {
-            byte[]? bytes = DealSoundService.ReadBundledAsset(asset);
-            Assert.NotNull(bytes);
-            Assert.True(bytes!.Length > 20_000, $"Expected bundled asset '{asset}' to be >20 KB, got {bytes.Length} bytes.");
+            string fakeMp3 = Path.Combine(tempSoundsDir, "custom_test_cue.mp3");
+            string fakeWav = Path.Combine(tempSoundsDir, "custom_wav_cue.wav");
+            File.WriteAllBytes(fakeMp3, [0x49, 0x44, 0x33]);
+            File.WriteAllBytes(fakeWav, [0x52, 0x49, 0x46, 0x46]);
+
+            using var sound = new DealSoundService(tempSoundsDir) { IsEnabled = false };
+            Assert.Equal(fakeMp3, sound.ResolveExternalAudioPath("custom_test_cue"));
+            Assert.Equal(fakeWav, sound.ResolveExternalAudioPath("custom_wav_cue"));
+            Assert.True(sound.HasCustomAudio("custom_test_cue"));
+            Assert.True(sound.HasCustomAudio("custom_wav_cue"));
+            Assert.Null(sound.ResolveExternalAudioPath("nonexistent_cue_xyz"));
+            Assert.False(sound.HasCustomAudio("nonexistent_cue_xyz"));
+
+            var db = new DealDatabaseService(_dbPath);
+            db.Initialize();
+            var settings = db.LoadSettings();
+            Assert.True(settings.EnableBackgroundMusic);
+
+            var engine = new DealGameEngine(sound);
+            var audienceVm = new AudienceDisplayViewModel();
+            var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+
+            Assert.True(hostVm.IsBgmEnabled);
+            Assert.True(sound.IsBgmEnabled);
+
+            hostVm.IsBgmEnabled = false;
+            Assert.False(sound.IsBgmEnabled);
+            Assert.False(db.LoadSettings().EnableBackgroundMusic);
+
+            hostVm.IsBgmEnabled = true;
+            Assert.True(sound.IsBgmEnabled);
+            Assert.True(db.LoadSettings().EnableBackgroundMusic);
+
+            // Execute all DJ Soundboard commands safely (works both with local audio files and with synthesized fallbacks)
+            hostVm.SfxChooseCaseCommand.Execute(null);
+            hostVm.SfxPhoneRingCommand.Execute(null);
+            hostVm.SfxDrumrollCommand.Execute(null);
+            hostVm.SfxGroanCommand.Execute(null);
+            hostVm.SfxDealCommand.Execute(null);
+            hostVm.SfxNoDealCommand.Execute(null);
+            hostVm.SfxFanfareCommand.Execute(null);
+            hostVm.SfxStopAllCommand.Execute(null);
         }
-
-        // Full 30s opening theme should be >400 KB (replacing the earlier 82 KB clip)
-        Assert.True(DealSoundService.ReadBundledAsset("assets/opening_theme.mp3")!.Length > 400_000);
-
-        var db = new DealDatabaseService(_dbPath);
-        db.Initialize();
-        var settings = db.LoadSettings();
-        Assert.True(settings.EnableBackgroundMusic);
-
-        using var sound = new DealSoundService { IsEnabled = false };
-        var engine = new DealGameEngine(sound);
-        var audienceVm = new AudienceDisplayViewModel();
-        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
-
-        Assert.True(hostVm.IsBgmEnabled);
-        Assert.True(sound.IsBgmEnabled);
-
-        hostVm.IsBgmEnabled = false;
-        Assert.False(sound.IsBgmEnabled);
-        Assert.False(db.LoadSettings().EnableBackgroundMusic);
-
-        hostVm.IsBgmEnabled = true;
-        Assert.True(sound.IsBgmEnabled);
-        Assert.True(db.LoadSettings().EnableBackgroundMusic);
-
-        // Execute all DJ Soundboard commands safely
-        hostVm.SfxChooseCaseCommand.Execute(null);
-        hostVm.SfxPhoneRingCommand.Execute(null);
-        hostVm.SfxDrumrollCommand.Execute(null);
-        hostVm.SfxGroanCommand.Execute(null);
-        hostVm.SfxDealCommand.Execute(null);
-        hostVm.SfxNoDealCommand.Execute(null);
-        hostVm.SfxFanfareCommand.Execute(null);
-        hostVm.SfxStopAllCommand.Execute(null);
+        finally
+        {
+            try { if (Directory.Exists(tempSoundsDir)) Directory.Delete(tempSoundsDir, recursive: true); } catch { }
+        }
     }
 }

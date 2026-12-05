@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 13:38:00 -> Bundle all 8 authentic Deal or No Deal show audio MP3 resources -->
+<!-- Edited on Dec 5, 2026 @ 13:50:00 -> Use optional wildcard globs for local user-supplied Assets/*.mp3 and *.wav files (not distributed in Git) -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -56,15 +56,9 @@
     <Resource Include="Assets\dond.ico" />
     <Resource Include="Assets\opening_bg.jpg" />
     <Resource Include="Assets\opening_logo.png" />
-    <Resource Include="Assets\opening_theme.mp3" />
-    <Resource Include="Assets\choose_case.mp3" />
-    <Resource Include="Assets\game_bgm.mp3" />
-    <Resource Include="Assets\open_case.mp3" />
-    <Resource Include="Assets\banker_ring.mp3" />
-    <Resource Include="Assets\accept_offer.mp3" />
-    <Resource Include="Assets\deal_yes.mp3" />
-    <Resource Include="Assets\no_deal.mp3" />
-    <Resource Include="Assets\groan.mp3" />
+    <!-- Optional developer-supplied audio files (git-ignored; synthesized tones are used when absent) -->
+    <Resource Include="Assets\*.mp3" />
+    <Resource Include="Assets\*.wav" />
     <Content Include="Assets\dond.ico" />
     <None Include="Assets\dond_128.png">
       <Pack>True</Pack>
