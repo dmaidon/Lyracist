@@ -1,4 +1,4 @@
-// Edited on Dec 6, 2026 @ 09:54:00 -> Sync DramaticProveoutOffers setting into DealGameEngine live and on StartNewGame
+// Edited on Dec 7, 2026 @ 12:00:00 -> Keep Proveout preview boosted, protect finished games from name edits, restore before setting fields
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -328,6 +328,9 @@ public partial class GameHostViewModel : ObservableObject
 
     partial void OnContestantNameChanged(string value)
     {
+        // Once a game has a result, the name box belongs to the next player
+        if (_engine.Outcome != GameOutcome.InProgress) return;
+
         _engine.ContestantName = NameFormatting.ProperCase(value?.Trim() ?? string.Empty);
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
         _recovery?.SaveCheckpoint(_engine, SelectedSceneOverride, isCleanExit: false);
@@ -416,10 +419,11 @@ public partial class GameHostViewModel : ObservableObject
         _audienceVm.CancelCaseReveal();
         _audienceVm.CancelOpeningIntro(_sound);
         snap.SavedGameId = record.Id;
-        ContestantName = snap.ContestantName;
-        GameNotes = snap.Notes;
         SelectedSceneOverride = AudienceSceneMode.Auto;
         _engine.RestoreFromSnapshot(snap);
+        // Set the boxes after the restore so they can't write onto the game being replaced
+        ContestantName = snap.ContestantName;
+        GameNotes = snap.Notes;
         _notify($"Loaded game '{record.SaveTitle}' ({record.OutcomeLabel}).");
     }
 
@@ -428,10 +432,10 @@ public partial class GameHostViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(checkpoint);
         _audienceVm.CancelCaseReveal();
         _audienceVm.CancelOpeningIntro(_sound);
-        ContestantName = checkpoint.Snapshot.ContestantName;
-        GameNotes = checkpoint.Snapshot.Notes;
         SelectedSceneOverride = checkpoint.SceneOverride;
         _engine.RestoreFromSnapshot(checkpoint.Snapshot);
+        ContestantName = checkpoint.Snapshot.ContestantName;
+        GameNotes = checkpoint.Snapshot.Notes;
         AutoSaveIfEnabled();
         _notify($"⚡ Restored game right where you left off (Round {_engine.CurrentRound}, {_engine.UnopenedCasesCount}/{_engine.Cases.Count} cases left).");
     }
@@ -508,7 +512,7 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void SkipRevealAnimation()
     {
-        _audienceVm.CancelCaseReveal();
+        _audienceVm.SkipCaseReveal(_sound);
     }
 
     [RelayCommand]
@@ -719,8 +723,14 @@ public partial class GameHostViewModel : ObservableObject
     private void UndoLastAction()
     {
         _audienceVm.CancelCaseReveal();
+        bool wasFinished = _engine.Outcome != GameOutcome.InProgress;
         if (_engine.Undo())
         {
+            // Reopening a finished game: drop any next-player name typed in the meantime
+            if (wasFinished && _engine.Outcome == GameOutcome.InProgress)
+            {
+                ContestantName = _engine.ContestantName;
+            }
             _notify("Undid last action.");
             // Keep an already-saved record in step so an undone finish isn't left as "completed"
             if (_settings.AutoSaveInProgress || _engine.SavedGameId.HasValue)
@@ -740,7 +750,7 @@ public partial class GameHostViewModel : ObservableObject
         }
 
         NormalizeContestantName();
-        _engine.ContestantName = ContestantName;
+        if (_engine.Outcome == GameOutcome.InProgress) _engine.ContestantName = ContestantName;
         _engine.Notes = GameNotes;
         var record = _engine.BuildSavedGameRecord();
         long id = _db.SaveGame(record);
@@ -911,15 +921,7 @@ public partial class GameHostViewModel : ObservableObject
         // Always keep live Banker suggestion fresh for DJ reference (including Proveout!)
         if (remainingAmounts.Count > 0 && _engine.Phase is GamePhase.OpenCases or GamePhase.SelectContestantCase or GamePhase.CaseStaged or GamePhase.Proveout)
         {
-            var preview = BankerEngine.CalculateOffer(
-                remainingAmounts,
-                _engine.Cases.Count,
-                Math.Max(1, _engine.CurrentRound),
-                _engine.BankerPersonality,
-                _engine.LastRevealedAmount,
-                _engine.BoardTopPrize,
-                _engine.WildcardMultiplier,
-                _engine.RoundStartExpectedValue);
+            var preview = _engine.PreviewBankerOffer();
             SuggestedOfferText = CurrencyFormatter.FormatOffer(preview.SuggestedOffer, _engine.CurrencySymbol);
             CustomOfferInput = preview.SuggestedOffer.ToString("F2", CultureInfo.InvariantCulture);
             BankerMessageInput = preview.SuggestedMessage;

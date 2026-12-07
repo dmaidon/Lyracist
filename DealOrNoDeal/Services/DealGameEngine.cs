@@ -1,4 +1,4 @@
-// Edited on Dec 6, 2026 @ 09:54:00 -> Apply DramaticProveoutOffers boost exclusively during post-Deal Proveout rounds when enabled
+// Edited on Dec 7, 2026 @ 12:00:00 -> Share one non-mutating offer preview; ignore invalid case clicks on the Proveout offer screen
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -296,7 +296,13 @@ public sealed class DealGameEngine
 
         if (Phase == GamePhase.ProveoutOffer)
         {
-            // Allow host to seamlessly click the next briefcase without having to click Continue first
+            // Allow host to seamlessly click the next briefcase without having to click Continue first.
+            // Check the target first so a stray click can't advance the Proveout round.
+            var next = Cases.FirstOrDefault(c => c.CaseNumber == caseNumber);
+            if (next == null || next.IsOpened || next.IsContestantCase)
+            {
+                return false;
+            }
             ContinueProveout();
         }
 
@@ -750,24 +756,29 @@ public sealed class DealGameEngine
         return true;
     }
 
-    public BankerCalculationResult PrepareBankerOfferCalculation()
+    /// <summary>The offer the Banker would make right now, without changing game state.</summary>
+    public BankerCalculationResult PreviewBankerOffer()
     {
         var remaining = Cases.Where(c => !c.IsOpened).Select(c => c.Amount).ToList();
         bool boostProveout = DramaticProveoutOffers
             && Outcome == GameOutcome.DealAccepted
             && Phase is GamePhase.Proveout or GamePhase.ProveoutOffer;
 
-        var calc = BankerEngine.CalculateOffer(
+        return BankerEngine.CalculateOffer(
             remaining,
             Cases.Count,
-            CurrentRound,
+            Math.Max(1, CurrentRound),
             BankerPersonality,
             LastRevealedAmount,
             BoardTopPrize,
             WildcardMultiplier,
             RoundStartExpectedValue,
             applyDramaticProveoutBoost: boostProveout);
+    }
 
+    public BankerCalculationResult PrepareBankerOfferCalculation()
+    {
+        var calc = PreviewBankerOffer();
         SuggestedBankerOffer = calc.SuggestedOffer;
         CurrentBankerOffer = calc.SuggestedOffer;
         CurrentExpectedValue = calc.ExpectedValue;

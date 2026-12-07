@@ -1,4 +1,4 @@
-// Edited on Dec 6, 2026 @ 09:56:00 -> Test DramaticProveoutOffers Settings toggle, big-money threshold, 90% EV ceiling, and zero effect on live offers
+// Edited on Dec 7, 2026 @ 12:00:00 -> Cover Proveout preview boost, finished-game name lock, Skip Animation cue and stray Proveout clicks
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1723,6 +1723,86 @@ public sealed class DealOrNoDealTests : IDisposable
         decimal proveoutOfferWhenFalse = engine.CurrentBankerOffer ?? 0m;
 
         Assert.True(proveoutOfferWhenTrue > proveoutOfferWhenFalse);
+    }
+
+    [Fact]
+    public void HostConsole_ProveoutOfferStaysBoosted_StrayClicksIgnored_AndFinishedGameKeepsItsName()
+    {
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        using var sound = new DealSoundService { IsEnabled = false };
+        var engine = new DealGameEngine(sound);
+        var audienceVm = new AudienceDisplayViewModel { OpeningIntroFadeOutMs = 0 };
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, db.LoadSettings(), _ => { }, () => { });
+
+        var preset = hostVm.AvailablePresets.First(p => p.Name.StartsWith("Mulligan", StringComparison.OrdinalIgnoreCase));
+        var amounts = preset.Slots.OrderBy(s => s.Amount)
+            .Select((s, idx) => (CaseNum: idx + 1, s.Amount))
+            .ToDictionary(x => x.CaseNum, x => x.Amount);
+
+        engine.StartNewGame(preset, "Sara", "Host", "Mulligan's", BankerPersonality.Mulligan, amounts);
+        Assert.True(engine.SelectContestantCase(1));
+        for (int c = 2; c <= 7; c++) Assert.True(engine.InteractWithCase(c, suspenseMode: false));
+        Assert.True(engine.PresentBankerOffer());
+        Assert.True(engine.AcceptDeal());
+
+        hostVm.ContestantName = "Next Player";
+        Assert.Equal("Sara", engine.ContestantName);
+        hostVm.SaveGameNowCommand.Execute(null);
+        Assert.Equal("Sara", engine.ContestantName);
+
+        Assert.True(engine.StartProveout());
+        decimal boosted = engine.SuggestedBankerOffer ?? 0m;
+        hostVm.ShowProveoutOfferNowCommand.Execute(null);
+        Assert.Equal(boosted, engine.CurrentBankerOffer);
+
+        int round = engine.CurrentRound;
+        Assert.False(engine.InteractWithCase(2, suspenseMode: false)); // already opened
+        Assert.False(engine.InteractWithCase(1, suspenseMode: false)); // contestant's case
+        Assert.Equal(GamePhase.ProveoutOffer, engine.Phase);
+        Assert.Equal(round, engine.CurrentRound);
+    }
+
+    [Fact]
+    public void SkipCaseReveal_StillPlaysTheBankerRingOwedByARoundEndingCase()
+    {
+        var sound = new RingCountingSound();
+        var audienceVm = new AudienceDisplayViewModel();
+        var args = new CaseRevealEventArgs(2, 5m, string.Empty, "$", PrizeTier.Low, false, false, TriggeredBankerCall: true);
+
+        audienceVm.StartCaseReveal(args, sound);
+        audienceVm.SkipCaseReveal(sound);
+        audienceVm.SkipCaseReveal(sound);
+
+        Assert.Equal(1, sound.Rings);
+    }
+
+    private sealed class RingCountingSound : IDealSoundService
+    {
+        public int Rings { get; private set; }
+        public bool IsEnabled { get; set; }
+        public bool IsBgmEnabled { get; set; }
+        public double Volume { get; set; }
+        public void PlayBankerRing() => Rings++;
+        public void PlayCaseSelect() { }
+        public void PlayCaseLatch() { }
+        public void PlaySuspenseDrumroll() { }
+        public void PlayLowReveal() { }
+        public void PlayHighReveal() { }
+        public void PlayTopPrizeEliminated() { }
+        public void StopBankerRing() { }
+        public void PlayOfferReveal() { }
+        public void PlayDealAccepted() { }
+        public void PlayNoDeal() { }
+        public void PlayGrandWinner() { }
+        public void PlayOpeningIntro() { }
+        public void FadeOutOpeningIntro(int durationMs = 1150) { }
+        public void StopOpeningIntro() { }
+        public void PlayChooseCase() { }
+        public void StopChooseCase() { }
+        public void SyncGameAudioState(GamePhase phase, AudienceSceneMode effectiveScene, bool isOpeningIntroVisible) { }
+        public void StopAll() { }
+        public void Dispose() { }
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)

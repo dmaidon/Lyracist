@@ -1,9 +1,15 @@
-<!-- Edited on Dec 6, 2026 @ 10:03:00 -> Add standalone DealOrNoDeal_User_Manual (.md, .docx, .pdf) -->
+<!-- Edited on Dec 7, 2026 @ 12:00:00 -> Add Deal or No Deal review fixes -->
 Last Edit: Dec 6, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `Shared`, `DealOrNoDeal.Tests`, `Deploy`)**: **Optional Dramatic Proveout Boost Toggle (`Settings -> 🎭 Dramatic Proveout Boost`) + Automatic Live AI Telemetry JSON (`Data\AiData`) with 30-Day & Post-AI-Read Cleanup + Configurable Auto (`X` Sec) / Manual Dollar-Badge Removal & Pulsing Crimson/Gold Spotlight + Developer-Supplied Show Audio Architecture + Host-Held Opening Screen (Smooth Crossfade) + Winner Photo Backdrop (`📸 Photo`) + Handled Pub-Oak Briefcases + Minimum-Case Banker Floor**; **Previous Banker Offers Strip + Exclusive Mulligan's 9-Round Banker Algorithm**; **Venue Branding Suite + `"Mulligan's Game - 26 cases ($1 - $1000)"` Board + `$00.00` Offer Precision**; and **Contestant Draw & Phone QR Sign-Ups Tab (`🎟️ Contestants` + `/apply`)**.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-07
+
+### Fixed
+
+- **Deal or No Deal review fixes**: Proveout "What If?" offers keep the Dramatic Proveout Boost; a finished game keeps its contestant name; Skip Animation still rings the Banker; stray clicks no longer advance Proveout; `Consume-DealAiData.ps1` checks the show PC first and no longer removes files before they are saved.
 
 ## [Unreleased] - 2026-12-04
 

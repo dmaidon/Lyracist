@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 16:30:00 -> Use one 15s limit for badge auto-remove delay
+// Edited on Dec 7, 2026 @ 12:00:00 -> Skip Animation still plays the round-ending Banker ring or offer chime
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -16,6 +16,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
 {
     private CancellationTokenSource? _revealCts;
     private CancellationTokenSource? _introFadeCts;
+    private CaseRevealEventArgs? _pendingReveal;
     private TaskCompletionSource<bool>? _pendingBadgeClearTcs;
     private decimal? _pendingEliminationAmount;
     private bool _holdBoardForBadgeClear;
@@ -509,6 +510,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
         CancelCaseReveal(resyncBoard: false);
 
+        _pendingReveal = args;
         _pendingEliminationAmount = args.Amount;
         _holdBoardForBadgeClear = true;
 
@@ -586,6 +588,27 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
     public void CancelCaseReveal() => CancelCaseReveal(resyncBoard: true);
 
+    /// <summary>Jumps past the animation but keeps the sound cue that a round-ending case still owes.</summary>
+    public void SkipCaseReveal(IDealSoundService? sound)
+    {
+        var skipped = _pendingReveal;
+        CancelCaseReveal(resyncBoard: true);
+        SyncAudioIfAvailable(sound);
+        PlayRoundEndCue(skipped, sound);
+    }
+
+    private static void PlayRoundEndCue(CaseRevealEventArgs? args, IDealSoundService? sound)
+    {
+        if (args?.TriggeredBankerCall == true)
+        {
+            sound?.PlayBankerRing();
+        }
+        else if (args?.TriggeredProveoutOffer == true)
+        {
+            sound?.PlayOfferReveal();
+        }
+    }
+
     private void CancelCaseReveal(bool resyncBoard)
     {
         if (_revealCts != null)
@@ -595,6 +618,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
             _revealCts = null;
         }
         _pendingBadgeClearTcs = null;
+        _pendingReveal = null;
         bool hadPending = _pendingEliminationAmount.HasValue || _holdBoardForBadgeClear;
         _pendingEliminationAmount = null;
         _holdBoardForBadgeClear = false;
@@ -728,14 +752,8 @@ public partial class AudienceDisplayViewModel : ObservableObject
                         SyncAudioIfAvailable(sound);
                     });
 
-                    if (args.TriggeredBankerCall)
-                    {
-                        sound?.PlayBankerRing();
-                    }
-                    else if (args.TriggeredProveoutOffer)
-                    {
-                        sound?.PlayOfferReveal();
-                    }
+                    _pendingReveal = null;
+                    PlayRoundEndCue(args, sound);
                 }
             }
         }

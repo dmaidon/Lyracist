@@ -1,10 +1,20 @@
-<!-- Edited on Dec 6, 2026 @ 10:03:00 -> Add standalone DealOrNoDeal_User_Manual (.md, .docx, .pdf) -->
+<!-- Edited on Dec 7, 2026 @ 12:00:00 -> Add review fixes -->
 # Deal or No Deal — Host Edition: Changelog
 
 All notable changes to `DealOrNoDeal` are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Suite-wide entries (shared code, other apps) live in the repository root `CHANGELOG.md`; DOND changes are mirrored there too.
 
 ## [1.0.1] - Unreleased
+
+### 2026-12-07 — Review fixes
+
+#### Fixed
+
+- **Proveout "What If?" offers keep the Dramatic Proveout Boost** when shown from the Host Console.
+- **A finished game keeps its contestant name** when the next player's name is typed.
+- **Skip Animation no longer silences the Banker** on a round-ending case.
+- **Clicking an opened or personal case on a "What If?" screen no longer advances Proveout.**
+- **`Consume-DealAiData.ps1`** checks the show PC first and no longer removes game files before they are saved.
 
 ### 2026-12-04 — Cases, Delayed Side-Badge Elimination, Briefcase / Barrel Option & Contestant Draw
 
