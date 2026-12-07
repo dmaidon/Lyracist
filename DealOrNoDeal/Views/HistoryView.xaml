@@ -1,4 +1,4 @@
-<!-- Edited on Dec 4, 2026 @ 23:10:00 -> Use Case # label in saved game detail header -->
+<!-- Edited on Dec 7, 2026 @ 14:00:00 -> Add Banker Report button -->
 <UserControl x:Class="DealOrNoDeal.Views.HistoryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -50,6 +50,8 @@
                 <StackPanel VerticalAlignment="Center">
                     <ui:Button Content="📤 Export CSV" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
                                Command="{Binding ExportCsvCommand}" HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,6" />
+                    <ui:Button Content="📊 Banker Report" Style="{StaticResource ColoredDjStripButtonStyle}"
+                               Command="{Binding ShowBankerReportCommand}" HorizontalAlignment="Stretch" Height="30" Margin="0,0,0,6" />
                     <ui:Button Content="🔄 Refresh" Style="{StaticResource ColoredDjStripButtonStyle}"
                                Command="{Binding RefreshCommand}" HorizontalAlignment="Stretch" Height="30" />
                 </StackPanel>

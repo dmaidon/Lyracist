@@ -1,4 +1,4 @@
-// Created on Nov 30, 2026 @ 23:10:00 -> Saved Games & Played History ViewModel with search, filtering, resume, notes editing, stats, and CSV export
+// Edited on Dec 7, 2026 @ 14:00:00 -> Add Banker Report command
 using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -153,6 +153,19 @@ public partial class HistoryViewModel : ObservableObject
             Refresh();
             _notify($"Deleted saved game '{title}'.");
         }
+    }
+
+    [RelayCommand]
+    private void ShowBankerReport()
+    {
+        var snapshots = _db.GetSavedGames(null, true)
+            .Select(g => _db.GetSavedGameById(g.Id))
+            .Select(g => g == null ? null : DealGameEngine.DeserializeSnapshot(g.SnapshotJson))
+            .OfType<GameSnapshot>()
+            .ToList();
+        string report = BankerReport.Build(snapshots);
+        try { Clipboard.SetText(report); } catch { }
+        MessageBox.Show(report + "\n\n(Copied to clipboard.)", "Banker Report");
     }
 
     [RelayCommand]

@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 16:30:00 -> Serve venue logo by URL, cache static images, keep photo screen from rebuilding
+// Edited on Dec 7, 2026 @ 14:00:00 -> Title screen case number follows the board size
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -628,7 +628,7 @@ async function poll() {
         : `<div class="pg-prop"><div class="pg-prop-crest"><div class="pg-prop-crest-top">DEAL OR NO DEAL</div><div class="pg-prop-crest-main">${num}</div></div></div>`;
       const rightHtml = (d.JoinApplyUrl && d.JoinQrDataUri)
         ? `<div class="pg-qr-card"><div style="font-size:2vh;font-weight:900;color:#fef08a;">📱 ENTER ON YOUR PHONE!</div><div style="font-size:1.5vh;font-weight:800;color:#38bdf8;margin-top:4px;">HOW TO JOIN THE CONTESTANT DRAW</div><img class="pg-qr-img" src="${esc(d.JoinQrDataUri)}" alt="QR"/><div style="font-size:1.75vh;font-weight:900;color:#7dd3fc;">${esc(d.JoinApplyUrl)}</div><div class="pg-steps"><div><b>1.</b> Connect phone to Venue Wi-Fi</div><div><b>2.</b> Scan QR code with your phone camera</div><div><b>3.</b> Enter your name &amp; tap <b>Enter Contestant Draw!</b></div></div><div class="pg-count-pill">🎟️ ${d.DrawApplicantCount || 0} ${(d.DrawApplicantCount === 1) ? 'PLAYER' : 'PLAYERS'} ENTERED</div></div>`
-        : propHtml('26');
+        : propHtml(Number(d.TitleCaseNumber) || 26);
       ov.innerHTML = `<div class="pg-wrap">${propHtml('💼')}<div class="pg-center">${logoHero}${venueHtml}${taglineHtml}${editionHtml}<div class="pg-title-box"><div class="pg-title">${esc(d.WelcomeTitle || 'DEAL OR NO DEAL')}</div></div>${d.WelcomeSubtitle ? `<div class="pg-sub">${esc(d.WelcomeSubtitle)}</div>` : ''}${prizeHtml}${hostHtml}${promoHtml}</div>${rightHtml}</div>`;
     } else if (d.EffectiveScene === 'BankerCalling') {
       ov.className = 'overlay show';
@@ -929,6 +929,7 @@ public class AudienceBroadcastPayload
 {
     public string EffectiveScene { get; set; } = "TitleScreen";
     public bool IsBarrelStyle { get; set; }
+    public int TitleCaseNumber { get; set; } = 26;
     public string WelcomeTitle { get; set; } = "DEAL OR NO DEAL";
     public string WelcomeSubtitle { get; set; } = string.Empty;
     public bool IsVenueBrandingEnabled { get; set; } = true;

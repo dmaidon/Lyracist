@@ -1,4 +1,4 @@
-// Edited on Dec 7, 2026 @ 12:00:00 -> Skip Animation still plays the round-ending Banker ring or offer chime
+// Edited on Dec 7, 2026 @ 14:00:00 -> Title screen case number follows the board size
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -303,6 +303,9 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
     [ObservableProperty]
     private int _caseGridColumns = 6;
+
+    [ObservableProperty]
+    private int _titleCaseNumber = 26;
 
     // Animated briefcase opening overlay properties
     [ObservableProperty]
@@ -848,6 +851,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
         // Compute nice grid columns for case count
         int total = engine.Cases.Count;
+        TitleCaseNumber = total > 0 ? total : selectedPreset?.CaseCount ?? 26;
         CaseGridColumns = total switch
         {
             <= 12 => 4,
@@ -1386,6 +1390,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
             PhotoAmountWon = PhotoAmountWon,
             PhotoHostLine = PhotoHostLine,
             IsBarrelStyle = IsBarrelStyle,
+            TitleCaseNumber = TitleCaseNumber,
             IsDrawSpinning = IsDrawSpinning,
             IsDrawWinnerSelected = IsDrawWinnerSelected,
             DrawPrevName = DrawPrevName,

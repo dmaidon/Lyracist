@@ -1,4 +1,4 @@
-// Edited on Dec 7, 2026 @ 12:00:00 -> Keep Proveout preview boosted, protect finished games from name edits, restore before setting fields
+// Edited on Dec 7, 2026 @ 14:00:00 -> Offer rounding, live banner, Replay Ring, Back to Board, finalize AI data when leaving a game
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -216,6 +216,13 @@ public partial class GameHostViewModel : ObservableObject
         _sound.IsBgmEnabled = _isBgmEnabled;
         _sound.Volume = _soundVolume;
         _engine.DramaticProveoutOffers = settings.DramaticProveoutOffers;
+        _engine.OfferRoundingStep = settings.OfferRoundingStep;
+
+        // The badge timer updates the audience banner without an engine change
+        _audienceVm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AudienceDisplayViewModel.StatusBanner)) PhaseBanner = _audienceVm.StatusBanner;
+        };
 
         _engine.StateChanged += (_, _) => RefreshFromEngine();
         _engine.CaseOpened += (_, args) => _audienceVm.StartCaseReveal(args, _sound);
@@ -236,6 +243,7 @@ public partial class GameHostViewModel : ObservableObject
         IsBriefcaseStyle = !IsBarrelStyle;
         _engine.BankerPersonality = settings.BankerPersonality;
         _engine.DramaticProveoutOffers = settings.DramaticProveoutOffers;
+        _engine.OfferRoundingStep = settings.OfferRoundingStep;
         _engine.HostName = settings.HostName;
         _engine.VenueName = settings.VenueName;
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
@@ -243,8 +251,7 @@ public partial class GameHostViewModel : ObservableObject
         {
             _audienceVm.ClearPendingBadgeNow();
         }
-        _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
-        _aiTelemetry?.WriteProgress(_engine);
+        RefreshFromEngine();
     }
 
     partial void OnSelectedPresetChanged(PrizeBoardPreset? value)
@@ -378,6 +385,7 @@ public partial class GameHostViewModel : ObservableObject
         _audienceVm.CancelCaseReveal();
         _audienceVm.CancelOpeningIntro(_sound);
         SelectedSceneOverride = AudienceSceneMode.Auto;
+        _aiTelemetry?.WriteProgress(_engine, isFinal: _engine.Outcome != GameOutcome.InProgress);
         _engine.StartNewGame(
             preset,
             ContestantName,
@@ -420,6 +428,7 @@ public partial class GameHostViewModel : ObservableObject
         _audienceVm.CancelOpeningIntro(_sound);
         snap.SavedGameId = record.Id;
         SelectedSceneOverride = AudienceSceneMode.Auto;
+        _aiTelemetry?.WriteProgress(_engine, isFinal: _engine.Outcome != GameOutcome.InProgress);
         _engine.RestoreFromSnapshot(snap);
         // Set the boxes after the restore so they can't write onto the game being replaced
         ContestantName = snap.ContestantName;
@@ -590,7 +599,9 @@ public partial class GameHostViewModel : ObservableObject
     {
         decimal minFloor = Math.Max(0m, _engine.MinRemainingAmount);
         decimal current = TryParseDecimal(CustomOfferInput) ?? _engine.SuggestedBankerOffer ?? minFloor;
-        decimal nudged = Math.Max(minFloor, BankerEngine.RoundForShow(current * 0.90m, _engine.BoardTopPrize));
+        decimal nudged = Math.Max(minFloor, ToVenueStep(BankerEngine.RoundForShow(current * 0.90m, _engine.BoardTopPrize)));
+        // A 10% nudge can round back to the same number, so always move at least one step
+        if (nudged >= current) nudged = Math.Max(minFloor, current - _engine.OfferRoundingStep);
         CustomOfferInput = nudged.ToString("F2", CultureInfo.InvariantCulture);
     }
 
@@ -598,15 +609,35 @@ public partial class GameHostViewModel : ObservableObject
     private void NudgeOfferUp()
     {
         decimal current = TryParseDecimal(CustomOfferInput) ?? _engine.SuggestedBankerOffer ?? 0m;
-        decimal nudged = BankerEngine.RoundForShow(current * 1.10m, _engine.BoardTopPrize);
+        decimal nudged = ToVenueStep(BankerEngine.RoundForShow(current * 1.10m, _engine.BoardTopPrize));
+        if (nudged <= current) nudged = current + _engine.OfferRoundingStep;
         CustomOfferInput = nudged.ToString("F2", CultureInfo.InvariantCulture);
     }
 
     [RelayCommand]
     private void MatchExpectedValueOffer()
     {
-        decimal evRounded = BankerEngine.RoundForShow(_engine.CurrentExpectedValue, _engine.BoardTopPrize);
+        decimal evRounded = ToVenueStep(BankerEngine.RoundForShow(_engine.CurrentExpectedValue, _engine.BoardTopPrize));
         CustomOfferInput = evRounded.ToString("F2", CultureInfo.InvariantCulture);
+    }
+
+    private decimal ToVenueStep(decimal amount) =>
+        BankerEngine.RoundToStep(amount, _engine.OfferRoundingStep, Math.Max(0m, _engine.MinRemainingAmount), decimal.MaxValue);
+
+    [RelayCommand]
+    private void ReplayBankerRing() => _sound.PlayBankerRing();
+
+    [RelayCommand]
+    private void BackToBoard()
+    {
+        if (SelectedSceneOverride == AudienceSceneMode.GameBoard)
+        {
+            SelectedSceneOverride = AudienceSceneMode.Auto;
+            return;
+        }
+        _audienceVm.CancelCaseReveal();
+        _sound.StopBankerRing();
+        SetSceneMode(nameof(AudienceSceneMode.GameBoard));
     }
 
     [RelayCommand]

@@ -1,4 +1,4 @@
-# Edited on Dec 7, 2026 @ 12:00:00 -> Check LUCY first, skip unreadable files, and remove files only after the output is saved
+# Edited on Dec 7, 2026 @ 14:00:00 -> Treat only IsCompleted games as finished; remove files only after output is saved
 param(
     [string]$AiDataPath = "",
     [switch]$IncludeInProgress,
@@ -48,7 +48,7 @@ Get-ChildItem -Path $AiDataPath -Filter "game_*.json" -File | Sort-Object Name |
         return
     }
     if ($null -ne $doc) {
-        $isDone = ($doc.IsCompleted -eq $true) -or ($doc.Outcome -ne "InProgress")
+        $isDone = $doc.IsCompleted -eq $true
         if (-not $IncludeInProgress -and -not $isDone) {
             $skippedInProgress++
             return

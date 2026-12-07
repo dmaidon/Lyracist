@@ -1,4 +1,4 @@
-// Edited on Dec 6, 2026 @ 09:52:00 -> Record DramaticProveoutOffers and IsProveoutWhatIf flags in Data\AiData telemetry
+// Edited on Dec 7, 2026 @ 14:00:00 -> Leave contestant names out, keep CompletedUtc stable, hold games open during Proveout
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -37,7 +37,6 @@ public sealed class AiGameTelemetryDocument
     public bool IsCompleted { get; set; }
     public string VenueName { get; set; } = string.Empty;
     public string HostName { get; set; } = string.Empty;
-    public string ContestantName { get; set; } = string.Empty;
     public string PresetName { get; set; } = string.Empty;
     public string CurrencySymbol { get; set; } = "$";
     public int CaseCount { get; set; }
@@ -61,7 +60,6 @@ public sealed class AiGameTelemetryDocument
     public decimal? FinalPayout { get; set; }
     public decimal? HighestBankerOffer { get; set; }
     public decimal? BeatTheBankerDelta { get; set; }
-    public string Notes { get; set; } = string.Empty;
     public List<AiOfferRoundTelemetry> OfferRounds { get; set; } = [];
     public List<CaseSnapshot> Cases { get; set; } = [];
     public List<GameEventEntry> Events { get; set; } = [];
@@ -70,7 +68,7 @@ public sealed class AiGameTelemetryDocument
 public interface IAiTelemetryService
 {
     string AiDataDirectory { get; }
-    void WriteProgress(DealGameEngine engine);
+    void WriteProgress(DealGameEngine engine, bool isFinal = false);
     int PurgeExpiredFiles(int retentionDays = 30, DateTime? referenceUtc = null);
     List<AiGameTelemetryDocument> ReadAndConsumeForAi(bool includeInProgress = false);
     void WaitForPendingWrites(int timeoutMs = 3000);
@@ -104,7 +102,7 @@ public sealed class AiTelemetryService : IAiTelemetryService
         Directory.CreateDirectory(AiDataDirectory);
     }
 
-    public void WriteProgress(DealGameEngine engine)
+    public void WriteProgress(DealGameEngine engine, bool isFinal = false)
     {
         ArgumentNullException.ThrowIfNull(engine);
 
@@ -114,7 +112,7 @@ public sealed class AiTelemetryService : IAiTelemetryService
         }
 
         var snap = engine.CreateSnapshot();
-        var doc = BuildDocument(snap);
+        var doc = BuildDocument(snap, isFinal);
         if (string.IsNullOrWhiteSpace(doc.SessionId))
         {
             return;
@@ -220,7 +218,7 @@ public sealed class AiTelemetryService : IAiTelemetryService
                             continue;
                         }
 
-                        if (!includeInProgress && !doc.IsCompleted && doc.Outcome == GameOutcome.InProgress)
+                        if (!includeInProgress && !doc.IsCompleted)
                         {
                             // Keep active mid-show games on disk so ongoing progress updates continue seamlessly
                             continue;
@@ -316,12 +314,16 @@ public sealed class AiTelemetryService : IAiTelemetryService
         }
     }
 
-    public static AiGameTelemetryDocument BuildDocument(GameSnapshot snap)
+    public static AiGameTelemetryDocument BuildDocument(GameSnapshot snap, bool isFinal = false)
     {
         ArgumentNullException.ThrowIfNull(snap);
 
         DateTime nowUtc = DateTime.UtcNow;
-        bool isCompleted = snap.Phase == GamePhase.GameOver || snap.Outcome != GameOutcome.InProgress;
+        // A Deal game stays open while its Proveout runs, unless the host is leaving it
+        bool isCompleted = (snap.Phase == GamePhase.GameOver || snap.Outcome != GameOutcome.InProgress)
+            && (isFinal || snap.Phase is not (GamePhase.Proveout or GamePhase.ProveoutOffer));
+        DateTime? finishedUtc = snap.EventLog.FirstOrDefault(e => e.EventType is "DEAL" or "FINAL_REVEAL")?.TimestampUtc;
+        string name = snap.ContestantName?.Trim() ?? string.Empty;
         bool isMulligan = BankerEngine.IsMulliganPreset(snap.PresetName);
         BankerPersonality effectivePersonality = isMulligan ? BankerPersonality.Mulligan : snap.BankerPersonality;
 
@@ -367,11 +369,10 @@ public sealed class AiTelemetryService : IAiTelemetryService
             SavedGameId = snap.SavedGameId,
             StartedUtc = snap.StartedUtc,
             UpdatedUtc = nowUtc,
-            CompletedUtc = isCompleted ? nowUtc : null,
+            CompletedUtc = isCompleted ? finishedUtc ?? nowUtc : null,
             IsCompleted = isCompleted,
             VenueName = snap.VenueName,
             HostName = snap.HostName,
-            ContestantName = snap.ContestantName,
             PresetName = snap.PresetName,
             CurrencySymbol = snap.CurrencySymbol,
             CaseCount = snap.Cases.Count,
@@ -392,10 +393,16 @@ public sealed class AiTelemetryService : IAiTelemetryService
             FinalPayout = snap.FinalPayout,
             HighestBankerOffer = highestOffer,
             BeatTheBankerDelta = beatBankerDelta,
-            Notes = snap.Notes,
             OfferRounds = offerRounds,
             Cases = [.. snap.Cases],
-            Events = [.. snap.EventLog]
+            Events = snap.EventLog.Select(e => new GameEventEntry
+            {
+                RoundNumber = e.RoundNumber,
+                TimestampUtc = e.TimestampUtc,
+                EventType = e.EventType,
+                Description = name.Length == 0 ? e.Description : e.Description.Replace(name, "Contestant", StringComparison.OrdinalIgnoreCase),
+                Amount = e.Amount
+            }).ToList()
         };
     }
 

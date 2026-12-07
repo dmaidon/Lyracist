@@ -7,6 +7,12 @@ All notable changes to the Lyracist project are documented here. The format is b
 
 ## [Unreleased] - 2026-12-07
 
+### Deal or No Deal: rounding, recovery tools and reports
+
+- **Added**: Banker offer rounding option (cents, $1, $5, $10), Replay Ring and Board/Auto buttons, Sound Check, and Banker Report.
+- **Changed**: an early Banker call now resumes the same round after No Deal; AI data files no longer include contestant names or notes, and stay open during Proveout.
+- **Fixed**: Wildcard offers survive Undo and recovery; Undo keeps the Proveout Boost setting; host banner updates when the badge clears; title screen case number matches the board.
+
 ### Fixed
 
 - **Deal or No Deal review fixes**: Proveout "What If?" offers keep the Dramatic Proveout Boost; a finished game keeps its contestant name; Skip Animation still rings the Banker; stray clicks no longer advance Proveout; `Consume-DealAiData.ps1` checks the show PC first and no longer removes files before they are saved.

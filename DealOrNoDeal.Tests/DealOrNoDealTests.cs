@@ -1,4 +1,4 @@
-// Edited on Dec 7, 2026 @ 12:00:00 -> Cover Proveout preview boost, finished-game name lock, Skip Animation cue and stray Proveout clicks
+// Edited on Dec 7, 2026 @ 14:00:00 -> Cover rounding, early Banker call, AI data privacy/completion and the Banker report
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1059,7 +1059,7 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.Equal("$45.25", rd1.FormattedAmount);
         Assert.False(rd1.IsDealAccepted);
 
-        // Round 2: present a second offer ($118.60) -> PreviousOffers shows RD 1 ($45.25) without duplicating active $118.60
+        // Second early call resumes Round 1: present a second offer ($118.60) -> PreviousOffers shows RD 1 ($45.25) without duplicating active $118.60
         Assert.True(engine.TriggerBankerCallNow());
         Assert.True(engine.PresentBankerOffer(118.60m));
         audienceVm.SyncFromEngine(engine, settings, AudienceSceneMode.Auto);
@@ -1075,7 +1075,7 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.Equal(2, audienceVm.PreviousOffers.Count);
         Assert.Equal("RD 1", audienceVm.PreviousOffers[0].RoundLabel);
         Assert.Equal("$45.25", audienceVm.PreviousOffers[0].FormattedAmount);
-        Assert.Equal("RD 2 ✓", audienceVm.PreviousOffers[1].RoundLabel);
+        Assert.Equal("RD 1 ✓", audienceVm.PreviousOffers[1].RoundLabel);
         Assert.Equal("$118.60", audienceVm.PreviousOffers[1].FormattedAmount);
         Assert.True(audienceVm.PreviousOffers[1].IsDealAccepted);
         Assert.True(audienceVm.PreviousOffers[1].IsHighestOffer);
@@ -1803,6 +1803,51 @@ public sealed class DealOrNoDealTests : IDisposable
         public void SyncGameAudioState(GamePhase phase, AudienceSceneMode effectiveScene, bool isOpeningIntroVisible) { }
         public void StopAll() { }
         public void Dispose() { }
+    }
+
+    [Theory]
+    [InlineData(154.37, 0, 1, 1000, 154.37)]
+    [InlineData(154.37, 5, 1, 1000, 155)]
+    [InlineData(2, 5, 1, 1000, 5)]
+    [InlineData(7, 5, 7, 1000, 10)]
+    [InlineData(0.40, 5, 0.01, 1, 0.40)]
+    public void RoundToStep_StaysWithinTheRemainingCases(double amount, int step, double min, double max, double expected)
+    {
+        Assert.Equal((decimal)expected, BankerEngine.RoundToStep((decimal)amount, step, (decimal)min, (decimal)max));
+    }
+
+    [Fact]
+    public void EarlyBankerCall_ResumesTheRound_AndAiDataAndReportBehave()
+    {
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var preset = db.GetAllPresets().First(p => p.CaseCount == 26);
+        var engine = new DealGameEngine { OfferRoundingStep = 5 };
+        engine.StartNewGame(preset, "Sara", "Host", "Venue");
+        Assert.True(engine.SelectContestantCase(1));
+        Assert.True(engine.InteractWithCase(2, suspenseMode: false));
+        int owed = engine.CasesRemainingToOpenThisRound;
+
+        Assert.True(engine.TriggerBankerCallNow());
+        Assert.True(engine.PresentBankerOffer());
+        Assert.True(engine.RejectDeal());
+        Assert.Equal(1, engine.CurrentRound);
+        Assert.Equal(owed, engine.CasesRemainingToOpenThisRound);
+
+        Assert.True(engine.TriggerBankerCallNow());
+        Assert.True(engine.PresentBankerOffer());
+        Assert.True(engine.AcceptDeal());
+        Assert.True(engine.StartProveout());
+
+        var open = AiTelemetryService.BuildDocument(engine.CreateSnapshot());
+        Assert.False(open.IsCompleted);
+        var closed = AiTelemetryService.BuildDocument(engine.CreateSnapshot(), isFinal: true);
+        Assert.True(closed.IsCompleted);
+        Assert.DoesNotContain("Sara", JsonSerializer.Serialize(closed));
+
+        string report = BankerReport.Build([engine.CreateSnapshot()]);
+        Assert.Contains("1 finished game", report);
+        Assert.Contains("Round 1: 2 offers", report);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)

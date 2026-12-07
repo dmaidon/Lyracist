@@ -1,4 +1,4 @@
-// Edited on Dec 6, 2026 @ 09:58:00 -> Add dedicated Help topic clearly explaining Proveout Mode and what the Dramatic Proveout Boost toggle accomplishes
+// Edited on Dec 7, 2026 @ 14:00:00 -> Offer rounding option and sound check list
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -31,7 +31,11 @@ public partial class SettingsViewModel : ObservableObject
         "#A78BFA"  // Neon Lounge Purple
     ];
 
+    private static readonly int[] RoundingSteps = [0, 1, 5, 10];
+
     [ObservableProperty] private string _hostName;
+    [ObservableProperty] private int _offerRoundingIndex;
+    [ObservableProperty] private IReadOnlyList<string> _soundCheckLines = [];
     [ObservableProperty] private bool _enableVenueBranding;
     [ObservableProperty] private string _venueName;
     [ObservableProperty] private string _venueTagline;
@@ -120,6 +124,7 @@ public partial class SettingsViewModel : ObservableObject
         _badgeAutoRemoveSeconds = Math.Clamp(settings.BadgeAutoRemoveSeconds <= 0 ? 2.5 : settings.BadgeAutoRemoveSeconds, 0.5, 15.0);
         _allowSwapAtFinalTwo = settings.AllowSwapAtFinalTwo;
         _dramaticProveoutOffers = settings.DramaticProveoutOffers;
+        _offerRoundingIndex = Math.Max(0, Array.IndexOf(RoundingSteps, settings.OfferRoundingStep));
         _autoSaveInProgress = settings.AutoSaveInProgress;
         _enableSoundEffects = settings.EnableSoundEffects;
         _enableBackgroundMusic = settings.EnableBackgroundMusic;
@@ -202,6 +207,7 @@ public partial class SettingsViewModel : ObservableObject
         _settings.BadgeAutoRemoveSeconds = Math.Clamp(Math.Round(BadgeAutoRemoveSeconds * 2.0) / 2.0, 0.5, 15.0);
         _settings.AllowSwapAtFinalTwo = AllowSwapAtFinalTwo;
         _settings.DramaticProveoutOffers = DramaticProveoutOffers;
+        _settings.OfferRoundingStep = RoundingSteps[Math.Clamp(OfferRoundingIndex, 0, RoundingSteps.Length - 1)];
         _settings.AutoSaveInProgress = AutoSaveInProgress;
         _settings.EnableSoundEffects = EnableSoundEffects;
         _settings.EnableBackgroundMusic = EnableBackgroundMusic;
@@ -228,6 +234,9 @@ public partial class SettingsViewModel : ObservableObject
             await _checkForUpdatesAsync();
         }
     }
+
+    [RelayCommand]
+    private void RunSoundCheck() => SoundCheckLines = DealSoundService.DescribeCueSources();
 
     [RelayCommand]
     private void OpenDataFolder()

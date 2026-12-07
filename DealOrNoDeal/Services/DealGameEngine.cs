@@ -1,4 +1,4 @@
-// Edited on Dec 7, 2026 @ 12:00:00 -> Share one non-mutating offer preview; ignore invalid case clicks on the Proveout offer screen
+// Edited on Dec 7, 2026 @ 14:00:00 -> Offer rounding step, keep rounds after an early call, persist Wildcard roll, Undo keeps host settings
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -47,6 +47,7 @@ public sealed class DealGameEngine
     public string VenueName { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
     public bool DramaticProveoutOffers { get; set; } = true;
+    public int OfferRoundingStep { get; set; }
     private BankerPersonality _bankerPersonality = BankerPersonality.Classic;
 
     public bool IsMulliganAlgorithmLocked => BankerEngine.IsMulliganPreset(PresetName);
@@ -583,8 +584,12 @@ public sealed class DealGameEngine
         }
         else
         {
-            CurrentRound++;
-            CasesRemainingToOpenThisRound = GetPicksForRound(CurrentRound);
+            // An early Banker call leaves picks owed, so the same round resumes
+            if (CasesRemainingToOpenThisRound == 0)
+            {
+                CurrentRound++;
+                CasesRemainingToOpenThisRound = GetPicksForRound(CurrentRound);
+            }
             Phase = GamePhase.OpenCases;
         }
 
@@ -764,7 +769,7 @@ public sealed class DealGameEngine
             && Outcome == GameOutcome.DealAccepted
             && Phase is GamePhase.Proveout or GamePhase.ProveoutOffer;
 
-        return BankerEngine.CalculateOffer(
+        var calc = BankerEngine.CalculateOffer(
             remaining,
             Cases.Count,
             Math.Max(1, CurrentRound),
@@ -774,6 +779,11 @@ public sealed class DealGameEngine
             WildcardMultiplier,
             RoundStartExpectedValue,
             applyDramaticProveoutBoost: boostProveout);
+
+        return calc with
+        {
+            SuggestedOffer = BankerEngine.RoundToStep(calc.SuggestedOffer, OfferRoundingStep, calc.MinRemaining, calc.MaxRemaining)
+        };
     }
 
     public BankerCalculationResult PrepareBankerOfferCalculation()
@@ -801,6 +811,7 @@ public sealed class DealGameEngine
             Notes = Notes,
             BankerPersonality = BankerPersonality,
             DramaticProveoutOffers = DramaticProveoutOffers,
+            WildcardMultiplier = WildcardMultiplier,
             Phase = Phase,
             Outcome = Outcome,
             CurrentRound = CurrentRound,
@@ -959,7 +970,7 @@ public sealed class DealGameEngine
         VenueName = snap.VenueName;
         Notes = snap.Notes;
         BankerPersonality = snap.BankerPersonality;
-        DramaticProveoutOffers = snap.DramaticProveoutOffers;
+        if (snap.WildcardMultiplier > 0) WildcardMultiplier = snap.WildcardMultiplier;
         Phase = snap.Phase;
         Outcome = snap.Outcome;
         CurrentRound = snap.CurrentRound;

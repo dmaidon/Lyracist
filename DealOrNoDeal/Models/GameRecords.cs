@@ -1,4 +1,4 @@
-// Edited on Dec 6, 2026 @ 09:52:00 -> Add DramaticProveoutOffers setting and snapshot flag
+// Edited on Dec 7, 2026 @ 14:00:00 -> Add offer rounding setting and save the Wildcard multiplier
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -62,6 +62,7 @@ public class GameSnapshot
     public string Notes { get; set; } = string.Empty;
     public BankerPersonality BankerPersonality { get; set; } = BankerPersonality.Classic;
     public bool DramaticProveoutOffers { get; set; } = true;
+    public double WildcardMultiplier { get; set; }
     public GamePhase Phase { get; set; }
     public GameOutcome Outcome { get; set; }
     public int CurrentRound { get; set; }
@@ -210,6 +211,8 @@ public class DealSettings
     public double BadgeAutoRemoveSeconds { get; set; } = 2.5;
     public bool AllowSwapAtFinalTwo { get; set; } = true;
     public bool DramaticProveoutOffers { get; set; } = true;
+    /// <summary>Banker offers round to this step (1, 5 or 10). 0 keeps dollars and cents.</summary>
+    public int OfferRoundingStep { get; set; }
     public bool AutoSaveInProgress { get; set; } = true;
     public bool EnableSoundEffects { get; set; } = true;
     public bool EnableBackgroundMusic { get; set; } = true;

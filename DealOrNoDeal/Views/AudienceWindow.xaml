@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 16:30:00 -> Share one prize badge template and cache the pulsing glow -->
+<!-- Edited on Dec 7, 2026 @ 14:00:00 -> Title screen case number follows board size -->
 <Window x:Class="DealOrNoDeal.Views.AudienceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -739,7 +739,7 @@
                                                 Background="#EB0F172A" BorderBrush="#FEF08A" BorderThickness="2.5">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <TextBlock Text="CASE" FontSize="15" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" />
-                                                <TextBlock Text="26" FontSize="54" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" Margin="0,-4" />
+                                                <TextBlock Text="{Binding TitleCaseNumber}" FontSize="54" FontWeight="Black" Foreground="#FEF08A" HorizontalAlignment="Center" Margin="0,-4" />
                                             </StackPanel>
                                         </Border>
                                     </Grid>

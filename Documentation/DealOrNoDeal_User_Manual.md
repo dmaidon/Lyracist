@@ -1,4 +1,4 @@
-<!-- Created on Dec 6, 2026 @ 10:02:00 -> Standalone User Manual source for Deal or No Deal — Host Edition -->
+<!-- Edited on Dec 7, 2026 @ 14:00:00 -> Add rounding, recovery buttons, sound check and Banker report -->
 # Deal or No Deal — Host Edition: User Manual
 
 **Version:** 1.0.2  
@@ -73,6 +73,15 @@
 ### DJ Soundboard & Custom Show Audio
 - **8-Button Soundboard**: **`🎯 Pick`** (*Pick Your Case*), **`📞 Ring`** (*Banker Phone Ring*), **`🥁 Roll`** (*Drumroll*), **`😬 Groan`** (*Crowd Groan*), **`🤝 Deal`** (*Deal Accepted + Celebration*), **`🔥 No Deal`**, **`🎉 Win`**, **`⏹ Stop`**, plus **`🎵 BGM`** (looping tension bed during active rounds, auto-paused during Banker Calls/Offers), **`SFX On`**, and **Master Volume**.
 - **Supplying Custom Audio**: Drop `.mp3` or `.wav` files into `<AppDir>\Sounds\` (`opening_theme`, `choose_case`, `game_bgm`, `open_case`, `banker_ring`, `accept_offer`, `deal_yes`, `no_deal`, `groan`). Built-in synthesized chimes/rings play automatically whenever custom audio files are not present.
+
+### Offer Rounding, Recovery Buttons & Sound Check
+- **Banker offer rounding (Settings)**: dollars and cents (default), or nearest `$1`, `$5` or `$10`. Rounded offers stay between the lowest and highest cases left. Offers you type yourself are not rounded.
+- **`🔁 Replay Ring`**: rings the Banker phone again while the Banker is calling.
+- **`↩ Board / Auto`**: puts the TV back on the Game Board; click again for automatic screens.
+- **Early Banker call**: after **No Deal**, the same round resumes with the picks still owed.
+- **`🔊 Sound Check` (Settings)**: lists which of the 9 cues use your files, built-in tones, or are silent.
+- **`📊 Banker Report` (History)**: offers by round, percent of average, deals taken and your overrides, from saved games. The report is also copied to the clipboard.
+- **Contestant names** cannot be changed once a game has a result, and are left out of the AI data files.
 
 ---
 

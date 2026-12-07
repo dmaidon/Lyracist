@@ -1,8 +1,9 @@
-// Edited on Dec 5, 2026 @ 16:30:00 -> Let Stop, fade and Blackout cancel cues that are still loading
+// Edited on Dec 7, 2026 @ 14:00:00 -> Add cue source list for the sound check panel
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Resources;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -390,6 +391,28 @@ public sealed class DealSoundService : IDealSoundService
         }
 
         return null;
+    }
+
+    /// <summary>Says where each show cue will come from, so a missing file is found before the show.</summary>
+    public static IReadOnlyList<string> DescribeCueSources(string? customSoundsDir = null)
+    {
+        (string Name, string Missing)[] cues =
+        [
+            ("opening_theme", "built-in tone"), ("choose_case", "built-in tone"), ("game_bgm", "SILENT (no music)"),
+            ("open_case", "built-in tone"), ("banker_ring", "built-in tone"), ("deal_yes", "built-in tone"),
+            ("accept_offer", "built-in tone (winner only)"), ("no_deal", "built-in tone"), ("groan", "built-in tone")
+        ];
+
+        // Not disposed: Dispose would delete the live service's temp cache folder
+        var probe = new DealSoundService(customSoundsDir);
+        return cues.Select(cue =>
+        {
+            string? file = probe.ResolveExternalAudioPath(cue.Name);
+            string source = file != null ? $"✅ {file}"
+                : probe.HasCustomAudio(cue.Name) ? "✅ built into the app"
+                : $"⚠ {cue.Missing}";
+            return $"{cue.Name}:  {source}";
+        }).ToList();
     }
 
     public bool HasCustomAudio(string cueBaseName)

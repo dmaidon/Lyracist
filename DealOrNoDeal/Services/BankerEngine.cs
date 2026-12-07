@@ -1,4 +1,4 @@
-// Edited on Dec 6, 2026 @ 09:52:00 -> Add optional ApplyDramaticProveoutBoost for post-Deal Proveout 'What If?' offers when big money remains
+// Edited on Dec 7, 2026 @ 14:00:00 -> Add optional offer rounding step
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -229,6 +229,18 @@ public static class BankerEngine
 
     /// <summary>Random Wildcard multiplier in 0.82 .. 1.18. Roll once per round and reuse so previews match the real offer.</summary>
     public static double RollWildcardMultiplier() => 0.82 + (RandomNumberGenerator.GetInt32(0, 37) / 100.0);
+
+    /// <summary>Rounds an offer to the venue's step, never below the lowest case and never above the highest.</summary>
+    public static decimal RoundToStep(decimal amount, int step, decimal min, decimal max)
+    {
+        if (step <= 0 || amount <= 0m) return amount;
+
+        decimal rounded = Math.Round(amount / step, MidpointRounding.AwayFromZero) * step;
+        if (rounded < min || rounded <= 0m) rounded = Math.Max(1m, Math.Ceiling(min / step)) * step;
+
+        // Boards with amounts smaller than the step keep the exact offer
+        return rounded > max ? amount : rounded;
+    }
 
     public static decimal RoundForShow(decimal rawAmount, decimal scaleMax = 0m)
     {
