@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 13:38:00 -> Initialize DealSoundService.IsBgmEnabled from persisted DealSettings.EnableBackgroundMusic
+// Edited on Dec 6, 2026 @ 09:54:00 -> Initialize DealGameEngine.DramaticProveoutOffers from persisted DealSettings
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
@@ -60,13 +60,16 @@ public partial class App : Application
             {
                 HostName = settings.HostName,
                 VenueName = settings.VenueName,
-                BankerPersonality = settings.BankerPersonality
+                BankerPersonality = settings.BankerPersonality,
+                DramaticProveoutOffers = settings.DramaticProveoutOffers
             };
 
             var audienceVm = new AudienceDisplayViewModel();
             var displayManager = new DealDisplayManager(audienceVm);
             _displayManager = displayManager;
             var recovery = new GameRecoveryService();
+            var aiTelemetry = new AiTelemetryService();
+            aiTelemetry.PurgeExpiredFiles(AiTelemetryService.DefaultRetentionDays);
 
             MainViewModel? mainVm = null;
             HistoryViewModel? historyVm = null;
@@ -84,7 +87,7 @@ public partial class App : Application
                 aboutVm,
                 Notify);
 
-            gameHostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, Notify, OnHistoryChanged, recovery);
+            gameHostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, Notify, OnHistoryChanged, recovery, aiTelemetry);
             _gameHostVm = gameHostVm;
 
             var contestantDrawVm = new ContestantDrawViewModel(

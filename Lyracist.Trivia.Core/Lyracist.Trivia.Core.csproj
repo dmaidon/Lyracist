@@ -11,8 +11,8 @@
     <NoWarn>$(NoWarn);NU1903</NoWarn>
     <Version>1.1.1</Version>
     <PackageVersion>1.1.1</PackageVersion>
-    <AssemblyVersion>26.12.3.238</AssemblyVersion>
-    <FileVersion>26.12.3.238</FileVersion>
+    <AssemblyVersion>26.12.6.239</AssemblyVersion>
+    <FileVersion>26.12.6.239</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>

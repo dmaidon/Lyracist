@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 15:04:00 -> Add BadgeRemovalMode (Auto X sec vs Manual by Host) and BadgeAutoRemoveSeconds settings & Help docs
+// Edited on Dec 6, 2026 @ 09:58:00 -> Add dedicated Help topic clearly explaining Proveout Mode and what the Dramatic Proveout Boost toggle accomplishes
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -60,6 +60,7 @@ public partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(BadgeAutoRemoveSecondsLabel))]
     private double _badgeAutoRemoveSeconds;
     [ObservableProperty] private bool _allowSwapAtFinalTwo;
+    [ObservableProperty] private bool _dramaticProveoutOffers;
     [ObservableProperty] private bool _autoSaveInProgress;
     [ObservableProperty] private bool _enableSoundEffects;
     [ObservableProperty] private bool _enableBackgroundMusic;
@@ -118,6 +119,7 @@ public partial class SettingsViewModel : ObservableObject
         _badgeRemovalModeIndex = (int)settings.BadgeRemovalMode;
         _badgeAutoRemoveSeconds = Math.Clamp(settings.BadgeAutoRemoveSeconds <= 0 ? 2.5 : settings.BadgeAutoRemoveSeconds, 0.5, 15.0);
         _allowSwapAtFinalTwo = settings.AllowSwapAtFinalTwo;
+        _dramaticProveoutOffers = settings.DramaticProveoutOffers;
         _autoSaveInProgress = settings.AutoSaveInProgress;
         _enableSoundEffects = settings.EnableSoundEffects;
         _enableBackgroundMusic = settings.EnableBackgroundMusic;
@@ -199,6 +201,7 @@ public partial class SettingsViewModel : ObservableObject
         _settings.BadgeRemovalMode = (BadgeRemovalMode)Math.Clamp(BadgeRemovalModeIndex, 0, 1);
         _settings.BadgeAutoRemoveSeconds = Math.Clamp(Math.Round(BadgeAutoRemoveSeconds * 2.0) / 2.0, 0.5, 15.0);
         _settings.AllowSwapAtFinalTwo = AllowSwapAtFinalTwo;
+        _settings.DramaticProveoutOffers = DramaticProveoutOffers;
         _settings.AutoSaveInProgress = AutoSaveInProgress;
         _settings.EnableSoundEffects = EnableSoundEffects;
         _settings.EnableBackgroundMusic = EnableBackgroundMusic;
@@ -236,6 +239,21 @@ public partial class SettingsViewModel : ObservableObject
             {
                 Process.Start(new ProcessStartInfo { FileName = dir, UseShellExecute = true });
             }
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    private void OpenAiDataFolder()
+    {
+        try
+        {
+            string? baseDir = Path.GetDirectoryName(_db.DatabasePath);
+            string aiDir = !string.IsNullOrWhiteSpace(baseDir)
+                ? Path.Combine(baseDir, "AiData")
+                : Globals.AiDataDir;
+            Directory.CreateDirectory(aiDir);
+            Process.Start(new ProcessStartInfo { FileName = aiDir, UseShellExecute = true });
         }
         catch { }
     }
@@ -284,7 +302,7 @@ public partial class HelpViewModel : ObservableObject
                 "• Pre-Game Announcement Banner (Audience Monitors Only): Before a game starts (or anytime via the '🎬 Pre-Game' TV Scene button), Audience Monitors and Smart TVs display a themed welcome banner showcasing your Host Name(s), Venue Logo & Name, live Top Prize, Edition Badge, promo message, and (when Phone Sign-In is active) the scannable QR code & 1-2-3 phone login steps — never shown on the Host screen.\n\n" +
                 "• Toggleable TV Scene Switcher & Winner Photo Backdrop: Flip the TV between Auto, Pre-Game Banner, Contestant Draw, Live Board, Banker Ringing, Offer, Result, Photo Backdrop ('📸 Photo'), or Blackout. Clicking '⬛ Blackout ON' (or any active override) a second time immediately restores the previous screen!\n\n" +
                 "• Physical Case Support: Click '📄 Cheat Sheet' to copy the shuffled Case # → Dollar Value list, or swap two cases manually before play begins.\n\n" +
-                "• Proveout ('What If?') Mode: After a contestant takes a DEAL, launch Proveout Mode to open remaining cases and automatically display 'If you had said No Deal, then your offer would have been $...' after each round (without ringing the Banker phone) plus reveal the contestant's case at the end!"
+                "• Proveout ('What If?') Mode & Dramatic Proveout Boost: After a contestant takes a DEAL, launch Proveout Mode to open remaining cases and display 'If you had said No Deal, your offer would have been $...' after each round — see Topic #7 for how the '🎭 Dramatic Proveout Boost' toggle works!"
         });
 
         HelpTopics.Add(new HelpTopic
@@ -321,7 +339,7 @@ public partial class HelpViewModel : ObservableObject
                 "• Power-Failure & Crash Auto-Recovery: Every move is atomically flushed to disk (Data\\dealornodeal_recovery.json via FlushToDisk + SQLite PRAGMA synchronous=FULL). If power cuts out mid-game, relaunching Deal or No Deal automatically detects the interrupted game and offers a 1-click Restore right where you left off!\n\n" +
                 "• Auto-Save & Manual Save: Every move automatically checkpoints to SQLite (when Auto-Save is enabled), and you can click '💾 Save Game' anytime.\n\n" +
                 "• Resume Mid-Game: Open '🗂️ History & Saves', pick any In-Progress game, and click '▶ Resume / Load Game' to pick up on the exact round, cases, and offers where you left off.\n\n" +
-                "• Beat The Banker Stats & CSV Export: Review every completed game's contestant, payout, highest Banker offer, play-by-play log, and export everything to CSV for venue accounting.\n\n" +
+                "• Beat The Banker Stats, CSV Export & Automatic AI Telemetry (Data\\AiData): Review every completed game's contestant, payout, highest Banker offer, play-by-play log, and export everything to CSV for venue accounting. In addition, every game automatically writes live round-by-round telemetry JSON to Data\\AiData as play progresses so Banker AI offers can be calibrated over time (automatically cleaning up files older than 30 days or once read by AI).\n\n" +
                 "• Automatic Software Updates (maidonww.com): Deal or No Deal checks maidonww.com quietly on startup (failing silently if the venue has no internet) and lets you check anytime from Settings or the About tab. When a newer Package Version is published, you can view What's New and perform a 1-click SHA-256-verified silent upgrade while keeping all prize boards, saved games, and settings intact."
         });
 
@@ -335,6 +353,25 @@ public partial class HelpViewModel : ObservableObject
                 "• Smartphone QR Sign-Up Portal (/apply): Click '📡 Start Phone Sign-Up Server' to generate a scannable QR code for http://<your-ip>:8088/apply. Guests on the venue Wi-Fi scan the code with their phone camera and submit their name straight into the draw pool! Duplicate submissions are filtered automatically, and you can uncheck '🔓 Accepting New Phone Entries Right Now' anytime before drawing.\n\n" +
                 "• 5–10 Second 'Computer Thinking' Audience Light Show: When ready, click '🎲 SHUFFLE & DRAW WINNER' — for a randomized 5–10 seconds, Audience Monitors and Smart TVs display flashing marquee chase lights, tumbling stage props, a 3-slot rolling name drum, bouncing 8-channel analyzer bars, and live RNG telemetry before locking onto a cryptographically random winner!\n\n" +
                 "• 1-Click Send to Game & Redraw: Click '🚀 Send Winner to Game & Open Host Console' to load the winner's name into the Host Console (marking them drawn so future rounds draw from the remaining players), or click '🔄 No-Show — Draw Again' if they stepped away."
+        });
+
+        HelpTopics.Add(new HelpTopic
+        {
+            Title = "7. Proveout Mode & 'Dramatic Proveout Boost'",
+            AccentColor = "#F43F5E",
+            Summary = "What the '🎭 Dramatic Proveout Boost' Settings toggle actually accomplishes — and why live TV hosts love it.",
+            Content =
+                "1. How Proveout ('What If?') Mode Works:\n" +
+                "   • Once a contestant accepts '✅ DEAL!', their real payout is 100% locked in — nothing opened afterward changes what the venue pays.\n" +
+                "   • Clicking '🎬 Start Proveout Mode (What If?)' lets you play out the remaining cases round-by-round to show the crowd 'If you had said No Deal, your offer would have been $...' before revealing what was inside the player's personal case.\n\n" +
+                "2. What '🎭 Dramatic Proveout Boost' Accomplishes When Checked (ON):\n" +
+                "   • Zero Cost to the Venue ($0.00 Risk): Real pre-Deal Banker offers are NEVER touched by this setting. It applies strictly to hypothetical 'What If?' offers AFTER a Deal has already been accepted.\n" +
+                "   • Bigger Crowd Reactions & Hype for the Next Game (When Big Money Survives): If at least one major prize (>= 50% of Top Prize — e.g., $500, $750, or $1,000 on a $1,000 board) is still unopened during Proveout, the hypothetical 'What If?' offer is nudged +18% to +25% higher. Flashing a juiced offer on the TVs gets the whole bar gasping and laughing ('OHHH, LOOK WHAT YOU LEFT ON THE TABLE!') AND excites patrons watching from the barstools to play harder in the next game!\n" +
+                "   • Built-In Believability Guardrail (90% of Average Cap): A boosted 'What If?' offer is strictly capped at 90% of the remaining cases' mathematical average (Expected Value) and 95% of the highest remaining case. For example, if $90 and $750 remain (average $420), a normal ~$305 offer boosts to a dramatic yet 100% mathematically believable ~$370 — so sharp players doing mental math will never suspect it was nudged.\n" +
+                "   • Honest Celebration When Big Money Gets Eliminated: If the big prizes (< 50% of Top Prize left) have been knocked out, ZERO boost is applied — giving the player an honest low 'What If?' offer and a big 'YOU BEAT THE BANKER!' celebration.\n\n" +
+                "3. What Happens When Unchecked (OFF):\n" +
+                "   • Unchecking '🎭 Dramatic Proveout Boost' in Settings disables the post-Deal showmanship bump so Proveout 'What If?' offers use the exact same unboosted Banker formula as live rounds.\n" +
+                "   • Note: In both modes, Data\\AiData marks Proveout rounds separately ('WHAT IF') so Proveout theatrics never skew real Banker AI calibration."
         });
 
         SelectedTopic = HelpTopics[0];

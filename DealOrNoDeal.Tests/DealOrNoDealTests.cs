@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 16:30:00 -> Wait on state instead of fixed delays in badge tests
+// Edited on Dec 6, 2026 @ 09:56:00 -> Test DramaticProveoutOffers Settings toggle, big-money threshold, 90% EV ceiling, and zero effect on live offers
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1555,6 +1555,174 @@ public sealed class DealOrNoDealTests : IDisposable
 
         hostVm.ShowBankerOfferCommand.Execute(null);
         Assert.Equal(AudienceSceneMode.BankerOffer, audienceVm.EffectiveScene);
+    }
+
+    [Fact]
+    public void AiTelemetryService_WritesLiveJsonAsGameProgresses_PurgesFilesOlderThan30Days_AndCleansUpAfterAiRead()
+    {
+        string tempAiDir = Path.Combine(Path.GetTempPath(), $"dond_aidata_test_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempAiDir);
+
+        try
+        {
+            var db = new DealDatabaseService(_dbPath);
+            db.Initialize();
+            var settings = db.LoadSettings();
+
+            using var sound = new DealSoundService { IsEnabled = false };
+            var engine = new DealGameEngine(sound);
+            var audienceVm = new AudienceDisplayViewModel { OpeningIntroFadeOutMs = 0 };
+            var aiService = new AiTelemetryService(tempAiDir);
+            var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { }, aiTelemetry: aiService);
+
+            // Seed a stale 35-day-old JSON file and verify automatic 30-day cleanup removes it on StartNewGame
+            string expiredFile = Path.Combine(tempAiDir, "game_expired_old.json");
+            File.WriteAllText(expiredFile, "{}");
+            File.SetLastWriteTimeUtc(expiredFile, DateTime.UtcNow.AddDays(-35));
+
+            string recentFile = Path.Combine(tempAiDir, "game_recent_keep.json");
+            File.WriteAllText(recentFile, """{"SessionId":"recent_keep","IsCompleted":true,"Outcome":"DealAccepted"}""");
+            File.SetLastWriteTimeUtc(recentFile, DateTime.UtcNow.AddDays(-5));
+
+            var mulliganPreset = hostVm.AvailablePresets.First(p => p.Name.StartsWith("Mulligan", StringComparison.OrdinalIgnoreCase));
+            hostVm.SelectedPreset = mulliganPreset;
+            hostVm.ContestantName = "Patrick O'Malley";
+            hostVm.StartNewGame();
+            aiService.WaitForPendingWrites();
+
+            // 1. Expired >30-day file is purged automatically; recent 5-day file and new live game JSON exist
+            Assert.False(File.Exists(expiredFile));
+            Assert.True(File.Exists(recentFile));
+
+            string sessionFile = aiService.GetFilePathForSession(engine.TelemetrySessionId);
+            Assert.True(File.Exists(sessionFile));
+
+            // 2. While game #1 is still InProgress, ReadAndConsumeForAi consumes completed games ONLY and leaves the live game untouched!
+            var firstConsume = aiService.ReadAndConsumeForAi(includeInProgress: false);
+            Assert.Single(firstConsume);
+            Assert.Equal("recent_keep", firstConsume[0].SessionId);
+            Assert.False(File.Exists(recentFile));
+            Assert.True(File.Exists(sessionFile));
+
+            // 3. Progress through personal case selection, case opening, Banker Offer (with host override), and Deal Accepted -> JSON updates live!
+            Assert.True(engine.SelectContestantCase(1));
+            for (int c = 2; c <= 7; c++)
+            {
+                Assert.True(engine.InteractWithCase(c, suspenseMode: false));
+            }
+            audienceVm.CancelCaseReveal();
+
+            Assert.Equal(GamePhase.BankerCalling, engine.Phase);
+            decimal suggested = engine.SuggestedBankerOffer ?? 0m;
+            decimal customOffer = suggested + 12.50m;
+            Assert.True(engine.PresentBankerOffer(customOffer));
+            aiService.WaitForPendingWrites();
+
+            var midGameDoc = JsonSerializer.Deserialize<AiGameTelemetryDocument>(File.ReadAllText(sessionFile));
+            Assert.NotNull(midGameDoc);
+            Assert.False(midGameDoc!.IsCompleted);
+            Assert.Equal("Mulligan", midGameDoc.EffectiveBankerPersonality);
+            Assert.True(midGameDoc.IsMulliganLocked);
+            Assert.Equal(6, midGameDoc.CasesOpenedCount);
+            Assert.Single(midGameDoc.OfferRounds);
+            Assert.Equal(12.50m, midGameDoc.OfferRounds[0].HostOverrideDelta);
+
+            // Accept the Deal -> game completes and updates JSON with FinalPayout & IsCompleted = true
+            Assert.True(engine.AcceptDeal());
+            aiService.WaitForPendingWrites();
+
+            // 4. AI reads completed telemetry -> returns the completed game AND cleans up (deletes) the JSON file immediately!
+            var secondConsume = aiService.ReadAndConsumeForAi(includeInProgress: false);
+            var completedDoc = Assert.Single(secondConsume);
+            Assert.Equal(engine.TelemetrySessionId, completedDoc.SessionId);
+            Assert.True(completedDoc.IsCompleted);
+            Assert.Equal(GameOutcome.DealAccepted, completedDoc.Outcome);
+            Assert.Equal(customOffer, completedDoc.FinalPayout);
+            Assert.Equal("DEAL", completedDoc.OfferRounds[0].Decision);
+
+            // File is deleted right after AI read
+            Assert.False(File.Exists(sessionFile));
+            Assert.Empty(Directory.GetFiles(tempAiDir, "game_*.json"));
+        }
+        finally
+        {
+            try { if (Directory.Exists(tempAiDir)) Directory.Delete(tempAiDir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void DramaticProveoutOffers_BoostsWhatIfOffersOnlyWhenEnabledAndBigMoneyRemains_NeverAffectingLiveOffers()
+    {
+        // 1. Direct BankerEngine verification: Sara's Round 9 ($90 + $750 on $1,000 Mulligan board, EV = $420)
+        decimal[] bigMoneyPair = [90m, 750m];
+        var unboostedR9 = BankerEngine.CalculateOffer(bigMoneyPair, 26, 9, BankerPersonality.Mulligan, boardTopPrize: 1000m, applyDramaticProveoutBoost: false);
+        var boostedR9 = BankerEngine.CalculateOffer(bigMoneyPair, 26, 9, BankerPersonality.Mulligan, boardTopPrize: 1000m, applyDramaticProveoutBoost: true);
+
+        Assert.True(boostedR9.SuggestedOffer > unboostedR9.SuggestedOffer);
+        Assert.True(boostedR9.SuggestedOffer <= 420m * 0.90m); // Never exceeds 90% of Expected Value
+        Assert.True(boostedR9.SuggestedOffer < 750m);
+
+        // When big money (<50% of $1,000 Top Prize) is already gone ($15 + $300), NO boost is applied even when enabled!
+        decimal[] smallPair = [15m, 300m];
+        var unboostedSmall = BankerEngine.CalculateOffer(smallPair, 26, 9, BankerPersonality.Mulligan, boardTopPrize: 1000m, applyDramaticProveoutBoost: false);
+        var boostedSmall = BankerEngine.CalculateOffer(smallPair, 26, 9, BankerPersonality.Mulligan, boardTopPrize: 1000m, applyDramaticProveoutBoost: true);
+        Assert.Equal(unboostedSmall.SuggestedOffer, boostedSmall.SuggestedOffer);
+
+        // 2. End-to-end Settings toggle & DealGameEngine verification (real offers are NEVER boosted; Proveout respects toggle)
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+        Assert.True(settings.DramaticProveoutOffers);
+
+        using var sound = new DealSoundService { IsEnabled = false };
+        var engine = new DealGameEngine(sound);
+        var audienceVm = new AudienceDisplayViewModel { OpeningIntroFadeOutMs = 0 };
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+
+        var mulliganPreset = hostVm.AvailablePresets.First(p => p.Name.StartsWith("Mulligan", StringComparison.OrdinalIgnoreCase));
+        var deterministicAmounts = mulliganPreset.Slots
+            .OrderBy(s => s.Amount)
+            .Select((s, idx) => (CaseNum: idx + 1, s.Amount))
+            .ToDictionary(x => x.CaseNum, x => x.Amount); // Case #26 = $1,000, Case #25 = $750, Case #1 = $1
+
+        // Run Game A with DramaticProveoutOffers = TRUE vs Game B with DramaticProveoutOffers = FALSE
+        engine.StartNewGame(mulliganPreset, "Player A", "Host", "Mulligan's", BankerPersonality.Mulligan, deterministicAmounts);
+        engine.DramaticProveoutOffers = true;
+        Assert.True(engine.SelectContestantCase(1)); // $1 personal case; $1,000 stays in Case #26!
+        for (int c = 2; c <= 7; c++) Assert.True(engine.InteractWithCase(c, suspenseMode: false));
+
+        decimal liveOfferWhenTrue = engine.SuggestedBankerOffer ?? 0m;
+        Assert.True(engine.PresentBankerOffer());
+        Assert.True(engine.AcceptDeal());
+        Assert.True(engine.StartProveout());
+        for (int c = 8; c <= 12; c++) Assert.True(engine.InteractWithCase(c, suspenseMode: false)); // Completes Proveout Round 2 with $1,000 still alive
+        decimal proveoutOfferWhenTrue = engine.CurrentBankerOffer ?? 0m;
+
+        // Turn OFF DramaticProveoutOffers via SettingsViewModel and verify persistence + unboosted Proveout
+        var settingsVm = new SettingsViewModel(db, settings, hostVm.ApplySettings, _ => { })
+        {
+            DramaticProveoutOffers = false
+        };
+        settingsVm.SaveSettingsCommand.Execute(null);
+        Assert.False(db.LoadSettings().DramaticProveoutOffers);
+        Assert.False(engine.DramaticProveoutOffers);
+
+        engine.StartNewGame(mulliganPreset, "Player B", "Host", "Mulligan's", BankerPersonality.Mulligan, deterministicAmounts);
+        engine.DramaticProveoutOffers = false;
+        Assert.True(engine.SelectContestantCase(1));
+        for (int c = 2; c <= 7; c++) Assert.True(engine.InteractWithCase(c, suspenseMode: false));
+
+        decimal liveOfferWhenFalse = engine.SuggestedBankerOffer ?? 0m;
+        // Real pre-Deal Round 1 offer is 100% identical!
+        Assert.Equal(liveOfferWhenFalse, liveOfferWhenTrue);
+
+        Assert.True(engine.PresentBankerOffer());
+        Assert.True(engine.AcceptDeal());
+        Assert.True(engine.StartProveout());
+        for (int c = 8; c <= 12; c++) Assert.True(engine.InteractWithCase(c, suspenseMode: false));
+        decimal proveoutOfferWhenFalse = engine.CurrentBankerOffer ?? 0m;
+
+        Assert.True(proveoutOfferWhenTrue > proveoutOfferWhenFalse);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)

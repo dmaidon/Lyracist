@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 10:31:00 -> Enforce strict >= MinRemaining floor across all Banker personalities, equal-case boards, and post-rounding offers
+// Edited on Dec 6, 2026 @ 09:52:00 -> Add optional ApplyDramaticProveoutBoost for post-Deal Proveout 'What If?' offers when big money remains
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -60,7 +60,8 @@ public static class BankerEngine
         decimal? lastOpenedAmount = null,
         decimal? boardTopPrize = null,
         double? wildcardMultiplier = null,
-        decimal? previousRoundExpectedValue = null)
+        decimal? previousRoundExpectedValue = null,
+        bool applyDramaticProveoutBoost = false)
     {
         if (remainingAmounts == null || remainingAmounts.Count == 0)
         {
@@ -82,10 +83,15 @@ public static class BankerEngine
 
         if (personality == BankerPersonality.Mulligan)
         {
+            decimal effectiveTop = boardTopPrize ?? max;
             decimal mulliganRaw = CalculateMulliganRawOffer(remainingAmounts, progress, min, max, ev, previousRoundExpectedValue);
             decimal mulliganRounded = Math.Max(min, RoundForShow(mulliganRaw, max));
+            if (applyDramaticProveoutBoost)
+            {
+                mulliganRounded = ApplyDramaticProveoutBoost(mulliganRounded, remainingAmounts, effectiveTop);
+            }
             double mulliganPct = ev > 0m ? (double)(mulliganRounded / ev) * 100.0 : 0.0;
-            string mulliganMsg = BuildBankerMessage(remainingAmounts, max, boardTopPrize ?? max, lastOpenedAmount, currentRound, personality);
+            string mulliganMsg = BuildBankerMessage(remainingAmounts, max, effectiveTop, lastOpenedAmount, currentRound, personality);
 
             return new BankerCalculationResult(
                 SuggestedOffer: mulliganRounded,
@@ -127,8 +133,14 @@ public static class BankerEngine
             rawOffer = Math.Max(min, rawOffer);
         }
 
+        decimal effectiveTopPrize = boardTopPrize ?? max;
         decimal roundedOffer = Math.Max(min, RoundForShow(rawOffer, max));
-        string message = BuildBankerMessage(remainingAmounts, max, boardTopPrize ?? max, lastOpenedAmount, currentRound, personality);
+        if (applyDramaticProveoutBoost)
+        {
+            roundedOffer = ApplyDramaticProveoutBoost(roundedOffer, remainingAmounts, effectiveTopPrize);
+        }
+        double reportedPct = ev > 0m ? (double)(roundedOffer / ev) * 100.0 : effectiveFactor * 100.0;
+        string message = BuildBankerMessage(remainingAmounts, max, effectiveTopPrize, lastOpenedAmount, currentRound, personality);
 
         return new BankerCalculationResult(
             SuggestedOffer: roundedOffer,
@@ -136,8 +148,40 @@ public static class BankerEngine
             RootMeanSquare: Math.Round(rms, 2),
             MinRemaining: min,
             MaxRemaining: max,
-            RoundGenerosityFactor: Math.Round(effectiveFactor * 100.0, 1),
+            RoundGenerosityFactor: Math.Round(reportedPct, 1),
             SuggestedMessage: message);
+    }
+
+    /// <summary>
+    /// Boosts post-Deal Proveout ("What If?") offers by 18%–25% (capped at 90% of Expected Value and 95% of Max Remaining)
+    /// ONLY when at least one major prize (&gt;= 50% of <paramref name="boardTopPrize"/>) is still unopened on the board.
+    /// Leaves Proveout offers untouched when top prizes have already been eliminated.
+    /// </summary>
+    public static decimal ApplyDramaticProveoutBoost(
+        decimal baseOffer,
+        IReadOnlyList<decimal> remainingAmounts,
+        decimal boardTopPrize)
+    {
+        if (remainingAmounts == null || remainingAmounts.Count < 2 || boardTopPrize <= 0m)
+        {
+            return baseOffer;
+        }
+
+        decimal min = remainingAmounts.Min();
+        decimal max = remainingAmounts.Max();
+        if (max <= min || max < boardTopPrize * 0.50m)
+        {
+            return Math.Max(min, baseOffer);
+        }
+
+        decimal ev = remainingAmounts.Average();
+        double topRatio = Math.Clamp((double)(max / boardTopPrize), 0.50, 1.0);
+        double t = (topRatio - 0.50) / 0.50; // 0.0 at 50% of Top Prize -> 1.0 at 100% Top Prize
+        decimal boostMultiplier = 1.18m + (0.07m * (decimal)t); // +18% up to +25%
+
+        decimal ceiling = Math.Max(baseOffer, Math.Min(ev * 0.90m, max * 0.95m));
+        decimal boosted = Math.Min(baseOffer * boostMultiplier, ceiling);
+        return Math.Max(min, RoundForShow(boosted, max));
     }
 
     private static decimal CalculateMulliganRawOffer(

@@ -1,4 +1,4 @@
-<!-- Edited on Aug 10, 2026 @ 14:38:00 -> Add Spitballing / Idea Exploration Rule -->
+<!-- Edited on Dec 6, 2026 @ 10:03:00 -> Include standalone DealOrNoDeal_User_Manual (.md, .docx, .pdf) in User Manual Documentation Rule -->
 # Lyracist Project-Scoped Rules
 
 ## CDG Decoding Reference Repositories
@@ -25,7 +25,7 @@ There should never be but one edited header at the top of a page.  it should alw
 
 ## User Manual Documentation Rule
 
-Whenever changes are made that affect how a user uses the applications in this solution (excluding the keygen), you must update the user manuals in `C:\VB26\Lyracist\Documentation` (`Lyracist_User_Manual.docx` and the corresponding PDF file) accordingly. This documentation must be updated whenever there is an important change that needs documenting.
+Whenever changes are made that affect how a user uses the applications in this solution (excluding the keygen), you must update the user manuals in `C:\VB26\Lyracist\Documentation` (`Lyracist_User_Manual.docx` and the corresponding PDF file, plus `DealOrNoDeal_User_Manual.md`, `DealOrNoDeal_User_Manual.docx`, and `DealOrNoDeal_User_Manual.pdf` whenever `DealOrNoDeal` is affected) accordingly. This documentation must be updated whenever there is an important change that needs documenting.
 
 ## Error List Cleanliness Rule
 
@@ -38,3 +38,7 @@ Whenever the user mentions "spitballing", "thinking out loud", "tossing around i
 ## Application Update/Change Instructions
 
 Whenever changes are made to the source code of any application in this solution, you must update the Readme.md and ChangeLog.md files accordingly. These files should be updated whenever there is an important change that needs documenting. Also, if the changes can be applied to the other applications, the necessary changes and updates should be applied to all applicable applications, if possible.
+
+## Deal or No Deal AI Telemetry (`Data\AiData`) Rule
+
+`DealOrNoDeal` automatically writes per-game live JSON telemetry into `<AppDir>\Data\AiData\game_<SessionId>.json` (with automatic 30-day expiration). Whenever an AI assistant reads `Data\AiData\game_*.json` files to analyze play history or calibrate `BankerEngine`, it MUST clean up (delete) the consumed completed `.json` files immediately after reading them (via `Deploy\Consume-DealAiData.ps1` or `AiTelemetryService.ReadAndConsumeForAi()`), leaving any `InProgress` game file untouched.

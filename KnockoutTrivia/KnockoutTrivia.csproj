@@ -13,8 +13,8 @@
     <Title>Knockout Trivia</Title>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.1.1</Version>
-    <AssemblyVersion>26.12.3.131</AssemblyVersion>
-    <FileVersion>26.12.3.131</FileVersion>
+    <AssemblyVersion>26.12.6.132</AssemblyVersion>
+    <FileVersion>26.12.6.132</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>glove.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\Lyracist</BaseOutputPath>

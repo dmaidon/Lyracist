@@ -385,6 +385,8 @@ FodyWeavers.xsd
 Data/*.db
 !Data/trivia.db
 Data/*.json
+Data/AiData/
+**/Data/AiData/
 Settings/*.json
 !Settings/VenueGraphics/
 
@@ -419,6 +421,8 @@ Deploy/Deploy-Lyracist.ps1
 # User manual builds (kept locally, not tracked)
 Documentation/Lyracist_User_Manual.docx
 Documentation/Lyracist_User_Manual.pdf
+Documentation/DealOrNoDeal_User_Manual.docx
+Documentation/DealOrNoDeal_User_Manual.pdf
 
 # User-imported shaders in Shaders/ (only the 8 built-in .glsl presets are tracked in git)
 Shaders/*

@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 16:00:00 -> Release any held reveal before Banker/Proveout host actions
+// Edited on Dec 6, 2026 @ 09:54:00 -> Sync DramaticProveoutOffers setting into DealGameEngine live and on StartNewGame
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -17,6 +17,7 @@ public partial class GameHostViewModel : ObservableObject
     private readonly IDealSoundService _sound;
     private readonly AudienceDisplayViewModel _audienceVm;
     private readonly IGameRecoveryService? _recovery;
+    private readonly IAiTelemetryService? _aiTelemetry;
     private readonly Action<string> _notify;
     private readonly Action _onHistoryChanged;
     private DealSettings _settings;
@@ -191,13 +192,15 @@ public partial class GameHostViewModel : ObservableObject
         DealSettings settings,
         Action<string> notify,
         Action onHistoryChanged,
-        IGameRecoveryService? recovery = null)
+        IGameRecoveryService? recovery = null,
+        IAiTelemetryService? aiTelemetry = null)
     {
         _engine = engine;
         _db = db;
         _sound = sound;
         _audienceVm = audienceVm;
         _recovery = recovery;
+        _aiTelemetry = aiTelemetry;
         _settings = settings;
         _notify = notify;
         _onHistoryChanged = onHistoryChanged;
@@ -212,6 +215,7 @@ public partial class GameHostViewModel : ObservableObject
         _sound.IsEnabled = _isSoundEnabled;
         _sound.IsBgmEnabled = _isBgmEnabled;
         _sound.Volume = _soundVolume;
+        _engine.DramaticProveoutOffers = settings.DramaticProveoutOffers;
 
         _engine.StateChanged += (_, _) => RefreshFromEngine();
         _engine.CaseOpened += (_, args) => _audienceVm.StartCaseReveal(args, _sound);
@@ -231,6 +235,7 @@ public partial class GameHostViewModel : ObservableObject
         IsBarrelStyle = settings.CaseVisualStyle == CaseVisualStyle.BourbonBarrel;
         IsBriefcaseStyle = !IsBarrelStyle;
         _engine.BankerPersonality = settings.BankerPersonality;
+        _engine.DramaticProveoutOffers = settings.DramaticProveoutOffers;
         _engine.HostName = settings.HostName;
         _engine.VenueName = settings.VenueName;
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
@@ -239,6 +244,7 @@ public partial class GameHostViewModel : ObservableObject
             _audienceVm.ClearPendingBadgeNow();
         }
         _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
+        _aiTelemetry?.WriteProgress(_engine);
     }
 
     partial void OnSelectedPresetChanged(PrizeBoardPreset? value)
@@ -315,6 +321,7 @@ public partial class GameHostViewModel : ObservableObject
         }
         _audienceVm.SyncFromEngine(_engine, _settings, value, SelectedPreset);
         _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
+        _aiTelemetry?.WriteProgress(_engine);
         _recovery?.SaveCheckpoint(_engine, value, isCleanExit: false);
         _notify($"Audience display scene set to: {value}");
     }
@@ -324,6 +331,7 @@ public partial class GameHostViewModel : ObservableObject
         _engine.ContestantName = NameFormatting.ProperCase(value?.Trim() ?? string.Empty);
         _audienceVm.SyncFromEngine(_engine, _settings, SelectedSceneOverride, SelectedPreset);
         _recovery?.SaveCheckpoint(_engine, SelectedSceneOverride, isCleanExit: false);
+        _aiTelemetry?.WriteProgress(_engine);
     }
 
     public void NormalizeContestantName()
@@ -339,6 +347,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         _engine.Notes = value;
         _recovery?.SaveCheckpoint(_engine, SelectedSceneOverride, isCleanExit: false);
+        _aiTelemetry?.WriteProgress(_engine);
     }
 
     [RelayCommand]
@@ -362,6 +371,7 @@ public partial class GameHostViewModel : ObservableObject
         _db.SaveSettings(_settings);
 
         NormalizeContestantName();
+        _aiTelemetry?.PurgeExpiredFiles(AiTelemetryService.DefaultRetentionDays);
         _audienceVm.CancelCaseReveal();
         _audienceVm.CancelOpeningIntro(_sound);
         SelectedSceneOverride = AudienceSceneMode.Auto;
@@ -371,6 +381,7 @@ public partial class GameHostViewModel : ObservableObject
             _settings.HostName,
             _settings.VenueName,
             _settings.BankerPersonality);
+        _engine.DramaticProveoutOffers = _settings.DramaticProveoutOffers;
 
         string topPrizeFormatted = CurrencyFormatter.Format(preset.TopPrize, _engine.CurrencySymbol);
         _audienceVm.StartOpeningIntro(_engine.ContestantName, topPrizeFormatted, _settings.HostName, _sound);
@@ -437,8 +448,9 @@ public partial class GameHostViewModel : ObservableObject
             _recovery?.ClearCheckpoint();
         }
 
-        // Make sure the last queued background checkpoint is on disk before the process exits
+        // Make sure the last queued background checkpoint and AI telemetry write are on disk before the process exits
         _recovery?.WaitForPendingWrites();
+        _aiTelemetry?.WaitForPendingWrites();
     }
 
     /// <summary>
@@ -454,7 +466,9 @@ public partial class GameHostViewModel : ObservableObject
             temp.RestoreFromSnapshot(checkpoint.Snapshot);
             var record = temp.BuildSavedGameRecord();
             // SaveGame inserts a new row if the original record no longer exists
-            _db.SaveGame(record);
+            long savedId = _db.SaveGame(record);
+            temp.SavedGameId = savedId;
+            _aiTelemetry?.WriteProgress(temp);
         }
         catch (Exception ex)
         {
@@ -520,6 +534,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         _audienceVm.ReleaseOpeningIntro(_sound, playChooseCaseCue: _engine.Phase == GamePhase.SelectContestantCase);
         _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
+        _aiTelemetry?.WriteProgress(_engine);
         _notify("Fading out Opening Screen to live Game Board...");
     }
 
@@ -730,6 +745,7 @@ public partial class GameHostViewModel : ObservableObject
         var record = _engine.BuildSavedGameRecord();
         long id = _db.SaveGame(record);
         _engine.SavedGameId = id;
+        _aiTelemetry?.WriteProgress(_engine);
         _onHistoryChanged();
         _notify($"Game saved to database (#{id} • {record.OutcomeLabel}).");
     }
@@ -815,6 +831,7 @@ public partial class GameHostViewModel : ObservableObject
             var record = _engine.BuildSavedGameRecord();
             long id = _db.SaveGame(record);
             _engine.SavedGameId = id;
+            _aiTelemetry?.WriteProgress(_engine);
             _onHistoryChanged();
         }
         catch
@@ -831,6 +848,7 @@ public partial class GameHostViewModel : ObservableObject
             _audienceVm.ClearPendingBadgeNow();
         }
         _sound.SyncGameAudioState(_engine.Phase, _audienceVm.EffectiveScene, _audienceVm.IsOpeningIntroVisible);
+        _aiTelemetry?.WriteProgress(_engine);
 
         // The items are shared instances that update in place, so only re-copy when the set itself changed
         MirrorIfChanged(LowSlots, _audienceVm.LowSlots);

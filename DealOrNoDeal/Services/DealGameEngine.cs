@@ -1,4 +1,4 @@
-// Edited on Dec 5, 2026 @ 10:31:00 -> Never allow Banker or Proveout offers below MinRemainingAmount on the board
+// Edited on Dec 6, 2026 @ 09:54:00 -> Apply DramaticProveoutOffers boost exclusively during post-Deal Proveout rounds when enabled
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -38,6 +38,7 @@ public sealed class DealGameEngine
     public event EventHandler<CaseRevealEventArgs>? CaseOpened;
 
     public long? SavedGameId { get; set; }
+    public string TelemetrySessionId { get; private set; } = string.Empty;
     public long? PresetId { get; private set; }
     public string PresetName { get; private set; } = string.Empty;
     public string CurrencySymbol { get; private set; } = "$";
@@ -45,6 +46,7 @@ public sealed class DealGameEngine
     public string HostName { get; set; } = "Guest DJ";
     public string VenueName { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
+    public bool DramaticProveoutOffers { get; set; } = true;
     private BankerPersonality _bankerPersonality = BankerPersonality.Classic;
 
     public bool IsMulliganAlgorithmLocked => BankerEngine.IsMulliganPreset(PresetName);
@@ -131,6 +133,7 @@ public sealed class DealGameEngine
 
         _undoStack.Clear();
         SavedGameId = null;
+        TelemetrySessionId = $"{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..8]}";
         PresetId = preset.Id > 0 ? preset.Id : null;
         PresetName = preset.Name;
         CurrencySymbol = string.IsNullOrWhiteSpace(preset.CurrencySymbol) ? "$" : preset.CurrencySymbol.Trim();
@@ -750,6 +753,10 @@ public sealed class DealGameEngine
     public BankerCalculationResult PrepareBankerOfferCalculation()
     {
         var remaining = Cases.Where(c => !c.IsOpened).Select(c => c.Amount).ToList();
+        bool boostProveout = DramaticProveoutOffers
+            && Outcome == GameOutcome.DealAccepted
+            && Phase is GamePhase.Proveout or GamePhase.ProveoutOffer;
+
         var calc = BankerEngine.CalculateOffer(
             remaining,
             Cases.Count,
@@ -758,7 +765,8 @@ public sealed class DealGameEngine
             LastRevealedAmount,
             BoardTopPrize,
             WildcardMultiplier,
-            RoundStartExpectedValue);
+            RoundStartExpectedValue,
+            applyDramaticProveoutBoost: boostProveout);
 
         SuggestedBankerOffer = calc.SuggestedOffer;
         CurrentBankerOffer = calc.SuggestedOffer;
@@ -771,6 +779,7 @@ public sealed class DealGameEngine
     {
         return new GameSnapshot
         {
+            TelemetrySessionId = TelemetrySessionId,
             SavedGameId = SavedGameId,
             PresetId = PresetId,
             PresetName = PresetName,
@@ -780,6 +789,7 @@ public sealed class DealGameEngine
             VenueName = VenueName,
             Notes = Notes,
             BankerPersonality = BankerPersonality,
+            DramaticProveoutOffers = DramaticProveoutOffers,
             Phase = Phase,
             Outcome = Outcome,
             CurrentRound = CurrentRound,
@@ -927,6 +937,9 @@ public sealed class DealGameEngine
     private void ApplySnapshot(GameSnapshot snap)
     {
         SavedGameId = snap.SavedGameId;
+        TelemetrySessionId = !string.IsNullOrWhiteSpace(snap.TelemetrySessionId)
+            ? snap.TelemetrySessionId
+            : $"legacy_{snap.StartedUtc:yyyyMMdd_HHmmss}_{snap.SavedGameId ?? 0}";
         PresetId = snap.PresetId;
         PresetName = snap.PresetName;
         CurrencySymbol = string.IsNullOrWhiteSpace(snap.CurrencySymbol) ? "$" : snap.CurrencySymbol;
@@ -935,6 +948,7 @@ public sealed class DealGameEngine
         VenueName = snap.VenueName;
         Notes = snap.Notes;
         BankerPersonality = snap.BankerPersonality;
+        DramaticProveoutOffers = snap.DramaticProveoutOffers;
         Phase = snap.Phase;
         Outcome = snap.Outcome;
         CurrentRound = snap.CurrentRound;

@@ -12,8 +12,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Version>1.1.1</Version>
-    <AssemblyVersion>26.12.3.646</AssemblyVersion>
-    <FileVersion>26.12.3.646</FileVersion>
+    <AssemblyVersion>26.12.6.647</AssemblyVersion>
+    <FileVersion>26.12.6.647</FileVersion>
     <ApplicationIcon>Assets\LyracistIcon.ico</ApplicationIcon>
     <PackageIcon>mic_128.png</PackageIcon>
     <!-- Report each monitor's true physical resolution/DPI on mixed-DPI multi-monitor setups. -->

@@ -1,4 +1,4 @@
-// Edited on Nov 27, 2026 @ 13:06:30 -> Add Globals.OriginalsDir for indie artist original backing track uploads
+// Edited on Dec 6, 2026 @ 09:20:00 -> Add Globals.AiDataDir (Data\AiData) for live game telemetry JSON files
 using System;
 using System.IO;
 
@@ -58,6 +58,9 @@ namespace Lyracist.Shared
 
         // 9. Originals directory (in Data) - a folder for performer-submitted original backing tracks (.mp3, .wav, .mp4, .zip).
         public static string OriginalsDir => Path.Combine(DataDir, "Originals");
+
+        // 10. AiData directory (in Data) - automatic per-game telemetry JSON files for Banker AI calibration (30-day & post-read cleanup).
+        public static string AiDataDir => Path.Combine(DataDir, "AiData");
 
         private static string SanitizeAppName(string appName)
         {
