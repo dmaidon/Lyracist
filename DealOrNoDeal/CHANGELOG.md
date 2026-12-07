@@ -8,6 +8,7 @@ Suite-wide entries (shared code, other apps) live in the repository root `CHANGE
 
 ### 2026-12-07 — Rounding, recovery tools and reports
 
+- Deal or No Deal AI data files are now named `<Venue>_MMMdyyyy.json`, with `-i` while the game is unfinished.
 - **Added**: Banker offer rounding option (cents, $1, $5, $10), Replay Ring and Board/Auto buttons, Sound Check, and Banker Report.
 - **Changed**: an early Banker call now resumes the same round after No Deal; AI data files no longer include contestant names or notes, and stay open during Proveout.
 - **Fixed**: Wildcard offers survive Undo and recovery; Undo keeps the Proveout Boost setting; host banner updates when the badge clears; title screen case number matches the board.

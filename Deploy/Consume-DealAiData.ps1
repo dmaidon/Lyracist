@@ -1,4 +1,4 @@
-# Edited on Dec 7, 2026 @ 14:00:00 -> Treat only IsCompleted games as finished; remove files only after output is saved
+# Edited on Dec 7, 2026 @ 14:00:00 -> Read <Venue>_MMMdyyyy.json files; treat only IsCompleted games as finished; remove files only after output is saved
 param(
     [string]$AiDataPath = "",
     [switch]$IncludeInProgress,
@@ -34,12 +34,12 @@ Get-ChildItem -Path $AiDataPath -File -Recurse -ErrorAction SilentlyContinue | W
     Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue
 }
 
-# 2. Read completed game_*.json files and immediately clean them up after reading
+# 2. Read completed game data files and immediately clean them up after reading
 $consumed = @()
 $consumedFiles = @()
 $skippedInProgress = 0
 
-Get-ChildItem -Path $AiDataPath -Filter "game_*.json" -File | Sort-Object Name | ForEach-Object {
+Get-ChildItem -Path $AiDataPath -Filter "*.json" -File | Sort-Object Name | ForEach-Object {
     $file = $_
     try {
         $doc = Get-Content -Path $file.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -47,7 +47,7 @@ Get-ChildItem -Path $AiDataPath -Filter "game_*.json" -File | Sort-Object Name |
         Write-Warning "Skipped unreadable file $($file.Name): $($_.Exception.Message)"
         return
     }
-    if ($null -ne $doc) {
+    if ($null -ne $doc -and $doc.SessionId) {
         $isDone = $doc.IsCompleted -eq $true
         if (-not $IncludeInProgress -and -not $isDone) {
             $skippedInProgress++
@@ -76,7 +76,7 @@ if (-not [string]::IsNullOrWhiteSpace($SaveSummaryPath)) {
     # Output only goes to the pipeline: keep the originals in Consumed\ until the 30-day purge
     $archive = Join-Path $AiDataPath "Consumed"
     New-Item -ItemType Directory -Path $archive -Force | Out-Null
-    $consumedFiles | ForEach-Object { Move-Item -Path $_.FullName -Destination $archive -Force }
+    $consumedFiles | ForEach-Object { Move-Item -Path $_.FullName -Destination (Join-Path $archive "$($_.BaseName)_$(Get-Date -Format HHmmssfff).json") -Force }
 }
 
 Write-Output $jsonOut

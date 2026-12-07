@@ -1594,7 +1594,8 @@ public sealed class DealOrNoDealTests : IDisposable
             Assert.False(File.Exists(expiredFile));
             Assert.True(File.Exists(recentFile));
 
-            string sessionFile = aiService.GetFilePathForSession(engine.TelemetrySessionId);
+            string sessionFile = aiService.GetFilePathForSession(engine.TelemetrySessionId)!;
+            Assert.EndsWith("-i.json", sessionFile);
             Assert.True(File.Exists(sessionFile));
 
             // 2. While game #1 is still InProgress, ReadAndConsumeForAi consumes completed games ONLY and leaves the live game untouched!
@@ -1642,7 +1643,7 @@ public sealed class DealOrNoDealTests : IDisposable
 
             // File is deleted right after AI read
             Assert.False(File.Exists(sessionFile));
-            Assert.Empty(Directory.GetFiles(tempAiDir, "game_*.json"));
+            Assert.Empty(Directory.GetFiles(tempAiDir, "*.json"));
         }
         finally
         {

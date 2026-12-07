@@ -1,4 +1,4 @@
-<!-- Edited on Dec 7, 2026 @ 14:00:00 -> Add rounding, recovery buttons, sound check and Banker report -->
+<!-- Edited on Dec 7, 2026 @ 14:00:00 -> Document AI data file names -->
 # Deal or No Deal — Host Edition: User Manual
 
 **Version:** 1.0.2  
@@ -100,5 +100,5 @@
 
 - **SQLite Persistence (`Data\dealornodeal.db`)**: Stores all prize boards, saved/resumable games, completed history with *"Beat The Banker"* stats, CSV export, contestant draw pools, and settings.
 - **Power-Failure Auto-Recovery (`Data\dealornodeal_recovery.json`)**: Atomically checkpoints every move on disk; if power cuts out mid-game, relaunching offers 1-click restoration right where you left off.
-- **Automatic Live AI Telemetry (`Data\AiData\game_<SessionId>.json`)**: Writes live round-by-round JSON telemetry (EV, suggested vs. actual offers, `% of EV`, host overrides, decisions, and payouts — with Proveout rounds tagged separately) for ongoing Banker AI calibration. Files older than **30 days** are purged automatically, and completed files are deleted immediately after AI reads them. Use **`🤖 Open AI Data Folder`** in Settings to inspect the folder.
+- **Automatic Live AI Telemetry (`Data\AiData\<Venue>_MMMdyyyy.json`)**: Writes live round-by-round JSON telemetry (EV, suggested vs. actual offers, `% of EV`, host overrides, decisions, and payouts — with Proveout rounds tagged separately) for ongoing Banker AI calibration. Unfinished games end in `-i` (for example `Rusty Anchor_Dec72026-i.json`), and a second game at the same venue that day adds `(2)`. Files older than **30 days** are purged automatically, and completed files are deleted immediately after AI reads them. Use **`🤖 Open AI Data Folder`** in Settings to inspect the folder.
 - **Website Auto-Updates (`maidonww.com`)**: Silently checks `dond-version.json` on startup (failing silently if offline) and supports 1-click SHA-256-verified upgrades from **About** or **Settings** while preserving `dealornodeal.db`.

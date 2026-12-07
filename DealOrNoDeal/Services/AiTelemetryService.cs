@@ -1,5 +1,6 @@
-// Edited on Dec 7, 2026 @ 14:00:00 -> Leave contestant names out, keep CompletedUtc stable, hold games open during Proveout
+// Edited on Dec 7, 2026 @ 14:00:00 -> Name AI data files <Venue>_MMMdyyyy.json, with -i while unfinished
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -203,7 +204,7 @@ public sealed class AiTelemetryService : IAiTelemetryService
                     return results;
                 }
 
-                var files = Directory.EnumerateFiles(AiDataDirectory, "game_*.json")
+                var files = Directory.EnumerateFiles(AiDataDirectory, "*.json")
                     .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
@@ -251,10 +252,42 @@ public sealed class AiTelemetryService : IAiTelemetryService
         }
     }
 
-    public string GetFilePathForSession(string sessionId)
+    /// <summary>The file currently holding this session's data, or null if none has been written.</summary>
+    public string? GetFilePathForSession(string sessionId)
     {
+        if (!Directory.Exists(AiDataDirectory)) return null;
         string safeId = SanitizeSessionId(sessionId);
-        return Path.Combine(AiDataDirectory, $"game_{safeId}.json");
+        return Directory.EnumerateFiles(AiDataDirectory, "*.json")
+            .FirstOrDefault(f => string.Equals(ReadSessionId(f), safeId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string? ReadSessionId(string path)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(File.ReadAllBytes(path));
+            return json.RootElement.TryGetProperty("SessionId", out var id) ? id.GetString() : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    // <Venue>_MMMdyyyy[(n)][-i].json; (n) separates games from the same venue and day
+    private string BuildTargetPath(AiGameTelemetryDocument doc, string? currentPath)
+    {
+        string venue = string.IsNullOrWhiteSpace(doc.VenueName) ? "DOND" : SanitizeSessionId(doc.VenueName);
+        string date = doc.StartedUtc.ToLocalTime().ToString("MMMdyyyy", CultureInfo.InvariantCulture);
+        string suffix = doc.IsCompleted ? string.Empty : "-i";
+
+        for (int n = 1; ; n++)
+        {
+            string stem = Path.Combine(AiDataDirectory, n == 1 ? $"{venue}_{date}" : $"{venue}_{date}({n})");
+            bool takenByOther = new[] { stem + ".json", stem + "-i.json" }
+                .Any(f => File.Exists(f) && !string.Equals(f, currentPath, StringComparison.OrdinalIgnoreCase));
+            if (!takenByOther) return stem + suffix + ".json";
+        }
     }
 
     private void WriterLoop()
@@ -295,7 +328,8 @@ public sealed class AiTelemetryService : IAiTelemetryService
             try
             {
                 Directory.CreateDirectory(AiDataDirectory);
-                string targetPath = GetFilePathForSession(doc.SessionId);
+                string? currentPath = GetFilePathForSession(doc.SessionId);
+                string targetPath = BuildTargetPath(doc, currentPath);
                 string tmpPath = targetPath + ".tmp";
                 byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(doc, WriteJsonOptions);
 
@@ -306,6 +340,11 @@ public sealed class AiTelemetryService : IAiTelemetryService
                 }
 
                 File.Move(tmpPath, targetPath, overwrite: true);
+
+                if (currentPath != null && !string.Equals(currentPath, targetPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(currentPath);
+                }
             }
             catch (Exception ex)
             {
