@@ -1,7 +1,7 @@
-<!-- Edited on Dec 7, 2026 @ 14:00:00 -> Document AI data file names -->
+<!-- Edited on Dec 8, 2026 @ 08:52:00 -> Document required Contestant Name before starting a new game -->
 # Deal or No Deal — Host Edition: User Manual
 
-**Version:** 1.0.2  
+**Version:** 1.0.3  
 **Author:** Dennis N. Maidon — PAROLE Software  
 **Platform:** Windows 10 / Windows 11 (`win-x64`, self-contained)
 
@@ -18,7 +18,7 @@
    - Click **`🎲 SHUFFLE & DRAW WINNER`** for the 5–10 second "Computer Thinking" Audience light show, then click **`🚀 Send Winner to Game & Open Host Console`**.
 3. **Start the Show**:
    - Choose your Prize Board preset (e.g., *Mulligan's Game - 26 cases ($1 - $1000)*, *Classic 26-Case TV ($0.01 - $1M)*, *Venue Jackpot ($0.01 - $1,000)*, or *Bar & Pub Night ($0.01 - $100)*).
-   - Confirm the Contestant's Name and click **`🚀 New Game`**.
+   - Enter or confirm the Contestant's Name (**required** before **`🚀 New Game`** becomes active) and click **`🚀 New Game`**.
    - Audience Monitors and Smart TVs launch the **Opening Screen Animation** with theme music and hold it on screen until you click **`▶ Release Opening Screen (Show Board)`** (which smoothly crossfades the screen and theme music onto the live Game Board and plays the *Pick Your Case* cue).
 4. **Play Through the Rounds**:
    - Have the contestant pick their **Personal Case** (highlighted in gold).

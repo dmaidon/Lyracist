@@ -1,4 +1,4 @@
-// Edited on Dec 7, 2026 @ 14:00:00 -> Offer rounding, live banner, Replay Ring, Back to Board, finalize AI data when leaving a game
+// Edited on Dec 8, 2026 @ 08:48:00 -> Require ContestantName before starting a new game
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -36,7 +36,11 @@ public partial class GameHostViewModel : ObservableObject
     private PrizeBoardPreset? _selectedPreset;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasContestantName))]
+    [NotifyCanExecuteChangedFor(nameof(StartNewGameCommand))]
     private string _contestantName = string.Empty;
+
+    public bool HasContestantName => !string.IsNullOrWhiteSpace(ContestantName);
 
     [ObservableProperty]
     private string _gameNotes = string.Empty;
@@ -74,7 +78,7 @@ public partial class GameHostViewModel : ObservableObject
         : "📸 Show Winner Photo Backdrop";
 
     [ObservableProperty]
-    private string _phaseBanner = "Configure a preset and click New Game to begin.";
+    private string _phaseBanner = "Enter a Contestant Name, configure a preset, and click New Game to begin.";
 
     [ObservableProperty]
     private string _roundInfo = "Ready";
@@ -360,9 +364,15 @@ public partial class GameHostViewModel : ObservableObject
         _aiTelemetry?.WriteProgress(_engine);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasContestantName))]
     public void StartNewGame()
     {
+        if (string.IsNullOrWhiteSpace(ContestantName))
+        {
+            _notify("⚠️ Please enter or draw a Contestant Name before starting a new game.");
+            return;
+        }
+
         var preset = SelectedPreset ?? _db.GetActiveDefaultPreset();
         if (preset == null)
         {
@@ -405,6 +415,11 @@ public partial class GameHostViewModel : ObservableObject
     {
         ReloadPresets(preset.Id);
         SelectedPreset = AvailablePresets.FirstOrDefault(p => p.Id == preset.Id) ?? preset;
+        if (string.IsNullOrWhiteSpace(ContestantName))
+        {
+            _notify($"Selected prize board '{SelectedPreset.Name}' — enter or draw a Contestant Name and click '🚀 New Game' to begin.");
+            return;
+        }
         StartNewGame();
     }
 

@@ -1,4 +1,4 @@
-// Edited on Dec 7, 2026 @ 14:00:00 -> Cover rounding, early Banker call, AI data privacy/completion and the Banker report
+// Edited on Dec 8, 2026 @ 08:50:00 -> Require ContestantName before StartNewGame and add coverage
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -335,7 +335,10 @@ public sealed class DealOrNoDealTests : IDisposable
         var audienceVm = new AudienceDisplayViewModel();
         using var sound = new DealSoundService { IsEnabled = false };
 
-        var vm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+        var vm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { })
+        {
+            ContestantName = "Jamie"
+        };
         vm.StartNewGame();
         Assert.True(engine.SelectContestantCase(1));
 
@@ -902,6 +905,7 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.True(hostVm.IsBriefcaseStyle);
 
         // 2. Start a game and open a case: side dollar badge MUST stay un-eliminated during the reveal AND right after returning to the Game Board!
+        hostVm.ContestantName = "Morgan";
         hostVm.StartNewGame();
         Assert.True(engine.SelectContestantCase(1));
 
@@ -1470,6 +1474,7 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.Equal(500, audienceVm.BadgeClearDelayMs);
 
         // 2. Start a game and open Case #2 in Manual mode -> badge stays lit until Host removes it via ClearPendingBadgeCommand
+        hostVm.ContestantName = "Riley";
         hostVm.StartNewGame();
         hostVm.ReleaseOpeningScreenCommand.Execute(null);
         Assert.True(engine.SelectContestantCase(1));
@@ -1536,6 +1541,7 @@ public sealed class DealOrNoDealTests : IDisposable
         };
         var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
 
+        hostVm.ContestantName = "Casey";
         hostVm.StartNewGame();
         hostVm.ReleaseOpeningScreenCommand.Execute(null);
         Assert.True(engine.SelectContestantCase(1));
@@ -1849,6 +1855,48 @@ public sealed class DealOrNoDealTests : IDisposable
         string report = BankerReport.Build([engine.CreateSnapshot()]);
         Assert.Contains("1 finished game", report);
         Assert.Contains("Round 1: 2 offers", report);
+    }
+
+    [Fact]
+    public void StartNewGame_RequiresNonBlankContestantName_AndEnablesOnceNameIsEntered()
+    {
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+        using var sound = new DealSoundService { IsEnabled = false };
+        var engine = new DealGameEngine(sound);
+        var audienceVm = new AudienceDisplayViewModel { OpeningIntroFadeOutMs = 0 };
+        string lastNotification = string.Empty;
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, msg => lastNotification = msg, () => { });
+
+        // 1. Blank and whitespace ContestantName disables StartNewGameCommand and blocks StartNewGame() / LaunchWithPreset()
+        Assert.False(hostVm.HasContestantName);
+        Assert.False(hostVm.StartNewGameCommand.CanExecute(null));
+
+        hostVm.StartNewGame();
+        Assert.Equal(GamePhase.Ready, engine.Phase);
+        Assert.Empty(engine.Cases);
+        Assert.Contains("Contestant Name", lastNotification, StringComparison.OrdinalIgnoreCase);
+
+        hostVm.ContestantName = "   ";
+        Assert.False(hostVm.HasContestantName);
+        Assert.False(hostVm.StartNewGameCommand.CanExecute(null));
+        var blitzPreset = hostVm.AvailablePresets.First(p => p.CaseCount == 16);
+        hostVm.LaunchWithPreset(blitzPreset);
+        Assert.Equal(blitzPreset.Id, hostVm.SelectedPreset?.Id);
+        Assert.Equal(GamePhase.Ready, engine.Phase);
+        Assert.Empty(engine.Cases);
+        Assert.Contains("Contestant Name", lastNotification, StringComparison.OrdinalIgnoreCase);
+
+        // 2. Entering a ContestantName enables StartNewGameCommand and starts the game cleanly
+        hostVm.ContestantName = "sara mcgillicuddy";
+        Assert.True(hostVm.HasContestantName);
+        Assert.True(hostVm.StartNewGameCommand.CanExecute(null));
+
+        hostVm.StartNewGameCommand.Execute(null);
+        Assert.Equal(GamePhase.SelectContestantCase, engine.Phase);
+        Assert.Equal(16, engine.Cases.Count);
+        Assert.Equal("Sara McGillicuddy", engine.ContestantName);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)

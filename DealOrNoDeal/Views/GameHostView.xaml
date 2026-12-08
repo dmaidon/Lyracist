@@ -1,4 +1,4 @@
-<!-- Edited on Dec 7, 2026 @ 14:00:00 -> Add Replay Ring and Board/Auto buttons -->
+<!-- Edited on Dec 8, 2026 @ 08:48:00 -> Require ContestantName before starting a new game -->
 <UserControl x:Class="DealOrNoDeal.Views.GameHostView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -161,10 +161,21 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
                     <TextBlock Text="Contestant:" FontSize="12" FontWeight="SemiBold" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" />
                     <ui:TextBox Text="{Binding ContestantName, UpdateSourceTrigger=PropertyChanged}"
-                                PlaceholderText="Player name..."
+                                PlaceholderText="Contestant name (required)..."
                                 LostFocus="OnContestantNameLostFocus"
                                 KeyDown="OnContestantNameKeyDown"
-                                Width="165" Height="34" />
+                                Width="185" Height="34"
+                                ToolTip="Required before starting a new game — type a name or draw a winner from the Contestants tab.">
+                        <ui:TextBox.Style>
+                            <Style TargetType="ui:TextBox" BasedOn="{StaticResource {x:Type ui:TextBox}}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasContestantName}" Value="False">
+                                        <Setter Property="BorderBrush" Value="#F59E0B" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ui:TextBox.Style>
+                    </ui:TextBox>
                 </StackPanel>
 
                 <!-- Prize Board Preset Picker -->
@@ -178,8 +189,20 @@
 
                 <!-- Primary Action Buttons -->
                 <WrapPanel Grid.Column="2" VerticalAlignment="Center">
-                    <ui:Button Content="🚀 New Game" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
-                               Command="{Binding StartNewGameCommand}" Height="34" Margin="0,0,6,0" />
+                    <ui:Button Content="🚀 New Game" Appearance="Primary"
+                               Command="{Binding StartNewGameCommand}" Height="34" Margin="0,0,6,0"
+                               ToolTipService.ShowOnDisabled="True">
+                        <ui:Button.Style>
+                            <Style TargetType="ui:Button" BasedOn="{StaticResource ColoredDjStripButtonStyle}">
+                                <Setter Property="ToolTip" Value="Start a new game with the entered Contestant Name and selected Prize Board" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasContestantName}" Value="False">
+                                        <Setter Property="ToolTip" Value="Enter or draw a Contestant Name first before starting a new game" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ui:Button.Style>
+                    </ui:Button>
                     <ui:Button Content="💾 Save Game" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
                                Command="{Binding SaveGameNowCommand}" Height="34" Margin="0,0,6,0" />
                     <ui:Button Content="↩ Undo" Appearance="Caution" Style="{StaticResource ColoredDjStripButtonStyle}"

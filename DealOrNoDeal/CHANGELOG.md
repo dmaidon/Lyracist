@@ -1,10 +1,20 @@
-<!-- Edited on Dec 7, 2026 @ 12:00:00 -> Add review fixes -->
+<!-- Edited on Dec 8, 2026 @ 08:52:00 -> Require ContestantName before starting a new game and wrap ContestantDrawView checkboxes -->
 # Deal or No Deal — Host Edition: Changelog
 
 All notable changes to `DealOrNoDeal` are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Suite-wide entries (shared code, other apps) live in the repository root `CHANGELOG.md`; DOND changes are mirrored there too.
 
-## [1.0.1] - Unreleased
+## [1.0.3] - Unreleased
+
+### 2026-12-08 — Required Contestant Name & Contestant Draw UI
+
+#### Changed
+
+- **Required Contestant Name before starting a new game (`GameHostViewModel.cs`, `GameHostView.xaml`)**: **`🚀 New Game`** stays disabled (with an amber border prompt on the Contestant Name box) until a non-blank Contestant Name is entered or sent from the Contestant Draw, and `StartNewGame()` / `LaunchWithPreset()` refuse to launch a game without a Contestant Name.
+
+#### Fixed
+
+- **Contestant Draw Phone Sign-In checkbox wrapping (`ContestantDrawView.xaml`)**: widened Column 2 (`360px`) and enabled text wrapping on **`📱 Allow Phone Sign-In (shows QR & steps on Pre-Game Screen)`** and **`🔓 Accepting New Phone Entries Right Now`** so neither label is truncated.
 
 ### 2026-12-07 — Rounding, recovery tools and reports
 

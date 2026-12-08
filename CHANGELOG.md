@@ -1,9 +1,21 @@
-<!-- Edited on Dec 7, 2026 @ 12:00:00 -> Add Deal or No Deal review fixes -->
-Last Edit: Dec 6, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `Shared`, `DealOrNoDeal.Tests`, `Deploy`)**: **Optional Dramatic Proveout Boost Toggle (`Settings -> 🎭 Dramatic Proveout Boost`) + Automatic Live AI Telemetry JSON (`Data\AiData`) with 30-Day & Post-AI-Read Cleanup + Configurable Auto (`X` Sec) / Manual Dollar-Badge Removal & Pulsing Crimson/Gold Spotlight + Developer-Supplied Show Audio Architecture + Host-Held Opening Screen (Smooth Crossfade) + Winner Photo Backdrop (`📸 Photo`) + Handled Pub-Oak Briefcases + Minimum-Case Banker Floor**; **Previous Banker Offers Strip + Exclusive Mulligan's 9-Round Banker Algorithm**; **Venue Branding Suite + `"Mulligan's Game - 26 cases ($1 - $1000)"` Board + `$00.00` Offer Precision**; and **Contestant Draw & Phone QR Sign-Ups Tab (`🎟️ Contestants` + `/apply`)**.
+<!-- Edited on Dec 8, 2026 @ 08:52:00 -> Require ContestantName before starting a new game and wrap ContestantDrawView checkboxes -->
+Last Edit: Dec 8, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `Shared`, `DealOrNoDeal.Tests`, `Deploy`)**: **Required Contestant Name Before Starting a New Game + Wrapped Phone Sign-In Checkboxes on `ContestantDrawView` + Banker Offer Rounding, Early Banker Call Resume, Replay Ring & Banker Report + Optional Dramatic Proveout Boost Toggle (`Settings -> 🎭 Dramatic Proveout Boost`) + Automatic Live AI Telemetry JSON (`Data\AiData`) with 30-Day & Post-AI-Read Cleanup + Configurable Auto (`X` Sec) / Manual Dollar-Badge Removal & Pulsing Crimson/Gold Spotlight + Developer-Supplied Show Audio Architecture + Host-Held Opening Screen (Smooth Crossfade) + Winner Photo Backdrop (`📸 Photo`) + Handled Pub-Oak Briefcases + Minimum-Case Banker Floor**.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-08
+
+### Changed
+
+- **Required Contestant Name Before Starting a New Game (`DealOrNoDeal/ViewModels/GameHostViewModel.cs`, `Views/GameHostView.xaml`, `DealOrNoDeal.Tests`)**:
+  - **`🚀 New Game`** now requires a non-blank **Contestant Name** before a game can be started (`StartNewGameCommand` `CanExecute = HasContestantName`, amber border prompt on the Contestant Name input when empty, and programmatic guards in `StartNewGame()` and `LaunchWithPreset()`).
+
+### Fixed
+
+- **Contestant Draw Phone Sign-In Checkbox Wrapping (`DealOrNoDeal/Views/ContestantDrawView.xaml`)**:
+  - Widened Column 2 (`Width="360" MinWidth="320"`) and wrapped **`📱 Allow Phone Sign-In (shows QR & steps on Pre-Game Screen)`** and **`🔓 Accepting New Phone Entries Right Now`** so their full labels display without truncation.
 
 ## [Unreleased] - 2026-12-07
 

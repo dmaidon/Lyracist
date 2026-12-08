@@ -1,4 +1,4 @@
-<!-- Edited on Dec 5, 2026 @ 14:13:00 -> Bump AssemblyVersion/FileVersion to 26.12.5.48 with optional wildcard audio globs -->
+<!-- Edited on Dec 8, 2026 @ 12:06:00 -> Bump AssemblyVersion/FileVersion to 26.12.8.60 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -17,8 +17,8 @@
     <Product>Deal or No Deal — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.3</Version>
-    <AssemblyVersion>26.12.6.58</AssemblyVersion>
-    <FileVersion>26.12.6.58</FileVersion>
+    <AssemblyVersion>26.12.8.60</AssemblyVersion>
+    <FileVersion>26.12.8.60</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\DOND</BaseOutputPath>

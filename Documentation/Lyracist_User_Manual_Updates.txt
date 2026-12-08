@@ -1,4 +1,4 @@
-// Edited on Dec 6, 2026 @ 09:58:00 -> Expand clear explanation of what Dramatic Proveout Boost accomplishes in Help & User Manual
+// Edited on Dec 8, 2026 @ 08:52:00 -> Document required Contestant Name before starting a new game and December 7-8 updates
 Lyracist, KSRotation, KSRotation.Maui & LyracistDbEditor: Custom Karaoke Track Studio, 1-Click False Start & Undo Finish, Fuzzy / Abbreviation / Crate Search, Indie Originals Upload, Promo Print Utilities & Database Editor Pro Upgrades - (November 2026)
 
 Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Library Management
@@ -3440,3 +3440,21 @@ Section: Deal or No Deal — Host-Held Opening Screen, Winner Photo Backdrop, Mi
    - What It Accomplishes (ON by Default): Once a player accepts 'DEAL', their real cash payout is 100% locked in ($0.00 extra risk to the venue), and real pre-Deal offers are NEVER affected by this setting. During post-Deal Proveout ('What If?') rounds, if at least one major prize (>=50% of Top Prize — e.g., $500, $750, or $1,000 on a $1,000 board) is still unopened, the hypothetical 'What If?' offer is nudged +18% to +25% higher to spark huge crowd groans/laughs ('LOOK WHAT YOU LEFT ON THE TABLE!') and get bar patrons watching from the stools hyped up to play the next game.
    - Believability Guardrail & Win-Win Behavior: Boosted 'What If?' offers are strictly capped at 90% of the remaining cases' mathematical average (Expected Value) and 95% of the highest remaining case so sharp players doing mental math never suspect a nudge. If the big prizes (<50% of Top Prize left) get eliminated during Proveout, zero boost is applied so the player gets an honest low offer and celebrates beating the Banker.
    - Turning It OFF: Unchecking 'Dramatic Proveout Boost' in Settings disables the showmanship bump so Proveout calculates exact unboosted Banker offers. Proveout rounds are tagged separately in Data\AiData so they never skew real Banker AI calibration.
+
+
+================================================================================
+Date: December 8, 2026
+Section: Deal or No Deal — Required Contestant Name Before Starting a New Game, Offer Rounding, Early Banker Call Resume, Sound Check & Banker Report
+================================================================================
+
+[Update Details]
+1. Required Contestant Name Before Starting a New Game:
+   - A Contestant Name must be entered (or drawn and sent from the 'Contestants' tab) before a new game can be started.
+   - The 'New Game' button remains disabled (and the Contestant Name box highlights in amber) until a non-blank Contestant Name is entered, and clicking 'Save & Launch New Game' from 'Prize Boards' without a Contestant Name selects the board on the Host Console and prompts you to enter the Contestant Name first.
+   - Once a game finishes, typing the next player's name prepares the Host Console for the next game without altering the finished game's recorded Contestant Name.
+
+2. Banker Offer Rounding, Early Banker Call Resume, Recovery Buttons, Sound Check & Banker Report:
+   - Banker Offer Rounding (Settings): Choose exact dollars and cents ($00.00, default) or round AI offers to the nearest $1, $5, or $10 (clamped between the lowest and highest remaining cases; custom typed offers are not rounded).
+   - Early Banker Call Resume: Triggering an early Banker call mid-round and selecting 'No Deal' resumes the same round with the remaining case picks still owed.
+   - Recovery Buttons & Sound Check: Added 'Replay Ring' while the Banker is calling, 'Board / Auto' scene toggle, 'Sound Check' in Settings (showing which of the 9 audio cues use custom files vs. synthesized tones), and 'Banker Report' in History & Saves.
+   - Privacy-Clean AI Telemetry Filenames: Live AI calibration files in Data\AiData are named '<Venue>_MMMdyyyy.json' (with '-i' while unfinished) and omit contestant names and game notes.

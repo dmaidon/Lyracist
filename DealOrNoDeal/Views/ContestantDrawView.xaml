@@ -1,4 +1,4 @@
-<!-- Edited on Dec 4, 2026 @ 23:10:00 -> Replace Barrel wording with Contestant Draw / Pool terminology -->
+<!-- Edited on Dec 8, 2026 @ 08:13:00 -> Widen Phone Sign-Up column and wrap checkbox labels so full text displays without truncation -->
 <UserControl x:Class="DealOrNoDeal.Views.ContestantDrawView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -47,9 +47,9 @@
         <!-- Main 3-Column Layout: Applicant Pool | Random Draw Stage | Phone QR Sign-Up Portal -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="420" MinWidth="340" />
-                <ColumnDefinition Width="*" MinWidth="380" />
-                <ColumnDefinition Width="330" MinWidth="290" />
+                <ColumnDefinition Width="400" MinWidth="330" />
+                <ColumnDefinition Width="*" MinWidth="370" />
+                <ColumnDefinition Width="360" MinWidth="320" />
             </Grid.ColumnDefinitions>
 
             <!-- LEFT COLUMN: Applicant Pool & Host Entry -->
@@ -279,13 +279,17 @@
                             </ui:Button.Style>
                         </ui:Button>
 
-                        <CheckBox Content="📱 Allow Phone Sign-In (shows QR &amp; steps on Pre-Game Screen)"
-                                  IsChecked="{Binding AllowPhoneSignIn}" Foreground="#FEF08A" FontWeight="SemiBold" Margin="0,0,0,8"
-                                  ToolTip="When enabled and the server is running, the Audience Pre-Game Announcement screen displays the QR code and 1-2-3 phone sign-up instructions." />
+                        <CheckBox IsChecked="{Binding AllowPhoneSignIn}" Foreground="#FEF08A" FontWeight="SemiBold"
+                                  MinWidth="0" VerticalContentAlignment="Top" Margin="0,0,0,8"
+                                  ToolTip="When enabled and the server is running, the Audience Pre-Game Announcement screen displays the QR code and 1-2-3 phone sign-up instructions.">
+                            <TextBlock Text="📱 Allow Phone Sign-In (shows QR &amp; steps on Pre-Game Screen)" TextWrapping="Wrap" />
+                        </CheckBox>
 
-                        <CheckBox Content="🔓 Accepting New Phone Entries Right Now"
-                                  IsChecked="{Binding IsRegistrationOpen}" Foreground="#E5E7EB" Margin="0,0,0,14"
-                                  ToolTip="Uncheck right before drawing to lock entries while keeping existing players in the draw pool" />
+                        <CheckBox IsChecked="{Binding IsRegistrationOpen}" Foreground="#E5E7EB"
+                                  MinWidth="0" VerticalContentAlignment="Top" Margin="0,0,0,14"
+                                  ToolTip="Uncheck right before drawing to lock entries while keeping existing players in the draw pool">
+                            <TextBlock Text="🔓 Accepting New Phone Entries Right Now" TextWrapping="Wrap" />
+                        </CheckBox>
 
                         <!-- QR Code Display Card when Server is Running -->
                         <Border Visibility="{Binding IsServerRunning, Converter={StaticResource BoolToVis}}"
