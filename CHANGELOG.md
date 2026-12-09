@@ -1,9 +1,19 @@
-<!-- Edited on Dec 8, 2026 @ 20:55:00 -> Add Family Feud — Host Edition (FamilyFeud, FamilyFeud.Tests) with 1,099 built-in surveys -->
-Last Edit: Dec 8, 2026 - **Family Feud — Host Edition (`FamilyFeud`, `FamilyFeud.Tests`) & Deal or No Deal — Host Edition (`DealOrNoDeal`, `DealOrNoDeal.Tests`)**: **New Standalone `FamilyFeud.exe` Live Survey Game-Show Console (`1,099` Built-In Surveys Across 11 Categories + `45` Single-Answer `⚡ Sudden Death` Tie-Breakers, Regular Rounds Only / `300` Points Automatically Wins, Silent `3s`/`5s`/`10s`/`15s` Visual Answer Countdown Timer, Smooth Theme Song Fade-Out & DJ Soundboard, Direct Borderless Multi-Monitor Projection, Incremental SQLite Seeding & `18+` Adults Only Filter) + Deal or No Deal Required Contestant Name & Wrapped Phone Sign-In Checkboxes**.
+<!-- Edited on Dec 9, 2026 @ 12:45:00 -> Add Pub Bingo — Host Edition (PubBingo, PubBingo.Tests) 1-75 live Bingo caller -->
+Last Edit: Dec 9, 2026 - **Pub Bingo — Host Edition (`PubBingo`, `PubBingo.Tests`)**: **New Standalone `PubBingo.exe` 75-Ball Live Bingo Hosting Console (Host-Paced `🎱 SELECT NUMBER` 1–75 Ball Caller, 16 Built-In Game Options Including Standard Bingo / 4-Corners / Z-Diagonal / Letter X / Six-Pack / Blackout, Interactive `5×5` Custom Pattern Designer, `16:9` Multi-Monitor Audience Flashboard & Winning Pattern Guide, `🚨 BINGO!` Hold & Instant Card Number Verifier, Optional Auto-Caller, Undo Stack & SQLite Persistence)**.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-09
+
+### Added
+
+- **Pub Bingo — Host Edition Standalone 75-Ball Live Bingo Application (`PubBingo`, `PubBingo.Tests`, `Lyracist.slnx`, `.gitignore`)**:
+  - **Standalone C# + WPF + Fluent UI (`WPF-UI`) + MVVM (`CommunityToolkit.Mvvm`) + SQLite Console (`PubBingo.exe`, output `C:\VB26\Release\PubBingo`)**: Full live 1–75 Pub Bingo hosting console with persistent SQLite storage (`Data\pubbingo.db` for custom `5×5` patterns, completed game history, and host/venue/display settings) and direct borderless `16:9` multi-monitor Audience Flashboard projection (`AudienceWindow.xaml`, `BingoDisplayManager.cs`, plus **Identify Monitors** screen-number flash overlays).
+  - **Host-Paced `🎱 SELECT NUMBER` 1–75 Ball Caller (`BingoGameEngine.cs`, `GameHostViewModel.cs`)**: Draws classic `B (1–15)`, `I (16–30)`, `N (31–45)`, `G (46–60)`, and `O (61–75)` numbers one at a time via cryptographic RNG whenever the host clicks **`🎱 SELECT NUMBER`** (or presses `Space` / `F4`), with optional cage-tumble roll animation, manual click-to-call on any `1–75` tile for physical cage synchronization, chronological call-order history strip, and an optional `4s`–`15s` **Auto-Caller**.
+  - **16 Built-In Bingo Game Options + Interactive `5×5` Custom Pattern Designer (`BingoPatternCatalog.cs`, `PatternLibraryView.xaml`)**: Includes *Standard Bingo (Any Line)*, *4-Corners*, *Z-Diagonal (Letter Z)*, *Double Bingo (Any 2 Lines)*, *Pub Six-Pack (2×3 Block)*, *Postage Stamp (2×2)*, *Double Postage Stamp*, *Letter X (Criss-Cross)*, *Letter T*, *Letter L*, *Plus Sign (+)*, *Diamond*, *Small Picture Frame (3×3 Ring)*, *Outside Picture Frame (Border)*, *Flying Kite*, and *Blackout / Coverall (Full Card)* — each rendered live on a glowing `5×5` `B-I-N-G-O` pattern card on both the Host Console and Audience Display, plus a custom `5×5` designer grid saved to SQLite.
+  - **`🚨 BINGO!` Hold Overlay, Instant Player Card Verifier, DJ Soundboard & Undo (`GameHostView.xaml`, `BingoSoundService.cs`)**: Hold the room when a player shouts Bingo (`F5`), type their card numbers (`4 19 38 52 71` or `B4, O75`) to verify every number against called balls instantaneously, resume on False Alarms with buzzer SFX, or crown the official Winner with celebration banners, synthesized/custom `Sounds\` audio cues, full **`↩ Undo`** rollback, and SQLite `GameHistory` logging.
 
 ## [Unreleased] - 2026-12-08
 

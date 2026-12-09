@@ -1,0 +1,172 @@
+<!-- Created on Dec 9, 2026 @ 12:34:00 -> Game Pattern Gallery & Interactive 5x5 Custom Pattern Designer view -->
+<UserControl x:Class="PubBingo.Views.PatternLibraryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Background="#0A0E17">
+    <Grid Margin="14">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="320" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="350" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Column 0: Pattern List -->
+        <Border Grid.Column="0" Background="#111827" BorderBrush="#1E293B" BorderThickness="1.5" CornerRadius="12" Padding="12">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="🎯 GAME PATTERNS" FontSize="15" FontWeight="Black" Foreground="#34D399" Margin="4,0,0,10" />
+                <ListBox ItemsSource="{Binding Patterns}" SelectedItem="{Binding SelectedPattern, Mode=TwoWay}"
+                         Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="4,5">
+                                <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Bold" Foreground="White" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Category}" FontSize="11" Foreground="#F59E0B" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- Column 2: Selected Pattern Large Preview & Activate -->
+        <Border Grid.Column="2" Background="#111827" BorderBrush="#1E293B" BorderThickness="1.5" CornerRadius="12" Padding="22">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+                <Border Background="#1E293B" CornerRadius="6" Padding="10,3" HorizontalAlignment="Center" Margin="0,0,0,8">
+                    <TextBlock Text="{Binding SelectedPattern.Category}" FontSize="11.5" FontWeight="Black" Foreground="#FDE047" />
+                </Border>
+                <TextBlock Text="{Binding SelectedPattern.Name}" FontSize="22" FontWeight="Black" Foreground="White"
+                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SelectedPattern.ShortRule}" FontSize="13.5" FontWeight="SemiBold" Foreground="#38BDF8"
+                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,14" />
+
+                <!-- 5x5 Visual Card -->
+                <Border Background="#090D16" BorderBrush="#334155" BorderThickness="2" CornerRadius="12" Padding="14" Width="260" Margin="0,0,0,14">
+                    <StackPanel>
+                        <UniformGrid Columns="5" Margin="0,0,0,6">
+                            <TextBlock Text="B" FontSize="20" FontWeight="Black" Foreground="#3B82F6" HorizontalAlignment="Center" />
+                            <TextBlock Text="I" FontSize="20" FontWeight="Black" Foreground="#EF4444" HorizontalAlignment="Center" />
+                            <TextBlock Text="N" FontSize="20" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" />
+                            <TextBlock Text="G" FontSize="20" FontWeight="Black" Foreground="#10B981" HorizontalAlignment="Center" />
+                            <TextBlock Text="O" FontSize="20" FontWeight="Black" Foreground="#A855F7" HorizontalAlignment="Center" />
+                        </UniformGrid>
+                        <ItemsControl ItemsSource="{Binding SelectedPreviewCells}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Rows="5" Columns="5" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="40" Height="40" Margin="2.5" CornerRadius="6" BorderThickness="1.5">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#1E293B" />
+                                                <Setter Property="BorderBrush" Value="#334155" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                        <Setter Property="Background" Value="#10B981" />
+                                                        <Setter Property="BorderBrush" Value="#FEF08A" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding Label}" FontSize="17" FontWeight="Black" Foreground="#FEF08A"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="{Binding SelectedPattern.Description}" FontSize="12.5" Foreground="#CBD5E1"
+                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,16" />
+
+                <ui:Button Content="🎱 Load Pattern into Live Bingo Caller" Appearance="Primary"
+                           Style="{StaticResource ColoredDjStripButtonStyle}"
+                           Command="{Binding UseSelectedPatternCommand}"
+                           Height="42" HorizontalAlignment="Stretch" FontSize="13.5" Margin="0,0,0,8" />
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <ui:Button Content="📋 Copy to Designer" Command="{Binding CloneSelectedToEditorCommand}" Height="34" Margin="0,0,8,0" />
+                    <ui:Button Content="🗑️ Delete Custom" Appearance="Danger"
+                               Style="{StaticResource ColoredDjStripButtonStyle}"
+                               Command="{Binding DeleteSelectedCustomPatternCommand}"
+                               IsEnabled="{Binding CanDeleteSelected}" Height="34" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Column 4: Interactive 5x5 Custom Pattern Designer -->
+        <Border Grid.Column="4" Background="#111827" BorderBrush="#1E293B" BorderThickness="1.5" CornerRadius="12" Padding="16">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="✏️ 5×5 CUSTOM PATTERN DESIGNER" FontSize="14" FontWeight="Black" Foreground="#F59E0B" Margin="0,0,0,4" />
+                    <TextBlock Text="Click squares below to build your own pub pattern:" FontSize="11.5" Foreground="#94A3B8" Margin="0,0,0,10" />
+
+                    <!-- Interactive 5x5 Toggle Grid -->
+                    <Border Background="#090D16" BorderBrush="#334155" BorderThickness="1.5" CornerRadius="10" Padding="10" HorizontalAlignment="Center" Margin="0,0,0,10">
+                        <StackPanel>
+                            <UniformGrid Columns="5" Margin="0,0,0,4">
+                                <TextBlock Text="B" FontWeight="Black" Foreground="#3B82F6" HorizontalAlignment="Center" />
+                                <TextBlock Text="I" FontWeight="Black" Foreground="#EF4444" HorizontalAlignment="Center" />
+                                <TextBlock Text="N" FontWeight="Black" Foreground="#F59E0B" HorizontalAlignment="Center" />
+                                <TextBlock Text="G" FontWeight="Black" Foreground="#10B981" HorizontalAlignment="Center" />
+                                <TextBlock Text="O" FontWeight="Black" Foreground="#A855F7" HorizontalAlignment="Center" />
+                            </UniformGrid>
+                            <ItemsControl ItemsSource="{Binding EditorCells}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Rows="5" Columns="5" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Command="{Binding DataContext.ToggleEditorCellCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Width="44" Height="44" Margin="2" Cursor="Hand">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="CellBorder" CornerRadius="6" BorderThickness="1.5" Background="#1E293B" BorderBrush="#334155">
+                                                        <TextBlock Text="{Binding DisplayText}" FontSize="10.5" FontWeight="Bold"
+                                                                   Foreground="#CBD5E1" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter TargetName="CellBorder" Property="Background" Value="#059669" />
+                                                            <Setter TargetName="CellBorder" Property="BorderBrush" Value="#FEF08A" />
+                                                        </DataTrigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,12">
+                        <ui:Button Content="Clear All" Command="{Binding ClearEditorGridCommand}" Height="30" Margin="0,0,8,0" />
+                        <ui:Button Content="Fill All" Command="{Binding FillEditorGridCommand}" Height="30" />
+                    </StackPanel>
+
+                    <TextBlock Text="Custom Pattern Name:" FontSize="11.5" Foreground="#94A3B8" Margin="0,0,0,4" />
+                    <ui:TextBox Text="{Binding CustomName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="e.g. Beer Mug or Letter M" Margin="0,0,0,10" />
+
+                    <TextBlock Text="Category:" FontSize="11.5" Foreground="#94A3B8" Margin="0,0,0,4" />
+                    <ui:TextBox Text="{Binding CustomCategory, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+
+                    <TextBlock Text="Short Rule Shown on TV:" FontSize="11.5" Foreground="#94A3B8" Margin="0,0,0,4" />
+                    <ui:TextBox Text="{Binding CustomShortRule, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Optional rule description" Margin="0,0,0,10" />
+
+                    <CheckBox Content="★ Center FREE Space Included" IsChecked="{Binding CustomIncludeFreeSpace}" Margin="0,0,0,12" />
+
+                    <ui:Button Content="💾 Save Custom Pattern" Appearance="Primary"
+                               Style="{StaticResource ColoredDjStripButtonStyle}"
+                               Command="{Binding SaveCustomPatternCommand}"
+                               Height="38" HorizontalAlignment="Stretch" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,15 @@
+<!-- Created on Dec 9, 2026 @ 12:36:00 -> About view for Pub Bingo -->
+<UserControl x:Class="PubBingo.Views.AboutView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#0A0E17">
+    <Border Margin="14" Background="#111827" CornerRadius="12" BorderBrush="#1E293B" BorderThickness="1.5" Padding="24">
+        <StackPanel MaxWidth="620" HorizontalAlignment="Left">
+            <TextBlock Text="{Binding AppTitle}" FontSize="24" FontWeight="Black" Foreground="#34D399" />
+            <TextBlock Text="{Binding VersionText}" FontSize="13" FontWeight="SemiBold" Foreground="#FDE047" Margin="0,4,0,2" />
+            <TextBlock Text="{Binding CompanyText}" FontSize="13" Foreground="#D1D5DB" Margin="0,0,0,14" />
+            <TextBlock Text="{Binding DescriptionText}" FontSize="13.5" Foreground="#E5E7EB" TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,14" />
+            <TextBlock Text="{Binding CopyrightText}" FontSize="11.5" Foreground="#94A3B8" />
+        </StackPanel>
+    </Border>
+</UserControl>

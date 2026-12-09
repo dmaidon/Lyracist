@@ -1,0 +1,58 @@
+<!-- Edited on Dec 9, 2026 @ 12:12:00 -> Configure PubBingo WPF + Fluent UI + MVVM + SQLite project -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Company>PAROLE Software</Company>
+    <Copyright>Copyright © 2026 PAROLE Software</Copyright>
+    <Title>Pub Bingo — Host Edition</Title>
+    <Product>Pub Bingo — Host Edition</Product>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>26.12.9.2</AssemblyVersion>
+    <FileVersion>26.12.9.2</FileVersion>
+    <Authors>Dennis N. Maidon</Authors>
+    <BaseOutputPath>C:\VB26\Release\PubBingo</BaseOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="PackageVersion" Value="$(Version)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Optional developer-supplied audio files (git-ignored; synthesized tones are used when absent) -->
+    <Resource Include="Assets\*.mp3" />
+    <Resource Include="Assets\*.wav" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Include="..\Shared\Themes\DarkVenueButtons.xaml" Link="Themes\DarkVenueButtons.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\Globals.cs" Link="Shared\Globals.cs" />
+    <Compile Include="..\Shared\MonitorInfo.cs" Link="Shared\MonitorInfo.cs" />
+    <Compile Include="..\Shared\MonitorDpiHelper.cs" Link="Shared\MonitorDpiHelper.cs" />
+    <Compile Include="..\Shared\MonitorEnumerator.cs" Link="Shared\MonitorEnumerator.cs" />
+    <Compile Include="..\Shared\WindowPositioner.cs" Link="Shared\WindowPositioner.cs" />
+    <Compile Include="..\Shared\TextBoxSelectionHelper.cs" Link="Shared\TextBoxSelectionHelper.cs" />
+    <Compile Include="..\Shared\NameFormatting.cs" Link="Shared\NameFormatting.cs" />
+    <Compile Include="..\Shared\SingleInstanceHelper.cs" Link="Shared\SingleInstanceHelper.cs" />
+  </ItemGroup>
+
+</Project>

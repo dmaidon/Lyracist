@@ -1,0 +1,42 @@
+<!-- Edited on Dec 9, 2026 @ 12:27:00 -> Configure WPF-UI Dark Theme, DarkVenueButtons, and ViewModel DataTemplates -->
+<Application x:Class="PubBingo.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:PubBingo.ViewModels"
+             xmlns:views="clr-namespace:PubBingo.Views"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary Theme="Dark" />
+                <ui:ControlsDictionary />
+                <ResourceDictionary Source="pack://application:,,,/Themes/DarkVenueButtons.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+            <DataTemplate DataType="{x:Type vm:GameHostViewModel}">
+                <views:GameHostView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:PatternLibraryViewModel}">
+                <views:PatternLibraryView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:DisplayViewModel}">
+                <views:DisplayView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
+                <views:HistoryView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+                <views:SettingsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:HelpViewModel}">
+                <views:HelpView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:AboutViewModel}">
+                <views:AboutView />
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

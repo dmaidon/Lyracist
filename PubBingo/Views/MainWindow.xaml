@@ -1,0 +1,98 @@
+<!-- Created on Dec 9, 2026 @ 12:28:00 -> Main Pub Bingo Studio Shell with Left Navigation Rail and Audience Screen toggle -->
+<Window x:Class="PubBingo.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Pub Bingo — Host Edition"
+        Width="1400" Height="860" MinWidth="1140" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="#0A0E17"
+        Foreground="White"
+        PreviewKeyDown="OnPreviewKeyDown">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="50" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="30" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Studio Header Bar -->
+        <Border Grid.Row="0" Background="#111827" BorderBrush="#1F2937" BorderThickness="0,0,0,1" Padding="16,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="30" Height="30" CornerRadius="15" Background="#059669" BorderBrush="#FDE047" BorderThickness="2" Margin="0,0,10,0">
+                        <TextBlock Text="75" FontSize="12" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="PUB BINGO" FontWeight="Black" FontSize="16" Foreground="#34D399" VerticalAlignment="Center" />
+                    <Border Background="#1E293B" CornerRadius="4" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="HOST EDITION • 1–75" FontSize="10" FontWeight="Bold" Foreground="#FDE047" />
+                    </Border>
+                </StackPanel>
+
+                <TextBlock Grid.Column="1" Text="{Binding ActiveTabTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="#9CA3AF"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+                <ui:Button Grid.Column="2" Command="{Binding ToggleAudienceDisplayCommand}" Height="34" VerticalAlignment="Center">
+                    <ui:Button.Style>
+                        <Style TargetType="ui:Button" BasedOn="{StaticResource ColoredDjStripButtonStyle}">
+                            <Setter Property="Content" Value="📺 Audience Screen" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsAudienceDisplayOpen}" Value="True">
+                                    <Setter Property="Background" Value="#7F1D1D" />
+                                    <Setter Property="BorderBrush" Value="#DC2626" />
+                                    <Setter Property="Content" Value="🛑 Screen Active" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:Button.Style>
+                </ui:Button>
+            </Grid>
+        </Border>
+
+        <!-- Main Body: Left Navigation Rail + Active Page -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="215" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="0,0,1,0" Padding="10,14">
+                <StackPanel>
+                    <TextBlock Text="NAVIGATION" FontSize="10.5" FontWeight="Black" Foreground="#64748B" Margin="6,0,0,10" />
+
+                    <ui:Button Content="🎱 Bingo Caller" Command="{Binding NavigateToHostCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />
+                    <ui:Button Content="{Binding PatternLibraryVM.PatternsNavLabel}" Command="{Binding NavigateToPatternsCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />
+                    <ui:Button Content="📺 Monitors" Command="{Binding NavigateToDisplayCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />
+                    <ui:Button Content="🗂️ History" Command="{Binding NavigateToHistoryCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />
+                    <ui:Button Content="⚙️ Settings" Command="{Binding NavigateToSettingsCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />
+                    <ui:Button Content="❓ Help &amp; Rules" Command="{Binding NavigateToHelpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />
+                    <ui:Button Content="ℹ️ About" Command="{Binding NavigateToAboutCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="38" />
+                </StackPanel>
+            </Border>
+
+            <ContentControl Grid.Column="1" Content="{Binding CurrentView}" />
+        </Grid>
+
+        <!-- Bottom Status Bar -->
+        <Border Grid.Row="2" Background="#0D1321" BorderBrush="#1E293B" BorderThickness="0,1,0,0" Padding="14,0">
+            <Grid VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="●" FontSize="10" Foreground="#34D399" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding StatusNotification}" FontSize="11.5" Foreground="#D1D5DB" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="Pub Bingo — Host Edition • ©PAROLE Software" FontSize="11" Foreground="#64748B" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

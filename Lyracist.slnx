@@ -1,4 +1,4 @@
-<!-- Edited on Dec 8, 2026 @ 20:54:00 -> Add FamilyFeud and FamilyFeud.Tests projects to solution -->
+<!-- Edited on Dec 9, 2026 @ 12:18:30 -> Remove duplicate PubBingo/PubBingo.csproj entry in solution -->
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path="THIRD-PARTY-NOTICES.txt" />
@@ -25,6 +25,8 @@
   <Project Path="LyracistKeyGen/LyracistKeyGen.csproj" Id="3b473078-0abc-42b3-b298-09409882f529">
     <Build Solution="Debug|*" Project="false" />
   </Project>
+  <Project Path="PubBingo.Tests/PubBingo.Tests.csproj" />
+  <Project Path="PubBingo/PubBingo.csproj" Id="2fc79158-a2d8-443f-8d2b-02876403fb6e" />
   <Project Path="ScaryokeWheel/ScaryokeWheel.csproj" Id="2a544b5d-6e94-4b4b-99b5-0978ae21ff2f" />
   <Project Path="TriviaDbCreator/TriviaDbCreator.csproj" />
 </Solution>

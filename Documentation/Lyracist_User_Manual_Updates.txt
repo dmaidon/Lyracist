@@ -1,4 +1,4 @@
-// Edited on Dec 8, 2026 @ 20:56:00 -> Document Family Feud — Host Edition (FamilyFeud.exe) with 1,099 built-in surveys
+// Edited on Dec 9, 2026 @ 12:45:00 -> Document Pub Bingo — Host Edition (PubBingo.exe) 1-75 live Bingo caller console
 Lyracist, KSRotation, KSRotation.Maui & LyracistDbEditor: Custom Karaoke Track Studio, 1-Click False Start & Undo Finish, Fuzzy / Abbreviation / Crate Search, Indie Originals Upload, Promo Print Utilities & Database Editor Pro Upgrades - (November 2026)
 
 Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Library Management
@@ -3484,3 +3484,28 @@ Section: Family Feud — Host Edition (FamilyFeud.exe): Standalone Live Survey G
 4. Silent Visual Answer Countdown Timer (3s / 5s / 10s / 15s) & Show Audio Suite:
    - Select 3s, 5s, 10s, or 15s under Round Controls and click 'Start Timer' to display a large silent countdown clock and shrinking progress bar on the Audience Screen (no distracting per-second tick beep; turns red at <= 3s, sounds the buzzer with 'TIME'S UP!' at 0s, and auto-stops/hides when an answer is revealed or Strike is clicked).
    - Supports user/developer-supplied .mp3/.wav cues in runtime Sounds\ or git-ignored FamilyFeud\Assets\ (yes_ding on answer reveal, buzzer on Strike / Time's Up, family_feud_theme on New Game & 300-point win with smooth ~0.95s fade-out when dealing a survey, applause, and sudden_death) with automatic synthesized PCM fallbacks when absent.
+
+
+================================================================================
+Date: December 9, 2026
+Section: Pub Bingo — Host Edition (PubBingo.exe): Standalone 1–75 Live Bingo Caller & Pattern Console
+================================================================================
+
+[Update Details]
+1. Overview & Multi-Monitor 16:9 Audience Flashboard Projection:
+   - Added Pub Bingo — Host Edition (PubBingo.exe, output C:\VB26\Release\PubBingo), a standalone C#, WPF, Fluent UI (WPF-UI), MVVM (CommunityToolkit.Mvvm), and SQLite (Data\pubbingo.db) 75-ball live Bingo caller designed for KJs, DJs, pubs, breweries, and event hosts.
+   - Click 'Audience Screen' in the top header bar (or open 'Monitors' and use 'Identify Monitors' / 'Project to Selected') to project the borderless 16:9 Master 1–75 B-I-N-G-O Flashboard, Giant Active Ball Spotlight, Previous Calls strip, Round Prize banner, and live 5x5 Winning Card Pattern indicator onto secondary TVs or projectors.
+
+2. Host-Paced 'SELECT NUMBER' 1–75 Ball Caller, Physical Cage Sync & Auto-Caller:
+   - Plays classic 1–75 Bingo (B: 1–15, I: 16–30, N: 31–45, G: 46–60, O: 61–75).
+   - Click 'SELECT NUMBER' (or press Spacebar / F4) whenever you are ready to draw the next number one at a time via cryptographic RNG, with an optional cage-tumble preview animation and ball-pop audio cue.
+   - Hosts operating a physical wire Bingo cage alongside the digital TV board can click any 1–75 number tile on the Host Master Flashboard to manually call and highlight that exact ball, or start the optional 4s–15s hands-free Auto-Caller.
+
+3. 16 Built-In Game Options + Interactive 5x5 Custom Pattern Designer:
+   - Ships with 16 built-in Bingo game variations selectable on the Host Console or under 'Game Patterns': Standard Bingo (Any Line), 4-Corners, Z-Diagonal (Letter Z), Double Bingo (Any 2 Lines), Pub Six-Pack (2x3 Block), Postage Stamp (Top-Right 2x2), Double Postage Stamp, Letter X (Criss-Cross), Letter T, Letter L, Plus Sign (+), Diamond, Small Picture Frame (Inside 3x3 Ring), Outside Picture Frame (Border), Flying Kite, and Blackout / Coverall (Full Card).
+   - Open 'Game Patterns' to design and save custom venue 5x5 patterns (e.g., venue initials or mug shapes) directly into SQLite.
+
+4. 'BINGO!' Room Hold, Instant Player Card Verifier, Undo & Game History:
+   - Click 'BINGO! (Hold Room • F5)' when a patron calls Bingo to pause calling and flash a 'HOLD YOUR CARDS — VERIFYING!' banner on the Audience Screen.
+   - Type the numbers from the player's card into 'Quick Player Card Verifier' (e.g., '4 19 38 52 71' or 'B4, O75') for instant validation against called balls.
+   - Click 'False Alarm — Resume Game' to sound the buzzer and continue calling, or enter the winner's name and click 'Confirm Official BINGO Winner' to trigger the Winner Celebration overlay, fanfare audio, and SQLite Game History logging (with full 'Undo' rollback via Ctrl+Z).
