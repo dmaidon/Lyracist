@@ -34,7 +34,7 @@ public sealed class FeudSoundService : IFeudSoundService
     private readonly string _cacheDir;
     private readonly string _soundsDir;
     private readonly ConcurrentDictionary<string, string> _resolvedPaths = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<MediaPlayer> _activePlayers = [];
+    private readonly Dictionary<string, MediaPlayer> _cuePlayers = new(StringComparer.OrdinalIgnoreCase);
     private MediaPlayer? _themePlayer;
     private DispatcherTimer? _themeFadeTimer;
     private bool _isEnabled = true;
@@ -243,11 +243,33 @@ public sealed class FeudSoundService : IFeudSoundService
     public void StopAll()
     {
         StopThemeSong();
-        foreach (var p in _activePlayers.ToList())
+        foreach (var p in _cuePlayers.Values)
         {
-            try { p.Stop(); p.Close(); } catch { }
+            try { p.Stop(); } catch { }
         }
-        _activePlayers.Clear();
+    }
+
+    /// <summary>Pre-opens the short sound-effect players so the first ding/buzzer has no load delay.</summary>
+    public void Warmup()
+    {
+        try
+        {
+            GetCuePlayer("yes_ding", [(1046.5, 110, 0.45), (1318.5, 220, 0.45)]);
+            GetCuePlayer("buzzer", [(130.0, 420, 0.55)]);
+            GetCuePlayer("faceoff", [(523.25, 120, 0.40), (659.25, 120, 0.40), (783.99, 240, 0.45)]);
+            GetCuePlayer("roundwin", [(523.25, 100, 0.40), (659.25, 100, 0.40), (783.99, 100, 0.40), (1046.5, 320, 0.50)]);
+        }
+        catch { }
+    }
+
+    private MediaPlayer GetCuePlayer(string cueBaseName, (double Freq, int Ms, double Amp)[] fallbackNotes)
+    {
+        if (_cuePlayers.TryGetValue(cueBaseName, out var existing)) return existing;
+        string path = ResolveCueFilePath(cueBaseName, fallbackNotes);
+        var player = new MediaPlayer();
+        player.Open(new Uri(path, UriKind.Absolute));
+        _cuePlayers[cueBaseName] = player;
+        return player;
     }
 
     private void PlayCue(string cueBaseName, (double Freq, int Ms, double Amp)[] fallbackNotes)
@@ -255,15 +277,10 @@ public sealed class FeudSoundService : IFeudSoundService
         if (!IsEnabled) return;
         try
         {
-            string path = ResolveCueFilePath(cueBaseName, fallbackNotes);
-            var player = new MediaPlayer { Volume = _volume };
-            player.MediaEnded += (_, _) =>
-            {
-                _activePlayers.Remove(player);
-                try { player.Close(); } catch { }
-            };
-            player.Open(new Uri(path, UriKind.Absolute));
-            _activePlayers.Add(player);
+            var player = GetCuePlayer(cueBaseName, fallbackNotes);
+            player.Volume = _volume;
+            player.Stop();
+            player.Position = TimeSpan.Zero;
             player.Play();
         }
         catch { }
@@ -304,5 +321,14 @@ public sealed class FeudSoundService : IFeudSoundService
         foreach (short s in samples) bw.Write(s);
     }
 
-    public void Dispose() => StopAll();
+    public void Dispose()
+    {
+        StopAll();
+        foreach (var p in _cuePlayers.Values)
+        {
+            try { p.Close(); } catch { }
+        }
+        _cuePlayers.Clear();
+        try { Directory.Delete(_cacheDir, recursive: true); } catch { }
+    }
 }

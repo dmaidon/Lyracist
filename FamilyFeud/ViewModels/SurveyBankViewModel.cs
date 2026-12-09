@@ -12,6 +12,7 @@ public partial class SurveyBankViewModel : ObservableObject
     private readonly IFamilyFeudDatabaseService _db;
     private readonly Action<FeudSurvey> _onPlaySurvey;
     private readonly Action<string> _notify;
+    private readonly System.Windows.Threading.DispatcherTimer _searchDebounce;
 
     public ObservableCollection<string> Categories { get; } = [];
     public ObservableCollection<FeudSurvey> Surveys { get; } = [];
@@ -42,6 +43,9 @@ public partial class SurveyBankViewModel : ObservableObject
         _onPlaySurvey = onPlaySurvey;
         _notify = notify;
 
+        _searchDebounce = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _searchDebounce.Tick += (_, _) => { _searchDebounce.Stop(); Refresh(); };
+
         ReloadCategories();
         Refresh();
     }
@@ -57,17 +61,22 @@ public partial class SurveyBankViewModel : ObservableObject
     }
 
     partial void OnSelectedCategoryChanged(string value) => Refresh();
-    partial void OnSearchTextChanged(string value) => Refresh();
+    partial void OnSearchTextChanged(string value)
+    {
+        _searchDebounce.Stop();
+        _searchDebounce.Start();
+    }
 
     [RelayCommand]
     public void Refresh()
     {
+        _searchDebounce.Stop();
         var list = _db.GetSurveys(SelectedCategory, includeAdultOnly: true, SearchText, includeSuddenDeath: true);
         Surveys.Clear();
         foreach (var s in list) Surveys.Add(s);
         SelectedSurvey ??= Surveys.FirstOrDefault();
         SurveyCountLabel = $"{Surveys.Count:N0} surveys";
-        TotalSurveyCount = _db.GetSurveys(includeAdultOnly: true, includeSuddenDeath: true).Count;
+        TotalSurveyCount = _db.CountSurveys();
     }
 
     [RelayCommand]

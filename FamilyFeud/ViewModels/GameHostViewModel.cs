@@ -36,8 +36,9 @@ public partial class GameHostViewModel : ObservableObject
 
     public string AwardTeam1ButtonText => $"💰 Award Bank to {(string.IsNullOrWhiteSpace(Team1Name) ? "Family 1" : Team1Name.Trim())}";
     public string AwardTeam2ButtonText => $"💰 Award Bank to {(string.IsNullOrWhiteSpace(Team2Name) ? "Family 2" : Team2Name.Trim())}";
+    private int? _surveyCountCache;
     public string WelcomeStageSubtitle =>
-        $"First to 300 points wins! {_db.GetSurveys(includeAdultOnly: true, includeSuddenDeath: true).Count:N0} surveys ready across 11 categories — enter Family 1 & Family 2 names, pick a category above (toggle 🔞 Adults Only on or off), and deal your first survey!";
+        $"First to 300 points wins! {(_surveyCountCache ??= _db.CountSurveys()):N0} surveys ready across 11 categories — enter Family 1 & Family 2 names, pick a category above (toggle 🔞 Adults Only on or off), and deal your first survey!";
     [ObservableProperty] private int _team1Score;
     [ObservableProperty] private int _team2Score;
     [ObservableProperty] private int _roundNumber;
@@ -145,10 +146,23 @@ public partial class GameHostViewModel : ObservableObject
         _db.SaveSettings(_settings);
     }
 
+    private System.Windows.Threading.DispatcherTimer? _volumeSaveTimer;
+
     partial void OnSoundVolumeChanged(double value)
     {
         _sound.Volume = value;
         _settings.SoundVolume = value;
+        // Debounce the disk write so dragging the slider doesn't hit SQLite on every tick.
+        _volumeSaveTimer ??= new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _volumeSaveTimer.Tick -= OnVolumeSaveTick;
+        _volumeSaveTimer.Tick += OnVolumeSaveTick;
+        _volumeSaveTimer.Stop();
+        _volumeSaveTimer.Start();
+    }
+
+    private void OnVolumeSaveTick(object? sender, EventArgs e)
+    {
+        _volumeSaveTimer?.Stop();
         _db.SaveSettings(_settings);
     }
 

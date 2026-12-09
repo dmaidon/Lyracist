@@ -15,6 +15,7 @@ public interface IFamilyFeudDatabaseService
     List<FeudSurvey> GetSurveys(string? categoryFilter = null, bool includeAdultOnly = true, string? search = null, bool includeSuddenDeath = false);
     FeudSurvey? GetRandomSurvey(string? categoryFilter, bool includeAdultOnly, IReadOnlyCollection<long>? excludeIds = null);
     FeudSurvey? GetRandomSuddenDeathSurvey(bool includeAdultOnly, IReadOnlyCollection<long>? excludeIds = null);
+    int CountSurveys(bool includeAdultOnly = true, bool includeSuddenDeath = true);
     long SaveSurvey(FeudSurvey survey);
     void DeleteSurvey(long surveyId);
     void IncrementSurveyPlayed(long surveyId);
@@ -54,7 +55,7 @@ public sealed class FamilyFeudDatabaseService : IFamilyFeudDatabaseService
         var conn = new SqliteConnection(_connectionString);
         conn.Open();
         using var pragma = conn.CreateCommand();
-        pragma.CommandText = "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;";
+        pragma.CommandText = "PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;";
         pragma.ExecuteNonQuery();
         return conn;
     }
@@ -62,6 +63,11 @@ public sealed class FamilyFeudDatabaseService : IFamilyFeudDatabaseService
     public void Initialize()
     {
         using var conn = OpenConnection();
+        using (var wal = conn.CreateCommand())
+        {
+            wal.CommandText = "PRAGMA journal_mode = WAL;"; // persistent; set once
+            wal.ExecuteScalar();
+        }
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             CREATE TABLE IF NOT EXISTS Surveys (
@@ -265,7 +271,9 @@ public sealed class FamilyFeudDatabaseService : IFamilyFeudDatabaseService
 
         var lookup = surveys.ToDictionary(s => s.Id);
         using var acmd = conn.CreateCommand();
-        acmd.CommandText = "SELECT Id, SurveyId, Rank, AnswerText, Points, Synonyms FROM SurveyAnswers ORDER BY SurveyId ASC, Rank ASC;";
+        // Only read answers for the surveys that matched the filter (same parameters as the survey query).
+        foreach (SqliteParameter p in cmd.Parameters) acmd.Parameters.AddWithValue(p.ParameterName, p.Value);
+        acmd.CommandText = $"SELECT Id, SurveyId, Rank, AnswerText, Points, Synonyms FROM SurveyAnswers WHERE SurveyId IN (SELECT Id FROM Surveys {where}) ORDER BY SurveyId ASC, Rank ASC;";
         using var ar = acmd.ExecuteReader();
         while (ar.Read())
         {
@@ -317,6 +325,18 @@ public sealed class FamilyFeudDatabaseService : IFamilyFeudDatabaseService
         }
 
         return pool[Random.Shared.Next(pool.Count)];
+    }
+
+    public int CountSurveys(bool includeAdultOnly = true, bool includeSuddenDeath = true)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        var clauses = new List<string>();
+        if (!includeAdultOnly) clauses.Add("IsAdultOnly = 0");
+        if (!includeSuddenDeath) clauses.Add("IsSuddenDeath = 0");
+        string where = clauses.Count > 0 ? "WHERE " + string.Join(" AND ", clauses) : string.Empty;
+        cmd.CommandText = $"SELECT COUNT(*) FROM Surveys {where};";
+        return Convert.ToInt32(cmd.ExecuteScalar());
     }
 
     public long SaveSurvey(FeudSurvey survey)

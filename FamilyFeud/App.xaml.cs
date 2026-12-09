@@ -23,6 +23,7 @@ public partial class App : System.Windows.Application
 
         var engine = new FeudGameEngine();
         _sound = new FeudSoundService();
+        _sound.Warmup();
         var audienceVm = new AudienceDisplayViewModel();
         _displayManager = new FeudDisplayManager(audienceVm);
 
