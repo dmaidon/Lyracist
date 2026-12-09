@@ -13,6 +13,17 @@ public enum FeudGamePhase
     GameOver
 }
 
+/// <summary>Round multiplier schedule. The 3x round is always last; Sudden Death follows it if nobody has 300.</summary>
+public enum FeudGameFormat
+{
+    /// <summary>1x, 1x, 1x, 2x, 3x (five rounds).</summary>
+    ThreeOneX = 0,
+    /// <summary>1x, 1x, 2x, 3x (four rounds).</summary>
+    TwoOneX = 1
+}
+
+public sealed record FeudFormatOption(FeudGameFormat Value, string Label);
+
 public partial class SurveyAnswer : ObservableObject
 {
     public long Id { get; set; }
@@ -58,6 +69,7 @@ public sealed class FeudSettings
     public bool AutoOpenAudienceDisplay { get; set; }
     public List<string> SelectedMonitorDeviceNames { get; set; } = [];
     public int AnswerTimerSeconds { get; set; } = 5;
+    public FeudGameFormat GameFormat { get; set; } = FeudGameFormat.ThreeOneX;
 }
 
 public sealed class FeudGameRecord

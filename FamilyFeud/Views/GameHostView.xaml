@@ -46,6 +46,13 @@
                     <TextBlock Text="Category:" Foreground="#9CA3AF" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
                     <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" Width="210" Height="34" />
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
+                    <TextBlock Text="Format:" Foreground="#9CA3AF" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ComboBox ItemsSource="{Binding GameFormats}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                              SelectedValue="{Binding SelectedGameFormat, Mode=TwoWay}" IsEnabled="{Binding IsFormatSelectable}"
+                              Width="235" Height="34"
+                              ToolTip="Round multipliers. Can be changed before the first round or after a game ends." />
+                </StackPanel>
                 <CheckBox Content="🔞 Adults Only (18+)" IsChecked="{Binding IncludeAdultOnly}" Foreground="#F472B6" FontWeight="SemiBold"
                           VerticalAlignment="Center" Margin="0,0,12,4" />
                 <ui:Button Content="🎲 Next Random Survey" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"

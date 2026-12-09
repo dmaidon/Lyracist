@@ -23,6 +23,12 @@ public partial class GameHostViewModel : ObservableObject
     /// <summary>Optional confirmation prompt (message → proceed?). Null = always proceed.</summary>
     public Func<string, bool>? Confirm { get; set; }
 
+    public IReadOnlyList<FeudFormatOption> GameFormats { get; } =
+    [
+        new(FeudGameFormat.ThreeOneX, "3-1x, 1-2x, 1-3x (5 rounds)"),
+        new(FeudGameFormat.TwoOneX, "2-1x, 1-2x, 1-3x (4 rounds)")
+    ];
+
     public ObservableCollection<string> Categories { get; } = [];
     public ObservableCollection<SurveyAnswer> CurrentAnswers { get; } = [];
     public ObservableCollection<string> EventLog { get; } = [];
@@ -52,6 +58,8 @@ public partial class GameHostViewModel : ObservableObject
     [ObservableProperty] private string _currentCategoryBadge = "READY";
     [ObservableProperty] private bool _hasActiveSurvey;
     [ObservableProperty] private bool _isGameOver;
+    [ObservableProperty] private FeudGameFormat _selectedGameFormat = FeudGameFormat.ThreeOneX;
+    [ObservableProperty] private bool _isFormatSelectable = true;
     [ObservableProperty] private bool _isTieGame;
     [ObservableProperty] private bool _isSuddenDeathActive;
     [ObservableProperty] private string _winnerBannerText = string.Empty;
@@ -97,6 +105,8 @@ public partial class GameHostViewModel : ObservableObject
         _notify = notify;
         _onHistoryChanged = onHistoryChanged;
 
+        _selectedGameFormat = settings.GameFormat;
+        _engine.SetFormat(settings.GameFormat);
         _includeAdultOnly = settings.AllowAdultCategory;
         _isSoundEnabled = settings.EnableSoundEffects;
         _soundVolume = settings.SoundVolume;
@@ -127,10 +137,18 @@ public partial class GameHostViewModel : ObservableObject
         IsSoundEnabled = settings.EnableSoundEffects;
         SoundVolume = settings.SoundVolume;
         SelectedTimerSeconds = AudienceDisplayViewModel.NormalizeTimerSeconds(settings.AnswerTimerSeconds);
+        SelectedGameFormat = settings.GameFormat;
         _sound.IsEnabled = IsSoundEnabled;
         _sound.Volume = SoundVolume;
         ReloadCategories();
         _audienceVm.SyncFromEngine(_engine, _settings);
+    }
+
+    partial void OnSelectedGameFormatChanged(FeudGameFormat value)
+    {
+        _settings.GameFormat = value;
+        _db.SaveSettings(_settings);
+        _engine.SetFormat(value); // takes effect now if no game is underway, otherwise at New Game
     }
 
     partial void OnIncludeAdultOnlyChanged(bool value)
@@ -203,6 +221,7 @@ public partial class GameHostViewModel : ObservableObject
         _playedSurveyIds.Clear();
         _loadedSurveys.Clear();
         _savedHistoryRecordId = null;
+        _engine.SetFormat(SelectedGameFormat);
         _engine.StartNewGame(Team1Name, Team2Name);
         _sound.PlayThemeSong();
         RefreshFromEngine();
@@ -539,6 +558,7 @@ public partial class GameHostViewModel : ObservableObject
         CanUndo = _engine.CanUndo;
         HasActiveSurvey = _engine.CurrentSurvey != null;
         IsGameOver = _engine.IsGameOver;
+        IsFormatSelectable = _engine.RoundNumber == 0 || _engine.IsGameOver;
         IsTieGame = _engine.IsTieGame;
         IsSuddenDeathActive = _engine.IsSuddenDeathActive;
         NextRandomSurveyCommand.NotifyCanExecuteChanged();

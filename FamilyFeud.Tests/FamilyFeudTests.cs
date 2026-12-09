@@ -290,6 +290,26 @@ public sealed class FamilyFeudTests : IDisposable
     }
 
     [Fact]
+    public void Engine_GameFormat_ControlsMultiplierSchedule_AndLocksMidGame()
+    {
+        var s = new FamilyFeud.Models.FeudSurvey { Category = "T", Question = "Q", Answers = [new() { Rank = 1, AnswerText = "A", Points = 30 }, new() { Rank = 2, AnswerText = "B", Points = 20 }] };
+        Assert.Equal(FamilyFeud.Models.FeudGameFormat.ThreeOneX, new FeudGameEngine().Format); // default
+
+        var e = new FeudGameEngine();
+        Assert.True(e.SetFormat(FamilyFeud.Models.FeudGameFormat.TwoOneX));
+        int[] expected = [1, 1, 2, 3];
+        for (int i = 0; i < 4; i++)
+        {
+            e.LoadSurvey(s);
+            Assert.Equal(expected[i], e.RoundMultiplier);
+            Assert.False(e.SetFormat(FamilyFeud.Models.FeudGameFormat.ThreeOneX)); // locked mid-game
+            e.RevealAnswer(1);
+            e.AwardBankToTeam(i % 2 == 0 ? 1 : 2);
+        }
+        Assert.True(e.IsTieGame); // 3x round done, nobody at 300 -> Sudden Death
+    }
+
+    [Fact]
     public void Engine_SuddenDeathOnlyAfterRound5_AndWinnerTakesGame()
     {
         var e = new FeudGameEngine();

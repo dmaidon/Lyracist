@@ -6,10 +6,22 @@ namespace FamilyFeud.Services;
 public sealed class FeudGameEngine
 {
     public const int WinningScore = 300;
-    /// <summary>Regular rounds per game: 1x, 1x, 1x, 2x, 3x. After the last one with nobody at 300, Sudden Death.</summary>
-    public const int RegularRounds = 5;
 
     private readonly Stack<FeudUndoState> _undo = new();
+
+    /// <summary>Multiplier schedule; only changes between games (ignored once a round has been dealt).</summary>
+    public FeudGameFormat Format { get; private set; } = FeudGameFormat.ThreeOneX;
+
+    public bool SetFormat(FeudGameFormat format)
+    {
+        if (RoundNumber > 0 && Phase != FeudGamePhase.GameOver) return false;
+        Format = format;
+        return true;
+    }
+
+    private int MultiplierForRound(int round) => Format == FeudGameFormat.TwoOneX
+        ? (round <= 2 ? 1 : round == 3 ? 2 : 3)
+        : (round <= 3 ? 1 : round == 4 ? 2 : 3);
 
     public string Team1Name { get; set; } = "Family 1";
     public string Team2Name { get; set; } = "Family 2";
@@ -72,12 +84,7 @@ public sealed class FeudGameEngine
         PushUndo();
 
         RoundNumber++;
-        RoundMultiplier = overrideMultiplier ?? (RoundNumber switch
-        {
-            <= 3 => 1,
-            4 => 2,
-            _ => 3
-        });
+        RoundMultiplier = overrideMultiplier ?? MultiplierForRound(RoundNumber);
         RoundBank = 0;
         _bankBasePoints = 0;
         Strikes = 0;
