@@ -19,6 +19,9 @@ public partial class GameHostViewModel : ObservableObject
     private FeudSettings _settings;
     private long? _savedHistoryRecordId;
 
+    /// <summary>Optional confirmation prompt (message → proceed?). Null = always proceed.</summary>
+    public Func<string, bool>? Confirm { get; set; }
+
     public ObservableCollection<string> Categories { get; } = [];
     public ObservableCollection<SurveyAnswer> CurrentAnswers { get; } = [];
     public ObservableCollection<string> EventLog { get; } = [];
@@ -217,7 +220,11 @@ public partial class GameHostViewModel : ObservableObject
         {
             if (!_engine.IsTieGame)
             {
-                _notify("⚠️ Sudden Death questions have a single answer and can ONLY be used in a tie game!");
+                _notify("⚠️ Sudden Death is only available after the 5th round (3x) when nobody has reached 300 points!");
+                return;
+            }
+            if (HasUnawardedBank() && Confirm?.Invoke($"The current round has {_engine.RoundBank} banked points that haven't been awarded.\n\nStart Sudden Death anyway and discard them?") == false)
+            {
                 return;
             }
             _audienceVm.StopCountdown();
@@ -231,6 +238,11 @@ public partial class GameHostViewModel : ObservableObject
             return;
         }
 
+        if (HasUnawardedBank() && Confirm?.Invoke($"The current round has {_engine.RoundBank} banked points that haven't been awarded to a family.\n\nDeal a new survey anyway and discard them?") == false)
+        {
+            return;
+        }
+
         _audienceVm.StopCountdown();
         _sound.FadeOutThemeSong(950);
         _playedSurveyIds.Add(survey.Id);
@@ -241,6 +253,9 @@ public partial class GameHostViewModel : ObservableObject
         _notify($"Round {_engine.RoundNumber} ({_engine.RoundMultiplier}x): {survey.Question}");
     }
 
+    private bool HasUnawardedBank() =>
+        _engine.CurrentSurvey != null && _engine.RoundBank > 0 && _engine.Phase != FeudGamePhase.RoundComplete;
+
     public bool CanStartSuddenDeath => _engine.IsTieGame;
 
     [RelayCommand(CanExecute = nameof(CanStartSuddenDeath))]
@@ -248,7 +263,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         if (!_engine.IsTieGame)
         {
-            _notify("⚠️ Sudden Death is only available when Family 1 and Family 2 are tied!");
+            _notify("⚠️ Sudden Death is only available after the 5th round (3x) when nobody has reached 300 points!");
             return;
         }
 
@@ -350,6 +365,11 @@ public partial class GameHostViewModel : ObservableObject
     private void AwardBankAndCheckWinner(int teamNumber)
     {
         if (_engine.CurrentSurvey == null || _engine.IsGameOver) return;
+        if (_engine.Phase == FeudGamePhase.RoundComplete)
+        {
+            _notify("This round's bank was already awarded. Deal the next survey.");
+            return;
+        }
         _audienceVm.StopCountdown();
 
         bool gameWon = _engine.AwardBankToTeam(teamNumber);
@@ -359,7 +379,7 @@ public partial class GameHostViewModel : ObservableObject
             SaveCompletedGameToHistory();
             RefreshFromEngine();
             int winPts = Math.Max(_engine.Team1Score, _engine.Team2Score);
-            _notify($"🏆 {_engine.WinnerName} REACHED {winPts} POINTS AND WINS THE GAME!");
+            _notify(_engine.IsSuddenDeathActive ? $"🏆 {_engine.WinnerName} WINS SUDDEN DEATH AND THE GAME!" : $"🏆 {_engine.WinnerName} REACHED {winPts} POINTS AND WINS THE GAME!");
             return;
         }
 
@@ -367,7 +387,7 @@ public partial class GameHostViewModel : ObservableObject
         RefreshFromEngine();
         if (_engine.IsTieGame)
         {
-            _notify("⚡ TIE GAME! Click '⚡ Sudden Death' to break the tie (or deal another regular round toward 300 pts)!");
+            _notify("⚡ Nobody reached 300! Click '⚡ Sudden Death' to decide the game.");
         }
     }
 
@@ -467,17 +487,19 @@ public partial class GameHostViewModel : ObservableObject
         NextRandomSurveyCommand.NotifyCanExecuteChanged();
         StartSuddenDeathCommand.NotifyCanExecuteChanged();
 
-        Team1PointsToWinText = IsGameOver && Team1Score > Team2Score
+        Team1PointsToWinText = IsGameOver && _engine.WinnerTeam == 1
             ? "🏆 WINNER!"
             : $"{Math.Max(0, FeudGameEngine.WinningScore - Team1Score)} pts to {FeudGameEngine.WinningScore}";
-        Team2PointsToWinText = IsGameOver && Team2Score > Team1Score
+        Team2PointsToWinText = IsGameOver && _engine.WinnerTeam == 2
             ? "🏆 WINNER!"
             : $"{Math.Max(0, FeudGameEngine.WinningScore - Team2Score)} pts to {FeudGameEngine.WinningScore}";
 
         WinnerBannerText = IsGameOver
-            ? (_engine.Team1Score == _engine.Team2Score
+            ? (_engine.WinnerTeam == 0
                 ? $"🤝 TIE GAME ({_engine.Team1Score} – {_engine.Team2Score})"
-                : $"🏆 {_engine.WinnerName.ToUpperInvariant()} WINS WITH {Math.Max(_engine.Team1Score, _engine.Team2Score)} POINTS! 🏆")
+                : _engine.IsSuddenDeathActive
+                    ? $"🏆 {_engine.WinnerName.ToUpperInvariant()} WINS SUDDEN DEATH! 🏆"
+                    : $"🏆 {_engine.WinnerName.ToUpperInvariant()} WINS WITH {Math.Max(_engine.Team1Score, _engine.Team2Score)} POINTS! 🏆")
             : string.Empty;
 
         if (_engine.CurrentSurvey != null)

@@ -220,7 +220,7 @@ public sealed class FamilyFeudTests : IDisposable
         Assert.False(engine.LoadSuddenDeath(suddenDeathPool[0]));
 
         // 3. Tie the score -> Sudden Death unlocks, deals a 1-answer 3x survey, and switches Audience Screen to Sudden Death board
-        engine.SetScores(150, 150);
+        engine.SetScores(300, 300);
         hostVm.ClearStrikesCommand.Execute(null); // refresh VM state
         Assert.True(engine.IsTieGame);
         Assert.True(hostVm.CanStartSuddenDeath);
@@ -241,7 +241,7 @@ public sealed class FamilyFeudTests : IDisposable
         Assert.Equal(pts * 3, engine.RoundBank);
 
         hostVm.AwardTeam2Command.Execute(null);
-        Assert.Equal(150 + (pts * 3), engine.Team2Score);
+        Assert.Equal(300 + (pts * 3), engine.Team2Score);
         Assert.True(engine.IsGameOver);
         Assert.False(hostVm.CanStartSuddenDeath);
     }
@@ -287,5 +287,59 @@ public sealed class FamilyFeudTests : IDisposable
             Assert.All(hostVm.CurrentAnswers, a => Assert.True(a.IsRevealed));
             Assert.Equal(scoreBefore, engine.Team1Score);
         }
+    }
+
+    [Fact]
+    public void Engine_SuddenDeathOnlyAfterRound5_AndWinnerTakesGame()
+    {
+        var e = new FeudGameEngine();
+        var s = new FamilyFeud.Models.FeudSurvey { Category = "T", Question = "Q", Answers = [new() { Rank = 1, AnswerText = "A", Points = 30 }, new() { Rank = 2, AnswerText = "B", Points = 20 }] };
+        var sd = new FamilyFeud.Models.FeudSurvey { Category = "SD", Question = "SDQ", IsSuddenDeath = true, Answers = [new() { Rank = 1, AnswerText = "A", Points = 40 }] };
+        int[] expected = [1, 1, 1, 2, 3];
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.False(e.LoadSuddenDeath(sd));
+            e.LoadSurvey(s);
+            Assert.Equal(expected[i], e.RoundMultiplier);
+            e.RevealAnswer(1);
+            e.AwardBankToTeam(i % 2 == 0 ? 1 : 2);
+        }
+        Assert.False(e.IsGameOver);
+        Assert.True(e.IsTieGame);
+        Assert.True(e.LoadSuddenDeath(sd));
+        e.RevealAnswer(1);
+        Assert.True(e.AwardBankToTeam(2)); // team 1 leads on score, but SD winner takes the game
+        Assert.True(e.IsGameOver);
+        Assert.Equal(2, e.WinnerTeam);
+    }
+
+    [Fact]
+    public void Engine_MidGameTieIsNotATie_MultiplierCannotInflateBank_AndAwardOnlyOnce()
+    {
+        var e = new FeudGameEngine();
+        var survey = new FamilyFeud.Models.FeudSurvey
+        {
+            Category = "T", Question = "Q",
+            Answers = [new() { Rank = 1, AnswerText = "A", Points = 30 }, new() { Rank = 2, AnswerText = "B", Points = 20 }]
+        };
+        e.LoadSurvey(survey);
+        Assert.False(e.IsTieGame); // 0-0 in round 1
+        e.SetScores(100, 100);
+        Assert.False(e.IsTieGame); // mid-game tie
+
+        e.RevealAnswer(1);
+        e.RevealAllRemainingWithoutPoints();
+        e.SetMultiplier(3);
+        Assert.Equal(90, e.RoundBank); // only the guessed answer, not the unguessed one
+
+        e.AwardBankToTeam(1);
+        Assert.Equal(190, e.Team1Score);
+        e.SetMultiplier(2);
+        Assert.Equal(0, e.RoundBank);
+        Assert.False(e.AwardBankToTeam(1));
+        Assert.Equal(190, e.Team1Score);
+
+        e.Undo(); e.Undo();
+        Assert.Equal(100, e.Team1Score);
     }
 }

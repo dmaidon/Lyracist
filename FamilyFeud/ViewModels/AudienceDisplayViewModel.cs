@@ -194,8 +194,8 @@ public partial class AudienceDisplayViewModel : ObservableObject
         OnPropertyChanged(nameof(MultiplierBadge));
 
         IsGameOver = engine.Phase == FeudGamePhase.GameOver;
-        IsTeam1Winner = IsGameOver && engine.Team1Score > engine.Team2Score;
-        IsTeam2Winner = IsGameOver && engine.Team2Score > engine.Team1Score;
+        IsTeam1Winner = IsGameOver && engine.WinnerTeam == 1;
+        IsTeam2Winner = IsGameOver && engine.WinnerTeam == 2;
         Team1TargetText = IsTeam1Winner
             ? "🏆 CHAMPIONS!"
             : $"{Math.Max(0, FeudGameEngine.WinningScore - engine.Team1Score)} PTS TO {FeudGameEngine.WinningScore}";
@@ -206,8 +206,8 @@ public partial class AudienceDisplayViewModel : ObservableObject
         if (IsGameOver)
         {
             int topScore = Math.Max(engine.Team1Score, engine.Team2Score);
-            WinnerText = engine.Team1Score > engine.Team2Score ? $"🏆 {engine.Team1Name.ToUpperInvariant()} WINS ({topScore} PTS)!"
-                : engine.Team2Score > engine.Team1Score ? $"🏆 {engine.Team2Name.ToUpperInvariant()} WINS ({topScore} PTS)!"
+            WinnerText = engine.WinnerTeam == 1 ? $"🏆 {engine.Team1Name.ToUpperInvariant()} WINS ({topScore} PTS)!"
+                : engine.WinnerTeam == 2 ? $"🏆 {engine.Team2Name.ToUpperInvariant()} WINS ({topScore} PTS)!"
                 : "🤝 TIE GAME!";
         }
         else

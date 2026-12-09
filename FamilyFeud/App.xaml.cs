@@ -31,6 +31,7 @@ public partial class App : System.Windows.Application
 
         HistoryViewModel? historyVm = null;
         var hostVm = new GameHostViewModel(engine, db, _sound, audienceVm, settings, Notify, () => historyVm?.Refresh());
+        hostVm.Confirm = msg => System.Windows.MessageBox.Show(msg, "Family Feud", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
         var surveyBankVm = new SurveyBankViewModel(db, survey =>
         {
             hostVm.LoadSurveyIntoGame(survey);

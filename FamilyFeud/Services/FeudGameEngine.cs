@@ -6,6 +6,8 @@ namespace FamilyFeud.Services;
 public sealed class FeudGameEngine
 {
     public const int WinningScore = 300;
+    /// <summary>Regular rounds per game: 1x, 1x, 1x, 2x, 3x. After the last one with nobody at 300, Sudden Death.</summary>
+    public const int RegularRounds = 5;
 
     private readonly Stack<FeudUndoState> _undo = new();
 
@@ -16,6 +18,8 @@ public sealed class FeudGameEngine
     public int RoundNumber { get; private set; }
     public int RoundMultiplier { get; private set; } = 1;
     public int RoundBank { get; private set; }
+    private int _suddenDeathWinner; // 0 = decided by score, else team number
+    private int _bankBasePoints; // un-multiplied points actually banked this round
     public int Strikes { get; private set; }
     public FeudGamePhase Phase { get; private set; } = FeudGamePhase.Ready;
     public FeudSurvey? CurrentSurvey { get; private set; }
@@ -23,11 +27,16 @@ public sealed class FeudGameEngine
 
     public bool CanUndo => _undo.Count > 0;
     public bool IsGameOver => Phase == FeudGamePhase.GameOver;
-    public bool IsTieGame => Phase != FeudGamePhase.GameOver && Team1Score == Team2Score && (RoundNumber > 0 || Team1Score > 0);
+    /// <summary>
+    /// True when Sudden Death may be played: the last regular round (3x) has been awarded and nobody reached 300,
+    /// or both families are tied at/above 300 after an awarded round. (Name kept for UI bindings.)
+    /// </summary>
+    public bool IsTieGame => Phase == FeudGamePhase.RoundComplete
+        && ((RoundNumber >= RegularRounds) || (Team1Score == Team2Score && Team1Score >= WinningScore));
+    public int WinnerTeam => _suddenDeathWinner != 0 ? _suddenDeathWinner
+        : Team1Score > Team2Score ? 1 : Team2Score > Team1Score ? 2 : 0;
     public bool IsSuddenDeathActive => CurrentSurvey?.IsSuddenDeath == true;
-    public string WinnerName => Team1Score > Team2Score ? Team1Name
-        : Team2Score > Team1Score ? Team2Name
-        : "Tie Game";
+    public string WinnerName => WinnerTeam == 1 ? Team1Name : WinnerTeam == 2 ? Team2Name : "Tie Game";
 
     public void StartNewGame(string team1Name, string team2Name)
     {
@@ -38,7 +47,9 @@ public sealed class FeudGameEngine
         RoundNumber = 0;
         RoundMultiplier = 1;
         RoundBank = 0;
+        _bankBasePoints = 0;
         Strikes = 0;
+        _suddenDeathWinner = 0;
         CurrentSurvey = null;
         Phase = FeudGamePhase.Ready;
         _undo.Clear();
@@ -61,11 +72,12 @@ public sealed class FeudGameEngine
         RoundNumber++;
         RoundMultiplier = overrideMultiplier ?? (RoundNumber switch
         {
-            <= 2 => 1,
-            3 => 2,
+            <= 3 => 1,
+            4 => 2,
             _ => 3
         });
         RoundBank = 0;
+        _bankBasePoints = 0;
         Strikes = 0;
 
         // Clone answers so each round tracks its own reveal state cleanly
@@ -84,6 +96,7 @@ public sealed class FeudGameEngine
         RoundNumber++;
         RoundMultiplier = 3;
         RoundBank = 0;
+        _bankBasePoints = 0;
         Strikes = 0;
 
         var cloned = CloneSurvey(survey, singleAnswerOnly: true);
@@ -124,7 +137,8 @@ public sealed class FeudGameEngine
         answer.IsRevealed = true;
         if (addPoints)
         {
-            RoundBank += answer.Points * RoundMultiplier;
+            _bankBasePoints += answer.Points;
+            RoundBank = _bankBasePoints * RoundMultiplier;
             if (Phase == FeudGamePhase.FaceOff) Phase = FeudGamePhase.PlayingRound;
         }
 
@@ -165,7 +179,7 @@ public sealed class FeudGameEngine
 
     public bool AwardBankToTeam(int teamNumber)
     {
-        if (CurrentSurvey == null || Phase == FeudGamePhase.GameOver) return false;
+        if (CurrentSurvey == null || Phase is FeudGamePhase.GameOver or FeudGamePhase.RoundComplete) return false;
         PushUndo();
 
         int awarded = RoundBank;
@@ -183,15 +197,17 @@ public sealed class FeudGameEngine
         }
 
         RoundBank = 0;
+        _bankBasePoints = 0;
 
         bool reached300Win = Math.Max(Team1Score, Team2Score) >= WinningScore && Team1Score != Team2Score;
-        bool suddenDeathWin = wasSuddenDeath && awarded > 0 && Team1Score != Team2Score;
+        bool suddenDeathWin = wasSuddenDeath && awarded > 0;
+        if (suddenDeathWin) _suddenDeathWinner = teamNumber == 1 ? 1 : 2;
 
         if (reached300Win || suddenDeathWin)
         {
             Phase = FeudGamePhase.GameOver;
             int winScore = Math.Max(Team1Score, Team2Score);
-            Log($"🏆 {WinnerName} WINS THE GAME ({winScore} pts)!");
+            Log(suddenDeathWin ? $"🏆 {WinnerName} WINS SUDDEN DEATH AND THE GAME!" : $"🏆 {WinnerName} WINS THE GAME ({winScore} pts)!");
             return true;
         }
 
@@ -216,7 +232,9 @@ public sealed class FeudGameEngine
         RoundNumber = state.RoundNumber;
         RoundMultiplier = state.RoundMultiplier;
         RoundBank = state.RoundBank;
+        _bankBasePoints = state.BankBasePoints;
         Strikes = state.Strikes;
+        _suddenDeathWinner = state.SuddenDeathWinner;
         Phase = state.Phase;
         CurrentSurvey = state.SurveySnapshot;
         Log("Undid last action.");
@@ -225,14 +243,13 @@ public sealed class FeudGameEngine
 
     private void RecalculateBank()
     {
-        if (CurrentSurvey == null) { RoundBank = 0; return; }
-        RoundBank = CurrentSurvey.Answers.Where(a => a.IsRevealed).Sum(a => a.Points) * RoundMultiplier;
+        RoundBank = _bankBasePoints * RoundMultiplier;
     }
 
     private void PushUndo()
     {
         FeudSurvey? snap = CurrentSurvey == null ? null : CloneSurvey(CurrentSurvey, singleAnswerOnly: false, preserveRevealState: true);
-        _undo.Push(new FeudUndoState(Team1Score, Team2Score, RoundNumber, RoundMultiplier, RoundBank, Strikes, Phase, snap));
+        _undo.Push(new FeudUndoState(Team1Score, Team2Score, RoundNumber, RoundMultiplier, RoundBank, _bankBasePoints, Strikes, Phase, snap, _suddenDeathWinner));
     }
 
     private static FeudSurvey CloneSurvey(FeudSurvey survey, bool singleAnswerOnly, bool preserveRevealState = false)
@@ -268,7 +285,9 @@ public sealed class FeudGameEngine
         int RoundNumber,
         int RoundMultiplier,
         int RoundBank,
+        int BankBasePoints,
         int Strikes,
         FeudGamePhase Phase,
-        FeudSurvey? SurveySnapshot);
+        FeudSurvey? SurveySnapshot,
+        int SuddenDeathWinner);
 }
