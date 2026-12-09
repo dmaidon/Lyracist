@@ -19,6 +19,7 @@ public interface IFamilyFeudDatabaseService
     long SaveSurvey(FeudSurvey survey);
     void DeleteSurvey(long surveyId);
     void IncrementSurveyPlayed(long surveyId);
+    void DecrementSurveyPlayed(long surveyId);
     FeudSettings LoadSettings();
     void SaveSettings(FeudSettings settings);
     long SaveGameRecord(FeudGameRecord record);
@@ -371,6 +372,15 @@ public sealed class FamilyFeudDatabaseService : IFamilyFeudDatabaseService
         using var conn = OpenConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "UPDATE Surveys SET TimesPlayed = TimesPlayed + 1 WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$id", surveyId);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void DecrementSurveyPlayed(long surveyId)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE Surveys SET TimesPlayed = MAX(TimesPlayed - 1, 0) WHERE Id = $id;";
         cmd.Parameters.AddWithValue("$id", surveyId);
         cmd.ExecuteNonQuery();
     }

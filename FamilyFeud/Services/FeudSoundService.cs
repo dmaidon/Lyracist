@@ -20,7 +20,6 @@ public interface IFeudSoundService : IDisposable
     void StopThemeSong();
     void PlayDing();
     void PlayStrike();
-    void PlayTimerTick();
     void PlayTimeUp();
     void PlayFaceOff();
     void PlayRoundWin();
@@ -159,35 +158,40 @@ public sealed class FeudSoundService : IFeudSoundService
 
     public void PlayDing() => PlayCue("yes_ding", [(1046.5, 110, 0.45), (1318.5, 220, 0.45)]);
     public void PlayStrike() => PlayCue("buzzer", [(130.0, 420, 0.55)]);
-    public void PlayTimerTick() => PlayCue("timer_tick", [(880.0, 55, 0.30)]);
-    public void PlayTimeUp() => PlayCue("buzzer", [(155.0, 220, 0.55), (125.0, 380, 0.55)]);
+    public void PlayTimeUp() => PlayCue("timeup", [(155.0, 220, 0.55), (125.0, 380, 0.55)], fileAlias: "buzzer");
     public void PlayFaceOff() => PlayCue("faceoff", [(523.25, 120, 0.40), (659.25, 120, 0.40), (783.99, 240, 0.45)]);
     public void PlayRoundWin() => PlayCue("roundwin", [(523.25, 100, 0.40), (659.25, 100, 0.40), (783.99, 100, 0.40), (1046.5, 320, 0.50)]);
     public void PlayWinnerFanfare() => PlayThemeSong();
 
-    public string ResolveCueFilePath(string cueBaseName, (double Freq, int Ms, double Amp)[] fallbackNotes)
+    public string ResolveCueFilePath(string cueBaseName, (double Freq, int Ms, double Amp)[] fallbackNotes, string? fileAlias = null)
     {
         return _resolvedPaths.GetOrAdd(cueBaseName, key =>
         {
+            // Real audio files may come from an alias (e.g. Time's Up shares buzzer.mp3); the synthesized
+            // fallback stays unique per cue so Strike and Time's Up sound different without audio files.
+            string[] fileNames = fileAlias == null ? [key] : [key, fileAlias];
+
             // 1. Check runtime <AppDir>\Sounds\<cue>.mp3 or .wav
+            foreach (string name in fileNames)
             foreach (string ext in new[] { ".mp3", ".wav" })
             {
-                string external = Path.Combine(_soundsDir, key + ext);
+                string external = Path.Combine(_soundsDir, name + ext);
                 if (File.Exists(external)) return external;
             }
 
             // 2. Check embedded WPF resource Assets/<cue>.mp3 or .wav in FamilyFeud.g.resources
+            foreach (string name in fileNames)
             foreach (string ext in new[] { ".mp3", ".wav" })
             {
-                byte[]? data = TryReadBundledAsset($"assets/{key}{ext}");
+                byte[]? data = TryReadBundledAsset($"assets/{name}{ext}");
                 if (data is { Length: > 0 })
                 {
-                    string cachedAsset = Path.Combine(_cacheDir, key + ext);
+                    string cachedAsset = Path.Combine(_cacheDir, name + ext);
                     lock (CacheWriteLock)
                     {
                         if (!File.Exists(cachedAsset))
                         {
-                            string tmp = Path.Combine(_cacheDir, $"{key}_{Guid.NewGuid():N}{ext}");
+                            string tmp = Path.Combine(_cacheDir, $"{name}_{Guid.NewGuid():N}{ext}");
                             File.WriteAllBytes(tmp, data);
                             try
                             {
@@ -262,22 +266,22 @@ public sealed class FeudSoundService : IFeudSoundService
         catch { }
     }
 
-    private MediaPlayer GetCuePlayer(string cueBaseName, (double Freq, int Ms, double Amp)[] fallbackNotes)
+    private MediaPlayer GetCuePlayer(string cueBaseName, (double Freq, int Ms, double Amp)[] fallbackNotes, string? fileAlias = null)
     {
         if (_cuePlayers.TryGetValue(cueBaseName, out var existing)) return existing;
-        string path = ResolveCueFilePath(cueBaseName, fallbackNotes);
+        string path = ResolveCueFilePath(cueBaseName, fallbackNotes, fileAlias);
         var player = new MediaPlayer();
         player.Open(new Uri(path, UriKind.Absolute));
         _cuePlayers[cueBaseName] = player;
         return player;
     }
 
-    private void PlayCue(string cueBaseName, (double Freq, int Ms, double Amp)[] fallbackNotes)
+    private void PlayCue(string cueBaseName, (double Freq, int Ms, double Amp)[] fallbackNotes, string? fileAlias = null)
     {
         if (!IsEnabled) return;
         try
         {
-            var player = GetCuePlayer(cueBaseName, fallbackNotes);
+            var player = GetCuePlayer(cueBaseName, fallbackNotes, fileAlias);
             player.Volume = _volume;
             player.Stop();
             player.Position = TimeSpan.Zero;

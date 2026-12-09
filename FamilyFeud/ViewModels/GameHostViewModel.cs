@@ -16,6 +16,7 @@ public partial class GameHostViewModel : ObservableObject
     private readonly Action<string> _notify;
     private readonly Action _onHistoryChanged;
     private readonly HashSet<long> _playedSurveyIds = [];
+    private readonly List<(long Id, string Category)> _loadedSurveys = [];
     private FeudSettings _settings;
     private long? _savedHistoryRecordId;
 
@@ -195,6 +196,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         _audienceVm.StopCountdown();
         _playedSurveyIds.Clear();
+        _loadedSurveys.Clear();
         _savedHistoryRecordId = null;
         _engine.StartNewGame(Team1Name, Team2Name);
         _sound.PlayThemeSong();
@@ -243,8 +245,7 @@ public partial class GameHostViewModel : ObservableObject
             }
             _audienceVm.StopCountdown();
             _sound.FadeOutThemeSong(950);
-            _playedSurveyIds.Add(survey.Id);
-            _db.IncrementSurveyPlayed(survey.Id);
+            TrackLoaded(survey);
             _engine.LoadSuddenDeath(survey);
             _sound.PlayFaceOff();
             RefreshFromEngine();
@@ -259,12 +260,33 @@ public partial class GameHostViewModel : ObservableObject
 
         _audienceVm.StopCountdown();
         _sound.FadeOutThemeSong(950);
-        _playedSurveyIds.Add(survey.Id);
-        _db.IncrementSurveyPlayed(survey.Id);
+        TrackLoaded(survey);
         _engine.LoadSurvey(survey);
         _sound.PlayFaceOff();
         RefreshFromEngine();
         _notify($"Round {_engine.RoundNumber} ({_engine.RoundMultiplier}x): {survey.Question}");
+    }
+
+    private void TrackLoaded(FeudSurvey survey)
+    {
+        _playedSurveyIds.Add(survey.Id);
+        _loadedSurveys.Add((survey.Id, survey.IsSuddenDeath ? "Sudden Death" : survey.Category));
+        _db.IncrementSurveyPlayed(survey.Id);
+    }
+
+    private void UntrackLastLoaded()
+    {
+        if (_loadedSurveys.Count == 0) return;
+        var last = _loadedSurveys[^1];
+        _loadedSurveys.RemoveAt(_loadedSurveys.Count - 1);
+        if (_loadedSurveys.All(l => l.Id != last.Id)) _playedSurveyIds.Remove(last.Id);
+        _db.DecrementSurveyPlayed(last.Id);
+    }
+
+    private string PlayedCategoriesSummary()
+    {
+        var cats = _loadedSurveys.Select(l => l.Category).Distinct().ToList();
+        return cats.Count == 0 ? SelectedCategory : string.Join(", ", cats);
     }
 
     private bool HasUnawardedBank() =>
@@ -437,7 +459,7 @@ public partial class GameHostViewModel : ObservableObject
             Team1Score = _engine.Team1Score,
             Team2Score = _engine.Team2Score,
             WinnerName = _engine.WinnerName,
-            CategoryFilter = SelectedCategory,
+            CategoryFilter = PlayedCategoriesSummary(),
             RoundsPlayed = _engine.RoundNumber
         });
 
@@ -448,8 +470,10 @@ public partial class GameHostViewModel : ObservableObject
     private void Undo()
     {
         bool wasGameOver = _engine.IsGameOver;
+        int roundsBefore = _engine.RoundNumber;
         if (_engine.Undo())
         {
+            if (_engine.RoundNumber < roundsBefore) UntrackLastLoaded();
             if (wasGameOver && !_engine.IsGameOver)
             {
                 _sound.StopThemeSong();

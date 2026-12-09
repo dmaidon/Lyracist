@@ -124,12 +124,20 @@ public partial class SurveyBankViewModel : ObservableObject
         };
 
         int defaultPts = Math.Max(5, 100 / lines.Count);
-        for (int i = 0; i < lines.Count; i++)
+        var parsed = new List<(string Text, int Pts)>();
+        foreach (var line in lines)
         {
-            var parts = lines[i].Split(',', 2);
+            var parts = line.Split(',', 2);
             string ansText = parts[0].Trim();
             int pts = parts.Length > 1 && int.TryParse(parts[1].Trim(), out int p) ? Math.Clamp(p, 1, 100) : defaultPts;
-            survey.Answers.Add(new SurveyAnswer { Rank = i + 1, AnswerText = ansText, Points = pts });
+            parsed.Add((ansText, pts));
+        }
+
+        // Board order must be highest points first, whatever order the host typed them in (stable for ties).
+        int rank = 1;
+        foreach (var (text, pts) in parsed.Select((x, i) => (x, i)).OrderByDescending(t => t.x.Pts).ThenBy(t => t.i).Select(t => t.x))
+        {
+            survey.Answers.Add(new SurveyAnswer { Rank = rank++, AnswerText = text, Points = pts });
         }
 
         _db.SaveSurvey(survey);

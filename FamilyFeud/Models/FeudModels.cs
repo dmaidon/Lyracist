@@ -57,8 +57,6 @@ public sealed class FeudSettings
     public double SoundVolume { get; set; } = 0.85;
     public bool AutoOpenAudienceDisplay { get; set; }
     public List<string> SelectedMonitorDeviceNames { get; set; } = [];
-    public int DefaultRoundsPerGame { get; set; } = 4;
-    public bool ShowPointsToHost { get; set; } = true;
     public int AnswerTimerSeconds { get; set; } = 5;
 }
 

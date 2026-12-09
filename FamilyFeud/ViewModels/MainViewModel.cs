@@ -130,7 +130,7 @@ public partial class HelpViewModel : ObservableObject
             Content =
                 "• ⏱ Silent Visual Answer Countdown Timer (3s / 5s / 10s / 15s): Choose 3s, 5s, 10s, or 15s under Round Controls and click '⏱ Start Timer'. The Audience Screen shows a large numeric countdown and shrinking progress bar WITHOUT distracting per-second beeps, turns crimson at 3 seconds or below, plays buzzer.mp3 at 0s ('TIME'S UP!'), and automatically stops & hides the instant you reveal an answer or click Strike.\n\n" +
                 "• 🔊 Show Audio & Smooth Theme Fade-Out: Opening a new game or winning at 300+ points plays family_feud_theme.mp3 (and smoothly fades it out over ~0.95s when you deal the first survey). Revealing an answer plays yes_ding.mp3, and Strikes / Time's Up play buzzer.mp3.\n\n" +
-                "• 🎛️ Custom Audio Overrides: Drop your own yes_ding, buzzer, family_feud_theme, applause, or sudden_death (.mp3 or .wav) files into the runtime Sounds\\ folder next to FamilyFeud.exe to customize show audio anytime (synthesized PCM fallbacks are generated automatically if audio files are absent)."
+                "• 🎛️ Custom Audio Overrides: Drop your own yes_ding, buzzer (also used for Time's Up unless you add timeup), timeup, faceoff, roundwin, or family_feud_theme (.mp3 or .wav) files into the runtime Sounds\\ folder next to FamilyFeud.exe to customize show audio anytime (synthesized PCM fallbacks are generated automatically if audio files are absent)."
         });
         HelpTopics.Add(new HelpTopic
         {
