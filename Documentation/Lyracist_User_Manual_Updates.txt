@@ -1,4 +1,4 @@
-// Edited on Dec 8, 2026 @ 08:52:00 -> Document required Contestant Name before starting a new game and December 7-8 updates
+// Edited on Dec 8, 2026 @ 20:56:00 -> Document Family Feud — Host Edition (FamilyFeud.exe) with 1,099 built-in surveys
 Lyracist, KSRotation, KSRotation.Maui & LyracistDbEditor: Custom Karaoke Track Studio, 1-Click False Start & Undo Finish, Fuzzy / Abbreviation / Crate Search, Indie Originals Upload, Promo Print Utilities & Database Editor Pro Upgrades - (November 2026)
 
 Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Library Management
@@ -3458,3 +3458,29 @@ Section: Deal or No Deal — Required Contestant Name Before Starting a New Game
    - Early Banker Call Resume: Triggering an early Banker call mid-round and selecting 'No Deal' resumes the same round with the remaining case picks still owed.
    - Recovery Buttons & Sound Check: Added 'Replay Ring' while the Banker is calling, 'Board / Auto' scene toggle, 'Sound Check' in Settings (showing which of the 9 audio cues use custom files vs. synthesized tones), and 'Banker Report' in History & Saves.
    - Privacy-Clean AI Telemetry Filenames: Live AI calibration files in Data\AiData are named '<Venue>_MMMdyyyy.json' (with '-i' while unfinished) and omit contestant names and game notes.
+
+
+================================================================================
+Date: December 8, 2026
+Section: Family Feud — Host Edition (FamilyFeud.exe): Standalone Live Survey Game-Show Console
+================================================================================
+
+[Update Details]
+1. Overview & Multi-Monitor Audience Screen Projection:
+   - Added Family Feud — Host Edition (FamilyFeud.exe, output C:\VB26\Release\FamilyFeud), a standalone WPF + Fluent UI + MVVM + SQLite (Data\familyfeud.db) live game-show hosting console for DJs, KJs, bars, pubs, and private events.
+   - Click 'Audience Screen' in the top header bar (or select displays under 'Monitors' with 'Identify Monitors' flash cards) to project the borderless 16:9 game board directly onto Monitor 2 without requiring Esc or manual window dragging.
+
+2. 1,099 Built-In Surveys Across 11 Categories + 45 Single-Answer Sudden Death Tie-Breakers:
+   - Ships with 1,054 deduplicated multi-answer surveys across 11 categories (Classic TV Show Favorites, Funny & Hilarious, Kids & Family Friendly, Everyday Life & Home, Food/Drink & Dining, Pop Culture/TV & Music, Work/Money & Tech, Travel/Holidays & Outdoors, Sports/Games & Bar Night, Relationships & Dating, and Adults Only 18+ / Cheeky) plus 45 single-answer Sudden Death tie-breakers (1,099 total built-in surveys).
+   - Incremental SQLite startup seeding automatically adds newly shipped built-in surveys into existing Data\familyfeud.db databases without overwriting custom surveys.
+   - Toggle 'Adults Only (18+)' on the Host Console or in Settings to include or exclude cheeky adult surveys, and open 'Survey Bank' to search, launch, or add custom regular and single-answer Sudden Death surveys.
+
+3. Regular Game Rounds Only — 300 Points Wins (No Fast Money) & Single-Answer Sudden Death:
+   - Uses consistent 'Family 1' and 'Family 2' naming (customizable on the Host Console with dynamic 'Award Bank to <Family>' buttons and '<N> to win' counters).
+   - Points scale automatically (1x in Rounds 1-2, 2x Double in Round 3, 3x Triple in Round 4+, with manual 1x/2x/3x override buttons).
+   - No Fast Money Round — 300 Points Automatically Wins: As soon as awarding the Round Bank brings either family to 300 or more points (or breaks a tie in Sudden Death), that family automatically wins the game, displays Winner celebration banners ('CHAMPIONS!') on both Host and Audience screens, plays the Family Feud theme song, and logs the game to History (while keeping 'Reveal Remaining (No Points)' enabled and supporting full 'Undo' rollback).
+   - Single-Answer Sudden Death Tie-Breakers: Sudden Death surveys have ONLY a single #1 Top Answer (3x Triple points), never appear in normal play, unlock strictly when Family 1 and Family 2 are tied, and display a centered 'TOP ANSWER ONLY' single-slot board on the Audience Screen.
+
+4. Silent Visual Answer Countdown Timer (3s / 5s / 10s / 15s) & Show Audio Suite:
+   - Select 3s, 5s, 10s, or 15s under Round Controls and click 'Start Timer' to display a large silent countdown clock and shrinking progress bar on the Audience Screen (no distracting per-second tick beep; turns red at <= 3s, sounds the buzzer with 'TIME'S UP!' at 0s, and auto-stops/hides when an answer is revealed or Strike is clicked).
+   - Supports user/developer-supplied .mp3/.wav cues in runtime Sounds\ or git-ignored FamilyFeud\Assets\ (yes_ding on answer reveal, buzzer on Strike / Time's Up, family_feud_theme on New Game & 300-point win with smooth ~0.95s fade-out when dealing a survey, applause, and sudden_death) with automatic synthesized PCM fallbacks when absent.

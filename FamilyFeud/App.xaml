@@ -1,0 +1,40 @@
+<!-- Created on Dec 8, 2026 @ 12:40:00 -> Application resources and ViewModel-to-View DataTemplates -->
+<Application x:Class="FamilyFeud.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:FamilyFeud.ViewModels"
+             xmlns:views="clr-namespace:FamilyFeud.Views"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary Theme="Dark" />
+                <ui:ControlsDictionary />
+                <ResourceDictionary Source="pack://application:,,,/Themes/DarkVenueButtons.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <DataTemplate DataType="{x:Type vm:GameHostViewModel}">
+                <views:GameHostView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:SurveyBankViewModel}">
+                <views:SurveyBankView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:DisplayViewModel}">
+                <views:DisplayView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
+                <views:HistoryView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+                <views:SettingsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:HelpViewModel}">
+                <views:HelpView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:AboutViewModel}">
+                <views:AboutView />
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

@@ -1,0 +1,29 @@
+<!-- Created on Dec 8, 2026 @ 12:46:00 -> Multi-Monitor Projection view -->
+<UserControl x:Class="FamilyFeud.Views.DisplayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Background="#0B0A0E">
+    <Border Margin="14" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="18">
+        <StackPanel MaxWidth="620" HorizontalAlignment="Left">
+            <TextBlock Text="📺 MULTI-MONITOR AUDIENCE PROJECTION" FontSize="17" FontWeight="Black" Foreground="#F59E0B" Margin="0,0,0,6" />
+            <TextBlock Text="Select one or more monitors to project the 16:9 Family Feud Audience Display." FontSize="12" Foreground="#9CA3AF" Margin="0,0,0,14" />
+
+            <ItemsControl ItemsSource="{Binding Monitors}" Margin="0,0,0,16">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <CheckBox Content="{Binding DisplayName}" IsChecked="{Binding IsSelected}" Foreground="White" FontSize="13.5" Margin="0,0,0,8" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Orientation="Horizontal">
+                <ui:Button Content="📺 Project to Selected" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                           Command="{Binding ProjectToSelectedCommand}" Height="38" Margin="0,0,10,0" />
+                <ui:Button Content="🔄 Refresh Monitors" Command="{Binding RefreshMonitorsCommand}" Height="38" Margin="0,0,10,0" />
+                <ui:Button Content="⏹ Close Displays" Appearance="Danger" Style="{StaticResource ColoredDjStripButtonStyle}"
+                           Command="{Binding CloseDisplaysCommand}" Height="38" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

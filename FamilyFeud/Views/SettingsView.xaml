@@ -1,0 +1,27 @@
+<!-- Created on Dec 8, 2026 @ 12:46:00 -> Settings view -->
+<UserControl x:Class="FamilyFeud.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Background="#0B0A0E">
+    <Border Margin="14" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="18">
+        <StackPanel MaxWidth="540" HorizontalAlignment="Left">
+            <TextBlock Text="⚙️ HOST &amp; GAME SETTINGS" FontSize="17" FontWeight="Black" Foreground="#F59E0B" Margin="0,0,0,14" />
+
+            <TextBlock Text="Host Name:" Foreground="#9CA3AF" Margin="0,0,0,4" />
+            <ui:TextBox Text="{Binding HostName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+
+            <TextBlock Text="Venue Name:" Foreground="#9CA3AF" Margin="0,0,0,4" />
+            <ui:TextBox Text="{Binding VenueName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+
+            <CheckBox Content="🔞 Include Adults Only (18+ / Cheeky) Category" IsChecked="{Binding AllowAdultCategory}" Foreground="#F472B6" Margin="0,0,0,8" />
+            <CheckBox Content="🔊 Enable Sound Effects" IsChecked="{Binding EnableSoundEffects}" Margin="0,0,0,8" />
+            <CheckBox Content="📺 Auto-Open Audience Display on Startup" IsChecked="{Binding AutoOpenAudienceDisplay}" Margin="0,0,0,14" />
+
+            <TextBlock Text="{Binding DatabasePath, StringFormat='Database: {0}'}" FontSize="11" Foreground="#6B7280" Margin="0,0,0,14" TextWrapping="Wrap" />
+
+            <ui:Button Content="💾 Save Settings" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                       Command="{Binding SaveSettingsCommand}" Height="38" Width="180" HorizontalAlignment="Left" />
+        </StackPanel>
+    </Border>
+</UserControl>

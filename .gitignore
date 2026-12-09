@@ -435,8 +435,11 @@ Shaders/*
 !Shaders/Plasma Waves.glsl
 !Shaders/Star Warp.glsl
 
-# Deal or No Deal user-supplied audio files (kept locally, never distributed on GitHub; developers supply their own)
+# Deal or No Deal & Family Feud user-supplied audio files (kept locally, never distributed on GitHub; developers supply their own)
 DealOrNoDeal/Assets/*.mp3
 DealOrNoDeal/Assets/*.wav
 DealOrNoDeal/Sounds/
+FamilyFeud/Assets/*.mp3
+FamilyFeud/Assets/*.wav
+FamilyFeud/Sounds/
 Sounds/

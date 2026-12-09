@@ -1,0 +1,338 @@
+<!-- Edited on Dec 8, 2026 @ 18:00:00 -> Bind welcome stage card subtitle to live WelcomeStageSubtitle (1,099+ surveys) -->
+<UserControl x:Class="FamilyFeud.Views.GameHostView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Background="#0B0A0E">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ROW 0: Teams & Survey Controls -->
+        <Border Grid.Row="0" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="12,10" Margin="0,0,0,10">
+            <WrapPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                    <TextBlock Text="Family 1:" Foreground="#60A5FA" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ui:TextBox Text="{Binding Team1Name, UpdateSourceTrigger=PropertyChanged}" Width="135" Height="34" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                    <TextBlock Text="Family 2:" Foreground="#F87171" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ui:TextBox Text="{Binding Team2Name, UpdateSourceTrigger=PropertyChanged}" Width="135" Height="34" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
+                    <TextBlock Text="Category:" Foreground="#9CA3AF" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" Width="210" Height="34" />
+                </StackPanel>
+                <CheckBox Content="🔞 Adults Only (18+)" IsChecked="{Binding IncludeAdultOnly}" Foreground="#F472B6" FontWeight="SemiBold"
+                          VerticalAlignment="Center" Margin="0,0,12,4" />
+                <ui:Button Content="🎲 Next Random Survey" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                           Command="{Binding NextRandomSurveyCommand}" Height="34" Margin="0,0,8,4" />
+                <ui:Button Content="⚡ Sudden Death" Appearance="Caution"
+                           Command="{Binding StartSuddenDeathCommand}" Height="34" Margin="0,0,8,4"
+                           ToolTipService.ShowOnDisabled="True"
+                           ToolTip="Single-answer tie-breaker question (3x) — enabled ONLY when Family 1 and Family 2 are tied!">
+                    <ui:Button.Style>
+                        <Style TargetType="ui:Button" BasedOn="{StaticResource ColoredDjStripButtonStyle}">
+                            <Setter Property="Background" Value="#B45309" />
+                            <Setter Property="BorderBrush" Value="#FDE047" />
+                        </Style>
+                    </ui:Button.Style>
+                </ui:Button>
+                <ui:Button Content="🔄 New Game" Appearance="Info" Style="{StaticResource ColoredDjStripButtonStyle}"
+                           Command="{Binding StartNewGameCommand}" Height="34" Margin="0,0,8,4" />
+                <ui:Button Content="↩ Undo" Appearance="Caution" Style="{StaticResource ColoredDjStripButtonStyle}"
+                           Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" Height="34" Margin="0,0,0,4" />
+            </WrapPanel>
+        </Border>
+
+        <!-- ROW 1: Live Scoreboard & Question -->
+        <Border Grid.Row="1" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="14,12" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Background="#111C44" BorderBrush="#3B82F6" BorderThickness="2" CornerRadius="10" Padding="16,8" MinWidth="168">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding Team1Name}" FontSize="12" FontWeight="Bold" Foreground="#93C5FD" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding Team1Score}" FontSize="30" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding Team1PointsToWinText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#60A5FA" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,4">
+                        <Border Background="#2D2246" CornerRadius="6" Padding="8,2" Margin="0,0,8,0">
+                            <TextBlock Text="{Binding CurrentCategoryBadge}" FontSize="11" FontWeight="Bold" Foreground="#FDE047" />
+                        </Border>
+                        <Border Background="#F59E0B" CornerRadius="6" Padding="10,2" Margin="0,0,8,0">
+                            <TextBlock Text="{Binding RoundBank, StringFormat='BANK: {0}'}" FontSize="12" FontWeight="Black" Foreground="#0B0A0E" />
+                        </Border>
+                        <Border Background="#064E3B" BorderBrush="#10B981" BorderThickness="1" CornerRadius="6" Padding="8,2">
+                            <TextBlock Text="🎯 300 PTS WINS" FontSize="11" FontWeight="Black" Foreground="#6EE7B7" />
+                        </Border>
+                    </StackPanel>
+                    <Border Background="#065F46" BorderBrush="#34D399" BorderThickness="1.5" CornerRadius="8" Padding="12,4" Margin="0,2,0,6"
+                            HorizontalAlignment="Center" Visibility="{Binding IsGameOver, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding WinnerBannerText}" FontSize="14.5" FontWeight="Black" Foreground="#FDE047" />
+                    </Border>
+                    <TextBlock Text="{Binding CurrentQuestion}" FontSize="17" FontWeight="Bold" Foreground="White" TextAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Border Grid.Column="2" Background="#111C44" BorderBrush="#EF4444" BorderThickness="2" CornerRadius="10" Padding="16,8" MinWidth="168">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding Team2Name}" FontSize="12" FontWeight="Bold" Foreground="#FCA5A5" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding Team2Score}" FontSize="30" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding Team2PointsToWinText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#F87171" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ROW 2: Answer Cards + Host Controls -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="330" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: Clickable Answer Cards + Ready Stage Card -->
+            <Border Grid.Column="0" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="12">
+                <Grid>
+                    <!-- Shown before Round 1 starts -->
+                    <Border Background="#101836" BorderBrush="#F59E0B" BorderThickness="2" CornerRadius="14" Padding="28"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasActiveSurvey}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="SURVEY SAYS..." FontSize="26" FontWeight="Black" Foreground="#FDE047" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding WelcomeStageSubtitle}"
+                                       FontSize="13.5" Foreground="#D1D5DB" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,18" />
+                            <ui:Button Content="🎲 Deal First Random Survey" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding NextRandomSurveyCommand}" Height="42" Padding="20,6" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasActiveSurvey, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding CurrentAnswers}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.RevealAnswerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" Margin="6" Padding="14,12" HorizontalContentAlignment="Stretch" Cursor="Hand">
+                                    <Button.Style>
+                                        <Style TargetType="Button">
+                                            <Setter Property="Background" Value="#1B182B" />
+                                            <Setter Property="BorderBrush" Value="#38BDF8" />
+                                            <Setter Property="BorderThickness" Value="2" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRevealed}" Value="True">
+                                                    <Setter Property="Background" Value="#065F46" />
+                                                    <Setter Property="BorderBrush" Value="#34D399" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="#2E2945" CornerRadius="6" Width="32" Height="32" Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding RankLabel}" FontSize="15" FontWeight="Black" Foreground="#FDE047"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding AnswerText}" FontSize="15" FontWeight="Bold" Foreground="White"
+                                                   VerticalAlignment="Center" TextWrapping="Wrap" />
+                                        <Border Grid.Column="2" Background="#F59E0B" CornerRadius="6" Padding="10,4" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding PointsLabel}" FontSize="15" FontWeight="Black" Foreground="#0B0A0E" />
+                                        </Border>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- Right: Strikes, Award, Multiplier & Soundboard -->
+            <Border Grid.Column="2" Background="#14121F" CornerRadius="10" BorderBrush="#262238" BorderThickness="1" Padding="12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="ROUND CONTROLS" FontSize="11.5" FontWeight="Black" Foreground="#A78BFA" Margin="0,0,0,8" />
+
+                        <!-- Answer Countdown Timer (3 / 5 / 10 / 15 sec) -->
+                        <Border Background="#1A172A" BorderBrush="#2E2945" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="⏱ ANSWER COUNTDOWN TIMER" FontSize="10.5" FontWeight="Black" Foreground="#FDE047" Margin="0,0,0,6" />
+                                <UniformGrid Columns="4" Margin="0,0,0,6">
+                                    <Button Content="3s" Command="{Binding SelectTimerDurationCommand}" CommandParameter="3" Margin="0,0,3,0" Height="28" Cursor="Hand">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsTimer3Selected}" Value="True">
+                                                        <Setter Property="Background" Value="#D97706" />
+                                                        <Setter Property="BorderBrush" Value="#FDE047" />
+                                                        <Setter Property="Foreground" Value="White" />
+                                                        <Setter Property="FontWeight" Value="Black" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Content="5s" Command="{Binding SelectTimerDurationCommand}" CommandParameter="5" Margin="2,0,2,0" Height="28" Cursor="Hand">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsTimer5Selected}" Value="True">
+                                                        <Setter Property="Background" Value="#D97706" />
+                                                        <Setter Property="BorderBrush" Value="#FDE047" />
+                                                        <Setter Property="Foreground" Value="White" />
+                                                        <Setter Property="FontWeight" Value="Black" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Content="10s" Command="{Binding SelectTimerDurationCommand}" CommandParameter="10" Margin="2,0,2,0" Height="28" Cursor="Hand">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsTimer10Selected}" Value="True">
+                                                        <Setter Property="Background" Value="#D97706" />
+                                                        <Setter Property="BorderBrush" Value="#FDE047" />
+                                                        <Setter Property="Foreground" Value="White" />
+                                                        <Setter Property="FontWeight" Value="Black" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Content="15s" Command="{Binding SelectTimerDurationCommand}" CommandParameter="15" Margin="3,0,0,0" Height="28" Cursor="Hand">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsTimer15Selected}" Value="True">
+                                                        <Setter Property="Background" Value="#D97706" />
+                                                        <Setter Property="BorderBrush" Value="#FDE047" />
+                                                        <Setter Property="Foreground" Value="White" />
+                                                        <Setter Property="FontWeight" Value="Black" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </UniformGrid>
+
+                                <ui:Button Content="{Binding TimerActionButtonText}" Command="{Binding ToggleAnswerTimerCommand}"
+                                           HorizontalAlignment="Stretch" Height="38">
+                                    <ui:Button.Style>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource ColoredDjStripButtonStyle}">
+                                            <Setter Property="Background" Value="#0369A1" />
+                                            <Setter Property="BorderBrush" Value="#38BDF8" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsAnswerTimerRunning}" Value="True">
+                                                    <Setter Property="Background" Value="#991B1B" />
+                                                    <Setter Property="BorderBrush" Value="#F87171" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:Button.Style>
+                                </ui:Button>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ui:Button Grid.Column="0" Content="{Binding Strikes, StringFormat='❌ STRIKE ({0}/3)'}" Appearance="Danger"
+                                       Style="{StaticResource ColoredDjStripButtonStyle}" Command="{Binding AddStrikeCommand}" Height="40" HorizontalAlignment="Stretch" />
+                            <ui:Button Grid.Column="2" Content="Clear" Command="{Binding ClearStrikesCommand}" Height="40" />
+                        </Grid>
+
+                        <UniformGrid Columns="3" Margin="0,0,0,8">
+                            <ui:Button Content="1x" Command="{Binding SetMultiplierCommand}" CommandParameter="1" Margin="0,0,3,0" Height="32" />
+                            <ui:Button Content="2x" Command="{Binding SetMultiplierCommand}" CommandParameter="2" Margin="2,0,2,0" Height="32" />
+                            <ui:Button Content="3x" Command="{Binding SetMultiplierCommand}" CommandParameter="3" Margin="3,0,0,0" Height="32" />
+                        </UniformGrid>
+
+                        <ui:Button Content="{Binding AwardTeam1ButtonText}" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding AwardTeam1Command}" HorizontalAlignment="Stretch" Height="38" Margin="0,0,0,6" />
+                        <ui:Button Content="{Binding AwardTeam2ButtonText}" Appearance="Primary" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding AwardTeam2Command}" HorizontalAlignment="Stretch" Height="38" Margin="0,0,0,8" />
+
+                        <ui:Button Content="👁️ Reveal Remaining (No Points)" Command="{Binding RevealRemainingCommand}"
+                                   HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,6" />
+                        <ui:Button Content="⚡ Deal Sudden Death (Tie Only)" Command="{Binding StartSuddenDeathCommand}"
+                                   Visibility="{Binding IsTieGame, Converter={StaticResource BoolToVis}}"
+                                   HorizontalAlignment="Stretch" Height="38" Margin="0,0,0,6">
+                            <ui:Button.Style>
+                                <Style TargetType="ui:Button" BasedOn="{StaticResource ColoredDjStripButtonStyle}">
+                                    <Setter Property="Background" Value="#B45309" />
+                                    <Setter Property="BorderBrush" Value="#FDE047" />
+                                </Style>
+                            </ui:Button.Style>
+                        </ui:Button>
+                        <ui:Button Content="🏁 Finish &amp; Save Game" Appearance="Success" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                   Command="{Binding FinishGameCommand}" HorizontalAlignment="Stretch" Height="36" Margin="0,0,0,12" />
+
+                        <TextBlock Text="🔊 SOUNDBOARD" FontSize="11.5" FontWeight="Black" Foreground="#38BDF8" Margin="0,0,0,6" />
+                        <UniformGrid Columns="2" Margin="0,0,0,8">
+                            <Button Content="{Binding ThemeButtonText}" Command="{Binding ToggleThemeSongCommand}" Margin="0,0,3,4" Height="30" Cursor="Hand" ToolTip="Play or smoothly fade out the Family Feud theme song" />
+                            <Button Content="⏹ Stop Audio" Command="{Binding SfxStopAllCommand}" Margin="3,0,0,4" Height="30" Cursor="Hand" ToolTip="Stop all active theme music and SFX immediately" />
+                            <Button Content="🔔 Ding" Command="{Binding SfxDingCommand}" Margin="0,0,3,4" Height="30" Cursor="Hand" />
+                            <Button Content="❌ Buzzer" Command="{Binding SfxStrikeCommand}" Margin="3,0,0,4" Height="30" Cursor="Hand" />
+                            <Button Content="🎺 Face-Off" Command="{Binding SfxFaceOffCommand}" Margin="0,0,3,0" Height="30" Cursor="Hand" />
+                            <Button Content="🎉 Winner" Command="{Binding SfxWinCommand}" Margin="3,0,0,0" Height="30" Cursor="Hand" />
+                        </UniformGrid>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Vol" FontSize="11" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding SoundVolume}" VerticalAlignment="Center" ToolTip="Master Theme &amp; SFX Volume" />
+                        </Grid>
+                        <CheckBox Content="SFX &amp; Theme Enabled" IsChecked="{Binding IsSoundEnabled}" Margin="0,0,0,10" />
+
+                        <TextBlock Text="📜 MOVE LOG" FontSize="11.5" FontWeight="Black" Foreground="#9CA3AF" Margin="0,0,0,4" />
+                        <ItemsControl ItemsSource="{Binding EventLog}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" FontSize="11" Foreground="#D1D5DB" TextWrapping="Wrap" Margin="0,0,0,3" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

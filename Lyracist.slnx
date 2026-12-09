@@ -1,10 +1,12 @@
-<!-- Edited on Nov 30, 2026 @ 23:04:00 -> Remove duplicate DealOrNoDeal project entry from solution -->
+<!-- Edited on Dec 8, 2026 @ 20:54:00 -> Add FamilyFeud and FamilyFeud.Tests projects to solution -->
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path="THIRD-PARTY-NOTICES.txt" />
   </Folder>
   <Project Path="DealOrNoDeal.Tests/DealOrNoDeal.Tests.csproj" />
   <Project Path="DealOrNoDeal/DealOrNoDeal.csproj" Id="bba92b1f-b6a9-4809-85b8-06bc9817cac4" />
+  <Project Path="FamilyFeud.Tests/FamilyFeud.Tests.csproj" />
+  <Project Path="FamilyFeud/FamilyFeud.csproj" Id="888a8944-2780-45ec-9360-97c99500eb10" />
   <Project Path="KnockoutTrivia.Tests/KnockoutTrivia.Tests.csproj" />
   <Project Path="KnockoutTrivia/KnockoutTrivia.csproj" Id="ff3b4abf-6734-4fea-bd3c-b210914713c8" />
   <Project Path="KSRotation.Maui/KSRotation.Maui.csproj">
