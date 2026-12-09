@@ -241,7 +241,7 @@ public partial class GameHostViewModel : ObservableObject
         {
             if (!_engine.IsTieGame)
             {
-                _notify("⚠️ Sudden Death is only available after the 5th round (3x) when nobody has reached 300 points!");
+                _notify("⚠️ Sudden Death is only available after the 3x round when nobody has reached 300 points!");
                 return;
             }
             if (HasUnawardedBank() && Confirm?.Invoke($"The current round has {_engine.RoundBank} banked points that haven't been awarded.\n\nStart Sudden Death anyway and discard them?") == false)
@@ -304,7 +304,7 @@ public partial class GameHostViewModel : ObservableObject
     {
         if (!_engine.IsTieGame)
         {
-            _notify("⚠️ Sudden Death is only available after the 5th round (3x) when nobody has reached 300 points!");
+            _notify("⚠️ Sudden Death is only available after the 3x round when nobody has reached 300 points!");
             return;
         }
 

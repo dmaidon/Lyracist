@@ -311,6 +311,7 @@ public sealed class FamilyFeudTests : IDisposable
         Assert.True(e.AwardBankToTeam(2)); // team 1 leads on score, but SD winner takes the game
         Assert.True(e.IsGameOver);
         Assert.Equal(2, e.WinnerTeam);
+        Assert.False(e.IsTieGame); // single winner-take-all game, no second Sudden Death
     }
 
     [Fact]

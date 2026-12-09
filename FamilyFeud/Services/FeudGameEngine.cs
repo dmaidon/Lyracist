@@ -28,11 +28,13 @@ public sealed class FeudGameEngine
     public bool CanUndo => _undo.Count > 0;
     public bool IsGameOver => Phase == FeudGamePhase.GameOver;
     /// <summary>
-    /// True when Sudden Death may be played: the last regular round (3x) has been awarded and nobody reached 300,
+    /// True when Sudden Death may be played: a 3x round has been awarded and nobody reached 300,
     /// or both families are tied at/above 300 after an awarded round. (Name kept for UI bindings.)
     /// </summary>
     public bool IsTieGame => Phase == FeudGamePhase.RoundComplete
-        && ((RoundNumber >= RegularRounds) || (Team1Score == Team2Score && Team1Score >= WinningScore));
+        && CurrentSurvey?.IsSuddenDeath != true
+        && ((RoundMultiplier == 3 && Math.Max(Team1Score, Team2Score) < WinningScore)
+            || (Team1Score == Team2Score && Team1Score >= WinningScore));
     public int WinnerTeam => _suddenDeathWinner != 0 ? _suddenDeathWinner
         : Team1Score > Team2Score ? 1 : Team2Score > Team1Score ? 2 : 0;
     public bool IsSuddenDeathActive => CurrentSurvey?.IsSuddenDeath == true;
@@ -200,7 +202,8 @@ public sealed class FeudGameEngine
         _bankBasePoints = 0;
 
         bool reached300Win = Math.Max(Team1Score, Team2Score) >= WinningScore && Team1Score != Team2Score;
-        bool suddenDeathWin = wasSuddenDeath && awarded > 0;
+        // Sudden Death is a single winner-take-all game: whoever the bank goes to wins, no replays.
+        bool suddenDeathWin = wasSuddenDeath;
         if (suddenDeathWin) _suddenDeathWinner = teamNumber == 1 ? 1 : 2;
 
         if (reached300Win || suddenDeathWin)
