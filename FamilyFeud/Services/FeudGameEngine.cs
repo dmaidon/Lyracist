@@ -158,7 +158,7 @@ public sealed class FeudGameEngine
 
     public int AddStrike()
     {
-        if (CurrentSurvey == null) return Strikes;
+        if (CurrentSurvey == null || Phase is FeudGamePhase.RoundComplete or FeudGamePhase.GameOver) return Strikes;
         PushUndo();
         Strikes = Math.Min(3, Strikes + 1);
         if (Strikes >= 3 && Phase == FeudGamePhase.PlayingRound)

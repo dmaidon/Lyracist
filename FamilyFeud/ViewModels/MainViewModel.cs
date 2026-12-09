@@ -140,7 +140,7 @@ public partial class HelpViewModel : ObservableObject
             Content =
                 "• 📺 Multi-Monitor Audience Screen: Open '📺 Monitors' to select one or more secondary HDMI/TV displays (click '🔦 Identify Monitors' to flash large monitor numbers on every connected screen) or click '📺 Audience Screen' in the top header bar. Borderless Audience Windows position directly onto Monitor 2 without requiring Esc or manual dragging.\n\n" +
                 "• ↩ Full Undo Stack: Accidentally revealed the wrong answer, clicked Strike, or awarded the bank to the wrong family? Click '↩ Undo' to roll back scores, strikes, revealed slots, and even an automatic 300-point Game Over history entry.\n\n" +
-                "• 🗂️ Game History: Every completed 300-point game (or manual '🏁 Finish & Save Game') is saved in Data\\familyfeud.db and browsable under '🗂️ History'."
+                "• ⌨️ Host Console Shortcuts: Ctrl+1…8 reveal an answer, Ctrl+X Strike, Ctrl+Z Undo, F2 / F3 award the bank to Family 1 / 2, F4 next random survey, F6 start/stop the answer timer.\n\n• 🗂️ Game History: Every completed 300-point game (or manual '🏁 Finish & Save Game') is saved in Data\\familyfeud.db and browsable under '🗂️ History'."
         });
         SelectedTopic = HelpTopics[0];
     }
@@ -235,7 +235,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand] public void NavigateToHost() { ClearTabs(); IsHostTabActive = true; ActiveTabTitle = "Live Game Host Console"; CurrentView = GameHostVM; }
-    [RelayCommand] private void NavigateToSurveyBank() { ClearTabs(); IsSurveyBankTabActive = true; SurveyBankVM.Refresh(); ActiveTabTitle = $"Survey Bank ({SurveyBankVM.TotalSurveyCount:N0} Surveys)"; CurrentView = SurveyBankVM; }
+    [RelayCommand] private void NavigateToSurveyBank() { ClearTabs(); IsSurveyBankTabActive = true; SurveyBankVM.ReloadCategories(); SurveyBankVM.Refresh(); ActiveTabTitle = $"Survey Bank ({SurveyBankVM.TotalSurveyCount:N0} Surveys)"; CurrentView = SurveyBankVM; }
     [RelayCommand] private void NavigateToDisplay() { ClearTabs(); IsDisplayTabActive = true; ActiveTabTitle = "Multi-Monitor Projection"; DisplayVM.RefreshMonitors(); CurrentView = DisplayVM; }
     [RelayCommand] private void NavigateToHistory() { ClearTabs(); IsHistoryTabActive = true; ActiveTabTitle = "Played Game History"; HistoryVM.Refresh(); CurrentView = HistoryVM; }
     [RelayCommand] private void NavigateToSettings() { ClearTabs(); IsSettingsTabActive = true; ActiveTabTitle = "Host & Game Settings"; CurrentView = SettingsVM; }

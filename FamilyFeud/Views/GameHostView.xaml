@@ -4,6 +4,22 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              Background="#0B0A0E">
+    <UserControl.InputBindings>
+        <KeyBinding Modifiers="Ctrl" Key="D1" Command="{Binding RevealRankCommand}" CommandParameter="1" />
+        <KeyBinding Modifiers="Ctrl" Key="D2" Command="{Binding RevealRankCommand}" CommandParameter="2" />
+        <KeyBinding Modifiers="Ctrl" Key="D3" Command="{Binding RevealRankCommand}" CommandParameter="3" />
+        <KeyBinding Modifiers="Ctrl" Key="D4" Command="{Binding RevealRankCommand}" CommandParameter="4" />
+        <KeyBinding Modifiers="Ctrl" Key="D5" Command="{Binding RevealRankCommand}" CommandParameter="5" />
+        <KeyBinding Modifiers="Ctrl" Key="D6" Command="{Binding RevealRankCommand}" CommandParameter="6" />
+        <KeyBinding Modifiers="Ctrl" Key="D7" Command="{Binding RevealRankCommand}" CommandParameter="7" />
+        <KeyBinding Modifiers="Ctrl" Key="D8" Command="{Binding RevealRankCommand}" CommandParameter="8" />
+        <KeyBinding Modifiers="Ctrl" Key="X" Command="{Binding AddStrikeCommand}" />
+        <KeyBinding Modifiers="Ctrl" Key="Z" Command="{Binding UndoCommand}" />
+        <KeyBinding Key="F2" Command="{Binding AwardTeam1Command}" />
+        <KeyBinding Key="F3" Command="{Binding AwardTeam2Command}" />
+        <KeyBinding Key="F4" Command="{Binding NextRandomSurveyCommand}" />
+        <KeyBinding Key="F6" Command="{Binding ToggleAnswerTimerCommand}" />
+    </UserControl.InputBindings>
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
     </UserControl.Resources>

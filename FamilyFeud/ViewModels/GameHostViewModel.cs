@@ -194,6 +194,11 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void StartNewGame()
     {
+        if (_engine.RoundNumber > 0 && !_engine.IsGameOver &&
+            Confirm?.Invoke("A game is in progress. Start a new game and discard it without saving?") == false)
+        {
+            return;
+        }
         _audienceVm.StopCountdown();
         _playedSurveyIds.Clear();
         _loadedSurveys.Clear();
@@ -326,6 +331,15 @@ public partial class GameHostViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void RevealRank(string? rankText)
+    {
+        if (int.TryParse(rankText, out int rank))
+        {
+            RevealAnswer(CurrentAnswers.FirstOrDefault(a => a.Rank == rank));
+        }
+    }
+
+    [RelayCommand]
     private void RevealRemaining()
     {
         bool hadUnrevealed = _engine.CurrentSurvey?.Answers.Any(a => !a.IsRevealed) == true;
@@ -341,12 +355,16 @@ public partial class GameHostViewModel : ObservableObject
     [RelayCommand]
     private void AddStrike()
     {
-        if (_engine.CurrentSurvey == null) return;
+        if (_engine.CurrentSurvey == null || _engine.Phase is FeudGamePhase.RoundComplete or FeudGamePhase.GameOver) return;
         _audienceVm.StopCountdown();
         int strikes = _engine.AddStrike();
         _sound.PlayStrike();
         _audienceVm.FlashStrikeOverlay(strikes);
         RefreshFromEngine();
+        if (strikes >= 3 && _engine.Phase == FeudGamePhase.StealAttempt)
+        {
+            _notify("❌❌❌ Three strikes! The other family gets ONE chance to steal the bank.");
+        }
     }
 
     [RelayCommand]
@@ -436,6 +454,7 @@ public partial class GameHostViewModel : ObservableObject
             return;
         }
 
+        if (Confirm?.Invoke("Finish the game now and save it to History with the current scores?") == false) return;
         _audienceVm.StopCountdown();
         _engine.FinishGame();
         _sound.PlayWinnerFanfare();

@@ -237,7 +237,8 @@ public partial class AudienceDisplayViewModel : ObservableObject
         QuestionText = engine.CurrentSurvey.Question;
         CategoryText = IsSuddenDeathRound
             ? "⚡ SUDDEN DEATH TIE-BREAKER • TOP #1 ANSWER ONLY (3x) ⚡"
-            : $"ROUND {engine.RoundNumber} • {engine.CurrentSurvey.Category.ToUpperInvariant()}";
+            : $"ROUND {engine.RoundNumber} • {engine.CurrentSurvey.Category.ToUpperInvariant()}"
+              + (engine.Phase == FeudGamePhase.StealAttempt ? " • 🎯 STEAL CHANCE!" : string.Empty);
 
         var topAns = engine.CurrentSurvey.Answers.FirstOrDefault();
         SuddenDeathAnswerText = topAns?.AnswerText.ToUpperInvariant() ?? string.Empty;

@@ -12,6 +12,7 @@ public partial class SurveyBankViewModel : ObservableObject
     private readonly IFamilyFeudDatabaseService _db;
     private readonly Action<FeudSurvey> _onPlaySurvey;
     private readonly Action<string> _notify;
+    private readonly Func<bool> _allowAdult;
     private readonly System.Windows.Threading.DispatcherTimer _searchDebounce;
 
     public ObservableCollection<string> Categories { get; } = [];
@@ -37,8 +38,10 @@ public partial class SurveyBankViewModel : ObservableObject
     public SurveyBankViewModel(
         IFamilyFeudDatabaseService db,
         Action<FeudSurvey> onPlaySurvey,
-        Action<string> notify)
+        Action<string> notify,
+        Func<bool>? allowAdult = null)
     {
+        _allowAdult = allowAdult ?? (() => true);
         _db = db;
         _onPlaySurvey = onPlaySurvey;
         _notify = notify;
@@ -54,7 +57,7 @@ public partial class SurveyBankViewModel : ObservableObject
     {
         Categories.Clear();
         Categories.Add("All Categories");
-        foreach (var c in _db.GetCategories(includeAdultOnly: true, includeSuddenDeath: true))
+        foreach (var c in _db.GetCategories(includeAdultOnly: _allowAdult(), includeSuddenDeath: true))
         {
             Categories.Add(c);
         }
@@ -71,7 +74,7 @@ public partial class SurveyBankViewModel : ObservableObject
     public void Refresh()
     {
         _searchDebounce.Stop();
-        var list = _db.GetSurveys(SelectedCategory, includeAdultOnly: true, SearchText, includeSuddenDeath: true);
+        var list = _db.GetSurveys(SelectedCategory, includeAdultOnly: _allowAdult(), SearchText, includeSuddenDeath: true);
         Surveys.Clear();
         foreach (var s in list) Surveys.Add(s);
         SelectedSurvey ??= Surveys.FirstOrDefault();

@@ -303,13 +303,21 @@ public sealed class FamilyFeudDatabaseService : IFamilyFeudDatabaseService
             .ToList();
         if (pool.Count == 0) return null;
 
+        return PickLeastPlayed(pool, excludeIds);
+    }
+
+    /// <summary>Skips surveys already used this game, then prefers the least-played so a venue cycles the whole bank before repeating.</summary>
+    private static FeudSurvey PickLeastPlayed(List<FeudSurvey> pool, IReadOnlyCollection<long>? excludeIds)
+    {
         if (excludeIds is { Count: > 0 })
         {
             var fresh = pool.Where(s => !excludeIds.Contains(s.Id)).ToList();
             if (fresh.Count > 0) pool = fresh;
         }
 
-        return pool[Random.Shared.Next(pool.Count)];
+        int min = pool.Min(s => s.TimesPlayed);
+        var least = pool.Where(s => s.TimesPlayed == min).ToList();
+        return least[Random.Shared.Next(least.Count)];
     }
 
     public FeudSurvey? GetRandomSuddenDeathSurvey(bool includeAdultOnly, IReadOnlyCollection<long>? excludeIds = null)
@@ -319,13 +327,7 @@ public sealed class FamilyFeudDatabaseService : IFamilyFeudDatabaseService
             .ToList();
         if (pool.Count == 0) return null;
 
-        if (excludeIds is { Count: > 0 })
-        {
-            var fresh = pool.Where(s => !excludeIds.Contains(s.Id)).ToList();
-            if (fresh.Count > 0) pool = fresh;
-        }
-
-        return pool[Random.Shared.Next(pool.Count)];
+        return PickLeastPlayed(pool, excludeIds);
     }
 
     public int CountSurveys(bool includeAdultOnly = true, bool includeSuddenDeath = true)

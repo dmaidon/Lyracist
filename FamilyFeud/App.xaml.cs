@@ -37,7 +37,7 @@ public partial class App : System.Windows.Application
         {
             hostVm.LoadSurveyIntoGame(survey);
             mainVm?.NavigateToHost();
-        }, Notify);
+        }, Notify, () => settings.AllowAdultCategory);
         var displayVm = new DisplayViewModel(_displayManager, db, settings, Notify);
         historyVm = new HistoryViewModel(db, Notify);
         var settingsVm = new SettingsViewModel(db, settings, updated => hostVm.ApplySettings(updated), Notify);
