@@ -1,10 +1,16 @@
-<!-- Edited on Dec 8, 2026 @ 08:52:00 -> Require ContestantName before starting a new game and wrap ContestantDrawView checkboxes -->
+<!-- Edited on Dec 11, 2026 @ 08:25:00 -> Final Two opens contestant's choice first, then shows button to open last remaining case -->
 # Deal or No Deal — Host Edition: Changelog
 
 All notable changes to `DealOrNoDeal` are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Suite-wide entries (shared code, other apps) live in the repository root `CHANGELOG.md`; DOND changes are mirrored there too.
 
 ## [1.0.3] - Unreleased
+
+### 2026-12-11 — Two-Step Final Two Case Reveal
+
+#### Changed
+
+- **Final Two opens contestant's chosen case first, then unlocks leftover case reveal (`DealGameEngine.cs`, `GameHostViewModel.cs`, `AudienceDisplayViewModel.cs`, `GameHostView.xaml`)**: when only 2 cases remain, choosing **Keep** or **Swap** opens only the contestant's chosen case first (leaving the other case sealed and keeping the Audience `FinalResult` summary spoiler-free). Once the contestant's chosen case reveal animation and dollar-badge clear finish (`!IsCaseRevealSequenceActive`), **`💼 Open Last Remaining Case #<N> (See Leftover Prize)`** (or **`💼 Open Swapped-Away Case #<N> (See Leftover Prize)`**) appears on the Host Console (and the remaining sealed case tile becomes clickable) so the host can open the last remaining case for the crowd.
 
 ### 2026-12-08 — Required Contestant Name & Contestant Draw UI
 

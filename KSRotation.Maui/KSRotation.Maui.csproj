@@ -1,4 +1,4 @@
-<!-- Edited on Nov 30, 2026 @ 23:12:00 -> Update NuGet packages to latest compatible versions -->
+<!-- Edited on Dec 10, 2026 @ 10:35:00 -> Update NuGet packages to latest net10.0-compatible versions and lock MAUI < 11.0.0 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
@@ -11,7 +11,7 @@
 		<Nullable>enable</Nullable>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<DefineConstants>MAUI;$(DefineConstants)</DefineConstants>
-		<NoWarn>$(NoWarn);CA1416;CA1422;0436</NoWarn>
+		<NoWarn>$(NoWarn);CA1416;CA1422;0436;CsWinRT1032;MVVMTK0045</NoWarn>
 
 		<!-- Enable XAML source generation for faster build times and improved performance. -->
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>
@@ -132,17 +132,18 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
-		<PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
-		<PackageReference Include="System.Formats.Nrbf" Version="11.0.0" />
-		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
-		<PackageReference Include="Microsoft.Maui.Controls.Build.Tasks" Version="11.0.10" />
-		<PackageReference Include="Microsoft.Maui.Resizetizer" Version="11.0.10" />
+		<PackageReference Include="Microsoft.Maui.Controls" Version="[10.0.130, 11.0.0)" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.1" />
+		<PackageReference Include="System.Formats.Nrbf" Version="11.0.1" />
+		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Maui.Controls.Build.Tasks" Version="[10.0.130, 11.0.0)" />
+		<PackageReference Include="Microsoft.Maui.Resizetizer" Version="[10.0.130, 11.0.0)" />
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="QRCoder" Version="1.9.0" />
-		<PackageReference Include="System.Resources.Extensions" Version="11.0.0" />
-		<PackageReference Include="SkiaSharp" Version="4.158.0" />
+		<PackageReference Include="System.Resources.Extensions" Version="11.0.1" />
+		<PackageReference Include="SkiaSharp" Version="4.159.0" />
+		<PackageReference Include="System.Text.Json" Version="11.0.1" />
 	</ItemGroup>
 
 	<ItemGroup>

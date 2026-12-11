@@ -1,4 +1,4 @@
-// Edited on Dec 8, 2026 @ 08:52:00 -> Document required Contestant Name before starting a new game
+// Edited on Dec 11, 2026 @ 08:20:00 -> Document two-step Final Two reveal (open contestant's choice first, then open last remaining case)
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -293,7 +293,7 @@ public partial class HelpViewModel : ObservableObject
                 "   • Step 1: Click the Case the contestant picks as their Personal Case.\n" +
                 "   • Step 2: Click cases to open each round — each case plays a 4-second animated opening sequence and returns to the Game Board with that dollar badge highlighted in gold! Choose in Settings whether the badge auto-removes after X seconds (default 2.5s) OR stays lit until you remove it manually! (Optionally check '🎭 2-Step Suspense' to spotlight first, then click again or press REVEAL CASE.)\n" +
                 "   • Step 3: At the end of each round, the Banker phone rings right after the final case's dollar badge clears from the board. Review or edit the suggested offer and click '💰 SHOW OFFER ON SCREEN'.\n" +
-                "   • Step 4: Click '✅ DEAL' or '❌ NO DEAL' (hit '↩ Undo' anytime on a misclick!). When the game finishes, click '📸 Show Winner Photo Backdrop' (or '📸 Photo' on the TV Scene bar) to showcase the Winner's Name, Amount Won, and Host Name against the golden stage light-wall for photos!"
+                "   • Step 4: Click '✅ DEAL' or '❌ NO DEAL' (hit '↩ Undo' anytime on a misclick!). If play reaches the Final Two cases, choosing Keep or Swap opens ONLY the contestant's chosen case first; once that reveal finishes, a button appears ('💼 Open Last Remaining Case #...') so you can open the leftover case for the crowd! When the game finishes, click '📸 Show Winner Photo Backdrop' (or '📸 Photo' on the TV Scene bar) to showcase the Winner's Name, Amount Won, and Host Name against the golden stage light-wall for photos!"
         });
 
         HelpTopics.Add(new HelpTopic

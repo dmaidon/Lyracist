@@ -1,4 +1,4 @@
-// Edited on Dec 8, 2026 @ 08:48:00 -> Require ContestantName before starting a new game
+// Edited on Dec 11, 2026 @ 08:16:00 -> Add post-Final-Two RevealRemainingFinalCase command shown only after contestant's chosen case has opened
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -162,6 +162,12 @@ public partial class GameHostViewModel : ObservableObject
     private bool _canRevealContestantCase;
 
     [ObservableProperty]
+    private bool _canRevealRemainingFinalCase;
+
+    [ObservableProperty]
+    private string _revealRemainingFinalCaseButtonText = "💼 Open Last Remaining Case";
+
+    [ObservableProperty]
     private bool _canTriggerBankerNow;
 
     [ObservableProperty]
@@ -225,11 +231,24 @@ public partial class GameHostViewModel : ObservableObject
         // The badge timer updates the audience banner without an engine change
         _audienceVm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(AudienceDisplayViewModel.StatusBanner)) PhaseBanner = _audienceVm.StatusBanner;
+            if (e.PropertyName == nameof(AudienceDisplayViewModel.StatusBanner))
+            {
+                PhaseBanner = _audienceVm.StatusBanner;
+            }
+            else if (e.PropertyName is nameof(AudienceDisplayViewModel.IsRevealAnimationVisible)
+                     or nameof(AudienceDisplayViewModel.IsAwaitingBadgeClear))
+            {
+                UpdatePostGameCaseRevealButtons();
+            }
         };
+        _audienceVm.CaseRevealTimelineFinished += (_, _) => UpdatePostGameCaseRevealButtons();
 
         _engine.StateChanged += (_, _) => RefreshFromEngine();
-        _engine.CaseOpened += (_, args) => _audienceVm.StartCaseReveal(args, _sound);
+        _engine.CaseOpened += (_, args) =>
+        {
+            _audienceVm.StartCaseReveal(args, _sound);
+            UpdatePostGameCaseRevealButtons();
+        };
 
         ReloadPresets();
         RefreshFromEngine();
@@ -515,6 +534,20 @@ public partial class GameHostViewModel : ObservableObject
         if (_engine.InteractWithCase(item.CaseNumber, SuspenseModeEnabled))
         {
             AutoSaveIfEnabled();
+            return;
+        }
+
+        // After Final Two, once the contestant's chosen case reveal has finished, allow clicking the last remaining case too
+        if (CanRevealRemainingFinalCase && _engine.InteractWithCaseAtGameOver(item.CaseNumber))
+        {
+            SaveGameNow();
+            var opened = _engine.LastRevealedCaseNumber.HasValue
+                ? _engine.Cases.FirstOrDefault(c => c.CaseNumber == _engine.LastRevealedCaseNumber.Value)
+                : null;
+            if (opened != null)
+            {
+                _notify($"Opened last remaining Case #{opened.CaseNumber} — it held {CurrencyFormatter.FormatWithLabel(opened.Amount, opened.CustomLabel, _engine.CurrencySymbol)}!");
+            }
         }
     }
 
@@ -747,6 +780,45 @@ public partial class GameHostViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void RevealRemainingFinalCase()
+    {
+        if (!CanRevealRemainingFinalCase) return;
+        if (_engine.RevealRemainingFinalCase())
+        {
+            SaveGameNow();
+            var opened = _engine.LastRevealedCaseNumber.HasValue
+                ? _engine.Cases.FirstOrDefault(c => c.CaseNumber == _engine.LastRevealedCaseNumber.Value)
+                : null;
+            if (opened != null)
+            {
+                _notify($"Opened last remaining Case #{opened.CaseNumber} — it held {CurrencyFormatter.FormatWithLabel(opened.Amount, opened.CustomLabel, _engine.CurrencySymbol)}!");
+            }
+        }
+    }
+
+    private void UpdatePostGameCaseRevealButtons()
+    {
+        CanRevealContestantCase = _engine.Phase is GamePhase.GameOver or GamePhase.Proveout or GamePhase.ProveoutOffer
+                                  && _engine.Outcome is not (GameOutcome.NoDealKeptCase or GameOutcome.NoDealSwappedCase)
+                                  && _engine.ContestantCase != null
+                                  && !_engine.ContestantCase.IsOpened;
+
+        var leftover = (_engine.Phase == GamePhase.GameOver
+                        && _engine.Outcome is GameOutcome.NoDealKeptCase or GameOutcome.NoDealSwappedCase)
+            ? _engine.Cases.FirstOrDefault(c => !c.IsOpened)
+            : null;
+
+        bool revealBusy = _audienceVm.IsCaseRevealSequenceActive;
+        CanRevealRemainingFinalCase = leftover != null && !revealBusy;
+        if (leftover != null)
+        {
+            RevealRemainingFinalCaseButtonText = leftover.IsContestantCase
+                ? $"💼 Open Swapped-Away Case #{leftover.CaseNumber} (See Leftover Prize)"
+                : $"💼 Open Last Remaining Case #{leftover.CaseNumber} (See Leftover Prize)";
+        }
+    }
+
+    [RelayCommand]
     private void SwapManualCases()
     {
         if (int.TryParse(SwapCaseAInput, out int a) && int.TryParse(SwapCaseBInput, out int b))
@@ -932,9 +1004,7 @@ public partial class GameHostViewModel : ObservableObject
         IsProveoutActive = _engine.Phase is GamePhase.Proveout or GamePhase.ProveoutOffer;
         IsProveoutOfferActive = _engine.Phase == GamePhase.ProveoutOffer;
         CanShowProveoutOfferNow = IsProveoutActive && _engine.UnopenedCasesCount >= 2;
-        CanRevealContestantCase = _engine.Phase is GamePhase.GameOver or GamePhase.Proveout or GamePhase.ProveoutOffer
-                                  && _engine.ContestantCase != null
-                                  && !_engine.ContestantCase.IsOpened;
+        UpdatePostGameCaseRevealButtons();
         CanManualSwapBeforeStart = _engine.Phase == GamePhase.SelectContestantCase && _engine.OpenedCasesCount == 0;
 
         ContestantCaseLabel = _engine.ContestantCaseNumber.HasValue

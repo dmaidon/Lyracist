@@ -1,4 +1,4 @@
-// Edited on Dec 9, 2026 @ 12:45:00 -> Document Pub Bingo — Host Edition (PubBingo.exe) 1-75 live Bingo caller console
+// Edited on Dec 11, 2026 @ 08:26:00 -> Document DealOrNoDeal two-step Final Two case reveal (contestant's choice first, then leftover case button)
 Lyracist, KSRotation, KSRotation.Maui & LyracistDbEditor: Custom Karaoke Track Studio, 1-Click False Start & Undo Finish, Fuzzy / Abbreviation / Crate Search, Indie Originals Upload, Promo Print Utilities & Database Editor Pro Upgrades - (November 2026)
 
 Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Library Management
@@ -3509,3 +3509,17 @@ Section: Pub Bingo — Host Edition (PubBingo.exe): Standalone 1–75 Live Bingo
    - Click 'BINGO! (Hold Room • F5)' when a patron calls Bingo to pause calling and flash a 'HOLD YOUR CARDS — VERIFYING!' banner on the Audience Screen.
    - Type the numbers from the player's card into 'Quick Player Card Verifier' (e.g., '4 19 38 52 71' or 'B4, O75') for instant validation against called balls.
    - Click 'False Alarm — Resume Game' to sound the buzzer and continue calling, or enter the winner's name and click 'Confirm Official BINGO Winner' to trigger the Winner Celebration overlay, fanfare audio, and SQLite Game History logging (with full 'Undo' rollback via Ctrl+Z).
+
+
+================================================================================
+Date: December 11, 2026
+Section: Deal or No Deal — Host Edition (DealOrNoDeal.exe): Two-Step Final Two Case Reveal
+================================================================================
+
+[Update Details]
+1. Contestant's Chosen Case Opens First at Final Two:
+   - When play reaches the Final Two cases and the contestant chooses 'Keep Case' or 'Swap Case' (or says 'No Deal' at Final Two when swapping is disabled), only the contestant's chosen case is opened immediately — locking in their final payout while keeping the other remaining case sealed and keeping the Audience 'FinalResult' screen spoiler-free.
+
+2. 'Open Last Remaining Case' Button Shown Only After Contestant's Case Opens:
+   - While the contestant's chosen case is playing its 3D opening animation and clearing its side dollar badge on the Prize Board, the leftover-case button remains completely hidden.
+   - As soon as the contestant's chosen case reveal sequence finishes, 'Open Last Remaining Case #<N> (See Leftover Prize)' (or 'Open Swapped-Away Case #<N> (See Leftover Prize)' when the player swapped) appears in the Host Console post-game action strip (and the remaining sealed case tile on the board also becomes clickable) so the host can open the last remaining case and let everyone see the prize left over.

@@ -1,4 +1,4 @@
-<!-- Edited on Dec 3, 2026 @ 09:01:00 -> Remove duplicate PackageVersion property and bind PackageVersion metadata directly to Version -->
+<!-- Edited on Dec 10, 2026 @ 10:35:00 -> Update Microsoft.Data.Sqlite to 11.0.1 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -13,8 +13,8 @@
     <Title>Knockout Trivia</Title>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.1.1</Version>
-    <AssemblyVersion>26.12.6.132</AssemblyVersion>
-    <FileVersion>26.12.6.132</FileVersion>
+    <AssemblyVersion>26.12.10.133</AssemblyVersion>
+    <FileVersion>26.12.10.133</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>glove.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\Lyracist</BaseOutputPath>
@@ -29,7 +29,7 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>

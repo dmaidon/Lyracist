@@ -1,4 +1,4 @@
-<!-- Edited on Dec 8, 2026 @ 12:06:00 -> Bump AssemblyVersion/FileVersion to 26.12.8.60 -->
+<!-- Edited on Dec 10, 2026 @ 10:35:00 -> Update Microsoft.Data.Sqlite to 11.0.1 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -17,8 +17,8 @@
     <Product>Deal or No Deal — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.3</Version>
-    <AssemblyVersion>26.12.8.60</AssemblyVersion>
-    <FileVersion>26.12.8.60</FileVersion>
+    <AssemblyVersion>26.12.11.62</AssemblyVersion>
+    <FileVersion>26.12.11.62</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\DOND</BaseOutputPath>
@@ -46,7 +46,7 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>

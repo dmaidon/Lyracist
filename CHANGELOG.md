@@ -1,9 +1,19 @@
-<!-- Edited on Dec 9, 2026 @ 12:45:00 -> Add Pub Bingo — Host Edition (PubBingo, PubBingo.Tests) 1-75 live Bingo caller -->
-Last Edit: Dec 9, 2026 - **Pub Bingo — Host Edition (`PubBingo`, `PubBingo.Tests`)**: **New Standalone `PubBingo.exe` 75-Ball Live Bingo Hosting Console (Host-Paced `🎱 SELECT NUMBER` 1–75 Ball Caller, 16 Built-In Game Options Including Standard Bingo / 4-Corners / Z-Diagonal / Letter X / Six-Pack / Blackout, Interactive `5×5` Custom Pattern Designer, `16:9` Multi-Monitor Audience Flashboard & Winning Pattern Guide, `🚨 BINGO!` Hold & Instant Card Number Verifier, Optional Auto-Caller, Undo Stack & SQLite Persistence)**.
+<!-- Edited on Dec 11, 2026 @ 08:52:00 -> Document DealOrNoDeal two-step Final Two reveal and Dec 10 suite-wide NuGet package updates -->
+Last Edit: Dec 11, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `DealOrNoDeal.Tests`) & Suite NuGet Maintenance**: **Two-Step Final Two Case Reveal (Opens Only Contestant's Chosen Case First on Keep/Swap, Keeps Leftover Case Sealed & Spoiler-Free, Then Displays `'💼 Open Last Remaining Case'` Button After Contestant's Case Reveal Completes) + Consolidated `net10.0`-Compatible NuGet Package Updates Across Solution**.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-11
+
+### Changed
+
+- **Two-Step Final Two Case Reveal in Deal or No Deal (`DealOrNoDeal/Services/DealGameEngine.cs`, `ViewModels/GameHostViewModel.cs`, `ViewModels/AudienceDisplayViewModel.cs`, `Views/GameHostView.xaml`, `DealOrNoDeal.Tests`)**:
+  - When only 2 cases remain and the contestant chooses **Keep** or **Swap** (or when `AllowSwapAtFinalTwo` is disabled on a Final Two **No Deal**), `ResolveFinalTwoInternal` now opens **only the contestant's chosen case** first (playing its full animated reveal and locking in `FinalPayout`) while keeping the other remaining case sealed and keeping the Audience `FinalResult` screen spoiler-free.
+  - Added **`💼 Open Last Remaining Case #<N> (See Leftover Prize)`** (or **`💼 Open Swapped-Away Case #<N> (See Leftover Prize)`**) to the Host Console post-game action strip (`RevealRemainingFinalCaseCommand` + click-to-open on the remaining sealed case tile). The button stays hidden (`CanRevealRemainingFinalCase = false`) until the contestant's chosen case reveal sequence and dollar-badge clear completely finish (`!AudienceVm.IsCaseRevealSequenceActive`), then opens the last remaining case so everyone can see the prize left over.
+- **Suite-Wide NuGet Package Consolidation & `net10.0` Version Guards (`*.csproj`)**:
+  - Updated solution projects and test suites to latest `net10.0`-compatible packages (`Microsoft.Data.Sqlite` `11.0.1`, `SkiaSharp` `4.159.0`, `FlashCap` `1.14.0`, `Microsoft.NET.Test.Sdk` `18.13.0`, `xunit.v3` `4.0.4`, `xunit.runner.visualstudio` `4.0.2`, `coverlet.collector` `10.1.1`) while locking `Microsoft.Maui.*` (`[10.0.130, 11.0.0)`) and `Microsoft.EntityFrameworkCore.*` (`[10.0.16, 11.0.0)`) below `.NET 11`-only major versions.
 
 ## [Unreleased] - 2026-12-09
 

@@ -1,4 +1,4 @@
-// Edited on Dec 7, 2026 @ 14:00:00 -> Title screen case number follows the board size
+// Edited on Dec 11, 2026 @ 08:23:00 -> Keep FinalResult Subtext spoiler-free until leftover case is opened; track IsCaseRevealSequenceActive
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -48,6 +48,10 @@ public partial class AudienceDisplayViewModel : ObservableObject
 
     public event EventHandler<CaseRevealEventArgs>? CaseRevealStarted;
     public event EventHandler? CaseRevealCancelled;
+    public event EventHandler? CaseRevealTimelineFinished;
+
+    public bool IsCaseRevealSequenceActive =>
+        IsRevealAnimationVisible || IsAwaitingBadgeClear || _holdBoardForBadgeClear || _pendingReveal != null;
     public event EventHandler? OpeningIntroStarted;
     public event EventHandler<int>? OpeningIntroFadeOutStarted;
     public event EventHandler? OpeningIntroCancelled;
@@ -633,6 +637,10 @@ public partial class AudienceDisplayViewModel : ObservableObject
         {
             RunOnUi(ResyncCachedState);
         }
+        if (hadPending)
+        {
+            RunOnUi(() => CaseRevealTimelineFinished?.Invoke(this, EventArgs.Empty));
+        }
     }
 
     private static void RunOnUi(Action action)
@@ -748,16 +756,25 @@ public partial class AudienceDisplayViewModel : ObservableObject
                 await Task.Delay(Math.Max(0, PostBadgeClearSceneHoldMs), token);
                 if (!token.IsCancellationRequested)
                 {
+                    _pendingReveal = null;
                     RunOnUi(() =>
                     {
                         _holdBoardForBadgeClear = false;
                         ResyncCachedState();
                         SyncAudioIfAvailable(sound);
+                        CaseRevealTimelineFinished?.Invoke(this, EventArgs.Empty);
                     });
 
-                    _pendingReveal = null;
                     PlayRoundEndCue(args, sound);
                 }
+            }
+            else if (!token.IsCancellationRequested)
+            {
+                RunOnUi(() =>
+                {
+                    _pendingReveal = null;
+                    CaseRevealTimelineFinished?.Invoke(this, EventArgs.Empty);
+                });
             }
         }
         catch (OperationCanceledException)
@@ -1105,9 +1122,67 @@ public partial class AudienceDisplayViewModel : ObservableObject
         }
         else if (engine.ContestantCase != null)
         {
-            ResultSubtext = engine.SwappedFinalCase
-                ? $"You swapped away Case #{engine.ContestantCase.CaseNumber} ({CurrencyFormatter.Format(engine.ContestantCase.Amount, engine.CurrencySymbol)})!"
-                : $"You trusted Case #{engine.ContestantCase.CaseNumber} all the way to the end!";
+            var unopenedLeftover = engine.Cases.FirstOrDefault(c => !c.IsOpened);
+            if (engine.SwappedFinalCase)
+            {
+                int? chosenCaseNum = unopenedLeftover != null
+                    ? engine.LastRevealedCaseNumber
+                    : null;
+
+                var chosenCase = chosenCaseNum.HasValue
+                    ? engine.Cases.FirstOrDefault(c => c.CaseNumber == chosenCaseNum.Value)
+                    : engine.Cases.FirstOrDefault(c => c.IsOpened && !c.IsContestantCase && c.CaseNumber != engine.LastRevealedCaseNumber && c.OpenedInRound == engine.CurrentRound && c.Amount == engine.FinalPayout)
+                      ?? engine.Cases.FirstOrDefault(c => c.IsOpened && !c.IsContestantCase && c.OpenedInRound == engine.CurrentRound && c.Amount == engine.FinalPayout)
+                      ?? engine.Cases.LastOrDefault(c => c.IsOpened && !c.IsContestantCase);
+                string chosenPrefix = chosenCase != null
+                    ? $"You swapped into Case #{chosenCase.CaseNumber}!"
+                    : "You swapped for the final stage case!";
+
+                if (engine.ContestantCase.IsOpened)
+                {
+                    decimal swappedAwayVal = engine.ContestantCase.Amount;
+                    string swappedAwayFormatted = CurrencyFormatter.FormatWithLabel(swappedAwayVal, engine.ContestantCase.CustomLabel, engine.CurrencySymbol);
+                    decimal diff = (engine.FinalPayout ?? 0m) - swappedAwayVal;
+                    string swapVerdict = diff > 0
+                        ? $"BRILLIANT SWAP — gained +{CurrencyFormatter.Format(diff, engine.CurrencySymbol)}!"
+                        : diff < 0
+                            ? $"Left {CurrencyFormatter.Format(Math.Abs(diff), engine.CurrencySymbol)} behind in Case #{engine.ContestantCase.CaseNumber}."
+                            : "Both final cases held the exact same amount!";
+                    ResultSubtext = $"{chosenPrefix} Your original Case #{engine.ContestantCase.CaseNumber} held {swappedAwayFormatted}.\n{swapVerdict}";
+                }
+                else
+                {
+                    ResultSubtext = $"{chosenPrefix}\nYour original Case #{engine.ContestantCase.CaseNumber} is still sealed — open it next to see what was left behind!";
+                }
+            }
+            else
+            {
+                if (unopenedLeftover != null)
+                {
+                    ResultSubtext = $"You trusted Case #{engine.ContestantCase.CaseNumber} all the way to the end!\nCase #{unopenedLeftover.CaseNumber} is still sealed — open it next to see the prize left over!";
+                }
+                else
+                {
+                    var otherOpened = engine.LastRevealedCaseNumber.HasValue && engine.LastRevealedCaseNumber.Value != engine.ContestantCase.CaseNumber
+                        ? engine.Cases.FirstOrDefault(c => c.CaseNumber == engine.LastRevealedCaseNumber.Value)
+                        : null;
+                    if (otherOpened != null)
+                    {
+                        string otherFormatted = CurrencyFormatter.FormatWithLabel(otherOpened.Amount, otherOpened.CustomLabel, engine.CurrencySymbol);
+                        decimal diff = (engine.FinalPayout ?? 0m) - otherOpened.Amount;
+                        string keepVerdict = diff > 0
+                            ? $"GREAT CALL KEEPING IT — beat Case #{otherOpened.CaseNumber} by {CurrencyFormatter.Format(diff, engine.CurrencySymbol)}!"
+                            : diff < 0
+                                ? $"Case #{otherOpened.CaseNumber} held {CurrencyFormatter.Format(Math.Abs(diff), engine.CurrencySymbol)} more!"
+                                : "Both final cases held the exact same amount!";
+                        ResultSubtext = $"You trusted Case #{engine.ContestantCase.CaseNumber} all the way! The last remaining Case #{otherOpened.CaseNumber} held {otherFormatted}.\n{keepVerdict}";
+                    }
+                    else
+                    {
+                        ResultSubtext = $"You trusted Case #{engine.ContestantCase.CaseNumber} all the way to the end!";
+                    }
+                }
+            }
         }
         else
         {

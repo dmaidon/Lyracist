@@ -1,4 +1,4 @@
-<!-- Edited on Nov 26, 2026 @ 08:40:30 -> Set PackageVersion and Version to 1.1.1 -->
+<!-- Edited on Dec 10, 2026 @ 10:35:00 -> Update Microsoft.Data.Sqlite to 11.0.1 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -11,13 +11,13 @@
     <NoWarn>$(NoWarn);NU1903</NoWarn>
     <Version>1.1.1</Version>
     <PackageVersion>1.1.1</PackageVersion>
-    <AssemblyVersion>26.12.6.239</AssemblyVersion>
-    <FileVersion>26.12.6.239</FileVersion>
+    <AssemblyVersion>26.12.10.240</AssemblyVersion>
+    <FileVersion>26.12.10.240</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>

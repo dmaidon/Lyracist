@@ -1,4 +1,4 @@
-<!-- Edited on Dec 8, 2026 @ 08:52:00 -> Document required Contestant Name before starting a new game -->
+<!-- Edited on Dec 11, 2026 @ 08:25:00 -> Document two-step Final Two reveal (open contestant's choice first, then open last remaining case) -->
 # Deal or No Deal — Host Edition: User Manual
 
 **Version:** 1.0.3  
@@ -62,7 +62,7 @@
 - **Previous Banker Offers Strip**: Audience Monitors and Smart TV BrowserCast (`/board`) automatically display a chronological strip (`RD 1`, `RD 2`, ...) across the Live Game Board, Banker Calling, Offer, Proveout, and Final Result screens (gold trim for highest offer, emerald for `DEAL`, purple for `WHAT IF`).
 
 ### Final Two, Proveout Mode & `🎭 Dramatic Proveout Boost`
-- **Final Two Keep-or-Swap**: When 2 cases remain (if enabled in Settings), the contestant chooses whether to **Keep** their personal case or **Swap** with the last remaining board case.
+- **Final Two Keep-or-Swap & Two-Step Leftover Reveal**: When 2 cases remain (if enabled in Settings), the contestant chooses whether to **Keep** their personal case or **Swap** with the last remaining board case. Choosing Keep or Swap opens **only the contestant's chosen case** first (locking in their payout while keeping the other case sealed and spoiler-free on Audience screens). Once the contestant's case reveal finishes, **`💼 Open Last Remaining Case #<N> (See Leftover Prize)`** (or **`💼 Open Swapped-Away Case #<N> (See Leftover Prize)`**) appears on the Host Console (and the remaining sealed case tile can also be clicked directly) so you can open the last remaining case and show everyone the prize left over.
 - **Proveout (`"What If?"`) Mode**: After a contestant accepts **`✅ DEAL!`**, click **`🎬 Start Proveout Mode (What If?)`** to keep opening remaining cases and show *"If you had said No Deal, your offer would have been $..."* after each round (without ringing the Banker phone), then reveal the contestant's personal case.
 - **What `🎭 Dramatic Proveout Boost` Accomplishes (Settings, ON by Default)**:
   - **Zero Cost to the Venue (`$0.00` Risk)**: Real pre-Deal Banker offers are **never** affected. It only runs on hypothetical `"What If?"` offers *after* a Deal has already been accepted.

@@ -1,4 +1,4 @@
-<!-- Edited on Nov 30, 2026 @ 23:12:00 -> Update NuGet packages to latest compatible versions -->
+<!-- Edited on Dec 10, 2026 @ 10:36:00 -> Update test SDK and xUnit v3 packages -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -9,8 +9,8 @@
     <IsPackable>false</IsPackable>
     <Version>1.1.1</Version>
     <PackageVersion>1.1.1</PackageVersion>
-    <AssemblyVersion>26.12.6.265</AssemblyVersion>
-    <FileVersion>26.12.6.265</FileVersion>
+    <AssemblyVersion>26.12.10.266</AssemblyVersion>
+    <FileVersion>26.12.10.266</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,9 +18,9 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageReference Include="xunit.v3" Version="4.0.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

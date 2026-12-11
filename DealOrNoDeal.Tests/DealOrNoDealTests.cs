@@ -1,4 +1,4 @@
-// Edited on Dec 8, 2026 @ 08:50:00 -> Require ContestantName before StartNewGame and add coverage
+// Edited on Dec 11, 2026 @ 08:21:00 -> Test Final Two two-step reveal (open contestant's choice first, hide leftover button until opened, then open leftover case)
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -223,10 +223,19 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.NotNull(otherCase);
         decimal expectedWin = otherCase!.Amount;
 
-        // Swap to the other remaining case
+        // Swap to the other remaining case -> opens ONLY the contestant's chosen case first, leaving original case #1 sealed until opened next
         Assert.True(engine.ResolveFinalTwo(swapCase: true));
         Assert.Equal(GamePhase.GameOver, engine.Phase);
         Assert.Equal(GameOutcome.NoDealSwappedCase, engine.Outcome);
+        Assert.Equal(expectedWin, engine.FinalPayout);
+        Assert.True(otherCase.IsOpened);
+        Assert.False(engine.ContestantCase!.IsOpened);
+        Assert.Equal(1, engine.UnopenedCasesCount);
+
+        // Now reveal the last remaining leftover case (#1)
+        Assert.True(engine.RevealRemainingFinalCase());
+        Assert.True(engine.ContestantCase.IsOpened);
+        Assert.Equal(0, engine.UnopenedCasesCount);
         Assert.Equal(expectedWin, engine.FinalPayout);
     }
 
@@ -1897,6 +1906,113 @@ public sealed class DealOrNoDealTests : IDisposable
         Assert.Equal(GamePhase.SelectContestantCase, engine.Phase);
         Assert.Equal(16, engine.Cases.Count);
         Assert.Equal("Sara McGillicuddy", engine.ContestantName);
+    }
+
+    [Fact]
+    public async Task FinalTwo_OpensContestantsChoiceFirst_HidesLeftoverButtonUntilOpened_AndRevealsLastRemainingCase()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var db = new DealDatabaseService(_dbPath);
+        db.Initialize();
+        var settings = db.LoadSettings();
+        using var sound = new DealSoundService { IsEnabled = false };
+        var engine = new DealGameEngine(sound);
+        var audienceVm = new AudienceDisplayViewModel
+        {
+            RevealOpenSoundDelayMs = 10,
+            RevealOverlayHoldMs = 25,
+            BadgeClearDelayMs = 25,
+            PostBadgeClearSceneHoldMs = 15,
+            OpeningIntroFadeOutMs = 0
+        };
+        var hostVm = new GameHostViewModel(engine, db, sound, audienceVm, settings, _ => { }, () => { });
+
+        var preset = hostVm.AvailablePresets.First(p => p.CaseCount == 16);
+        var manualMap = preset.Slots
+            .OrderBy(s => s.Amount)
+            .Select((s, idx) => (CaseNum: idx + 1, s.Amount))
+            .ToDictionary(x => x.CaseNum, x => x.Amount); // Case #1 = $1, Case #16 = $500
+
+        // --- Scenario A: Contestant KEEPS their personal Case #1 ($1), leaving Case #16 ($500) on stage ---
+        hostVm.ContestantName = "Alex";
+        engine.StartNewGame(preset, "Alex", "Host", "Venue", BankerPersonality.Classic, manualMap);
+        Assert.True(engine.SelectContestantCase(1));
+
+        for (int c = 2; c <= 15; c++)
+        {
+            Assert.True(engine.InteractWithCase(c, suspenseMode: false));
+            audienceVm.CancelCaseReveal();
+            if (engine.Phase == GamePhase.BankerCalling)
+            {
+                Assert.True(engine.PresentBankerOffer());
+                Assert.True(engine.RejectDeal(allowSwapAtFinalTwo: true));
+            }
+        }
+
+        Assert.Equal(GamePhase.FinalTwoDecision, engine.Phase);
+        Assert.Equal(2, engine.UnopenedCasesCount);
+        Assert.False(hostVm.CanRevealRemainingFinalCase);
+
+        // Contestant chooses KEEP Case #1 -> Case #1 opens now; Case #16 stays sealed; button stays HIDDEN during Case #1's reveal!
+        hostVm.KeepContestantCaseCommand.Execute(null);
+        Assert.Equal(GamePhase.GameOver, engine.Phase);
+        Assert.Equal(GameOutcome.NoDealKeptCase, engine.Outcome);
+        Assert.Equal(1m, engine.FinalPayout);
+        Assert.True(engine.Cases.First(c => c.CaseNumber == 1).IsOpened);
+        Assert.False(engine.Cases.First(c => c.CaseNumber == 16).IsOpened);
+
+        // Button MUST NOT be shown while the contestant's chosen case is still opening / clearing its badge!
+        Assert.True(audienceVm.IsRevealAnimationVisible || audienceVm.IsAwaitingBadgeClear);
+        Assert.False(hostVm.CanRevealRemainingFinalCase);
+        Assert.False(hostVm.CanRevealContestantCase);
+        // Audience FinalResult subtext must NOT leak $500 while Case #16 is still sealed
+        Assert.DoesNotContain("$500", audienceVm.ResultSubtext);
+
+        // Wait until Case #1's reveal finishes -> NOW the button to open Case #16 appears!
+        await WaitUntilAsync(() => !audienceVm.IsCaseRevealSequenceActive && hostVm.CanRevealRemainingFinalCase, ct);
+        Assert.True(hostVm.CanRevealRemainingFinalCase);
+        Assert.Contains("#16", hostVm.RevealRemainingFinalCaseButtonText);
+
+        // Host clicks the button to open the last remaining Case #16
+        hostVm.RevealRemainingFinalCaseCommand.Execute(null);
+        Assert.False(hostVm.CanRevealRemainingFinalCase);
+        Assert.True(engine.Cases.First(c => c.CaseNumber == 16).IsOpened);
+        Assert.Equal(0, engine.UnopenedCasesCount);
+        Assert.Equal(1m, engine.FinalPayout); // Contestant payout stays locked at $1
+
+        await WaitUntilAsync(() => !audienceVm.IsCaseRevealSequenceActive, ct);
+        Assert.Contains("$500", audienceVm.ResultSubtext);
+
+        // --- Scenario B: Undo back to Final Two and test SWAPPING to Case #16 ($500), leaving Case #1 ($1) sealed ---
+        Assert.True(engine.Undo()); // undo leftover case #16 reveal
+        Assert.True(engine.Undo()); // undo Keep decision -> back at FinalTwoDecision
+        Assert.Equal(GamePhase.FinalTwoDecision, engine.Phase);
+        Assert.False(hostVm.CanRevealRemainingFinalCase);
+
+        hostVm.SwapToOtherCaseCommand.Execute(null);
+        Assert.Equal(GamePhase.GameOver, engine.Phase);
+        Assert.Equal(GameOutcome.NoDealSwappedCase, engine.Outcome);
+        Assert.Equal(500m, engine.FinalPayout);
+        Assert.True(engine.Cases.First(c => c.CaseNumber == 16).IsOpened);
+        Assert.False(engine.Cases.First(c => c.CaseNumber == 1).IsOpened); // Original Case #1 stays sealed!
+
+        // Button stays hidden while Case #16 (the contestant's swapped-into choice) is opening, and $1 is not leaked
+        Assert.False(hostVm.CanRevealRemainingFinalCase);
+        Assert.False(hostVm.CanRevealContestantCase);
+        Assert.DoesNotContain("$1.", audienceVm.ResultSubtext);
+        Assert.Contains("still sealed", audienceVm.ResultSubtext, StringComparison.OrdinalIgnoreCase);
+
+        await WaitUntilAsync(() => !audienceVm.IsCaseRevealSequenceActive && hostVm.CanRevealRemainingFinalCase, ct);
+        Assert.True(hostVm.CanRevealRemainingFinalCase);
+        Assert.Contains("#1", hostVm.RevealRemainingFinalCaseButtonText);
+
+        // Also verify clicking the remaining sealed briefcase tile (#1) directly opens it once enabled
+        var case1Tile = hostVm.Cases.First(c => c.CaseNumber == 1);
+        hostVm.ClickBriefcaseCommand.Execute(case1Tile);
+        Assert.True(engine.Cases.First(c => c.CaseNumber == 1).IsOpened);
+        Assert.Equal(0, engine.UnopenedCasesCount);
+        Assert.False(hostVm.CanRevealRemainingFinalCase);
+        Assert.Equal(500m, engine.FinalPayout);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)

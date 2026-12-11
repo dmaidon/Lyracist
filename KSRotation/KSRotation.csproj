@@ -1,4 +1,4 @@
-<!-- Edited on Nov 30, 2026 @ 23:12:00 -> Update NuGet packages to latest compatible versions -->
+<!-- Edited on Dec 10, 2026 @ 10:35:00 -> Update FlashCap to 1.14.0 and SkiaSharp to 4.159.0 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -12,8 +12,8 @@
     <DefineConstants>$(DefineConstants);WPF</DefineConstants>
     <Version>1.1.1</Version>
     <PackageVersion>1.1.1</PackageVersion>
-    <AssemblyVersion>26.12.6.862</AssemblyVersion>
-    <FileVersion>26.12.6.862</FileVersion>
+    <AssemblyVersion>26.12.10.863</AssemblyVersion>
+    <FileVersion>26.12.10.863</FileVersion>
     <Title>Karaoke Singer Rotation</Title>
     <AssemblyTitle>Karaoke Singer Rotation</AssemblyTitle>
     <Product>Karaoke Singer Rotation</Product>
@@ -66,12 +66,12 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="FlashCap" Version="1.13.0" />
+    <PackageReference Include="FlashCap" Version="1.14.0" />
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
     <PackageReference Include="MaterialDesignThemes" Version="5.4.0" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
-    <PackageReference Include="SkiaSharp" Version="4.158.0" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.158.0" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>

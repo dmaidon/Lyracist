@@ -1,4 +1,4 @@
-// Edited on Dec 7, 2026 @ 14:00:00 -> Offer rounding step, keep rounds after an early call, persist Wildcard roll, Undo keeps host settings
+// Edited on Dec 11, 2026 @ 08:12:00 -> Open only contestant's chosen case at Final Two, then reveal last remaining case on host command
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -315,7 +315,7 @@ public sealed class DealGameEngine
         var target = Cases.FirstOrDefault(c => c.CaseNumber == caseNumber);
         if (target == null || target.IsOpened) return false;
 
-        // In normal play, cannot open contestant's case directly; in Proveout, allowed only when it's the final remaining case
+        // In normal play, cannot open contestant's case directly; in Proveout (or post-game reveal), allowed when unopened
         if (target.IsContestantCase)
         {
             if (Phase == GamePhase.Proveout && UnopenedCasesCount == 1)
@@ -607,6 +607,18 @@ public sealed class DealGameEngine
         return true;
     }
 
+    public bool InteractWithCaseAtGameOver(int caseNumber)
+    {
+        if (Phase != GamePhase.GameOver || Outcome is not (GameOutcome.NoDealKeptCase or GameOutcome.NoDealSwappedCase))
+        {
+            return false;
+        }
+
+        var remaining = Cases.FirstOrDefault(c => !c.IsOpened && c.CaseNumber == caseNumber);
+        if (remaining == null) return false;
+        return RevealRemainingFinalCase();
+    }
+
     private void ResolveFinalTwoInternal(bool swapCase)
     {
         var myCase = ContestantCase;
@@ -615,24 +627,79 @@ public sealed class DealGameEngine
 
         SwappedFinalCase = swapCase;
         var winningCase = (swapCase && otherCase != null) ? otherCase : myCase;
+        var leftoverCase = (swapCase && otherCase != null) ? myCase : otherCase;
 
-        myCase.IsOpened = true;
-        myCase.OpenedInRound = CurrentRound;
-        if (otherCase != null)
-        {
-            otherCase.IsOpened = true;
-            otherCase.OpenedInRound = CurrentRound;
-        }
+        winningCase.IsOpened = true;
+        winningCase.OpenedInRound = CurrentRound;
+        LastRevealedCaseNumber = winningCase.CaseNumber;
+        LastRevealedAmount = winningCase.Amount;
+        WildcardMultiplier = BankerEngine.RollWildcardMultiplier();
+        RecalculateExpectedValue();
 
         FinalPayout = winningCase.Amount;
         Outcome = swapCase ? GameOutcome.NoDealSwappedCase : GameOutcome.NoDealKeptCase;
         Phase = GamePhase.GameOver;
 
-        _sound?.PlayGrandWinner();
+        bool isTopPrize = winningCase.Amount >= BoardTopPrize && BoardTopPrize > 0;
+        if (CaseOpened == null)
+        {
+            _sound?.PlayGrandWinner();
+        }
         string actionText = swapCase && otherCase != null
             ? $"SWAPPED Case #{myCase.CaseNumber} for Case #{otherCase.CaseNumber}"
             : $"KEPT Case #{myCase.CaseNumber}";
-        AddEvent("FINAL_REVEAL", $"{actionText} and WON {CurrencyFormatter.FormatWithLabel(winningCase.Amount, winningCase.CustomLabel, CurrencySymbol)}!", winningCase.Amount);
+        string leftoverNote = leftoverCase is { IsOpened: false }
+            ? $" (Case #{leftoverCase.CaseNumber} still sealed — ready to open)"
+            : string.Empty;
+        AddEvent("FINAL_REVEAL", $"{actionText} and WON {CurrencyFormatter.FormatWithLabel(winningCase.Amount, winningCase.CustomLabel, CurrencySymbol)}!{leftoverNote}", winningCase.Amount);
+
+        CaseOpened?.Invoke(this, new CaseRevealEventArgs(
+            winningCase.CaseNumber, winningCase.Amount, winningCase.CustomLabel, CurrencySymbol,
+            winningCase.Tier, isTopPrize, IsContestantCase: true, TriggeredBankerCall: false));
+    }
+
+    public bool RevealRemainingFinalCase()
+    {
+        if (Phase != GamePhase.GameOver || Outcome is not (GameOutcome.NoDealKeptCase or GameOutcome.NoDealSwappedCase))
+        {
+            return false;
+        }
+
+        var leftover = Cases.FirstOrDefault(c => !c.IsOpened);
+        if (leftover == null) return false;
+
+        PushUndo();
+        leftover.IsOpened = true;
+        leftover.OpenedInRound = CurrentRound;
+        LastRevealedCaseNumber = leftover.CaseNumber;
+        LastRevealedAmount = leftover.Amount;
+        RecalculateExpectedValue();
+
+        bool isTopPrize = leftover.Amount >= BoardTopPrize && BoardTopPrize > 0;
+        if (CaseOpened == null)
+        {
+            if (isTopPrize)
+            {
+                _sound?.PlayTopPrizeEliminated();
+            }
+            else if (leftover.Tier == PrizeTier.High)
+            {
+                _sound?.PlayHighReveal();
+            }
+            else
+            {
+                _sound?.PlayLowReveal();
+            }
+        }
+
+        string formatted = CurrencyFormatter.FormatWithLabel(leftover.Amount, leftover.CustomLabel, CurrencySymbol);
+        AddEvent("LEFTOVER_CASE_REVEAL", $"Opened last remaining Case #{leftover.CaseNumber} → {formatted} left over!", leftover.Amount);
+
+        CaseOpened?.Invoke(this, new CaseRevealEventArgs(
+            leftover.CaseNumber, leftover.Amount, leftover.CustomLabel, CurrencySymbol,
+            leftover.Tier, isTopPrize, IsContestantCase: false, TriggeredBankerCall: false));
+        OnStateChanged();
+        return true;
     }
 
     public bool StartProveout()
@@ -728,6 +795,10 @@ public sealed class DealGameEngine
         var myCase = ContestantCase;
         if (myCase == null || myCase.IsOpened) return false;
         if (Phase is not (GamePhase.GameOver or GamePhase.Proveout or GamePhase.ProveoutOffer)) return false;
+        if (Phase == GamePhase.GameOver && Outcome is GameOutcome.NoDealKeptCase or GameOutcome.NoDealSwappedCase)
+        {
+            return false;
+        }
 
         PushUndo();
         myCase.IsOpened = true;

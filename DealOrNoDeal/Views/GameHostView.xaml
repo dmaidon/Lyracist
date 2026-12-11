@@ -1,4 +1,4 @@
-<!-- Edited on Dec 8, 2026 @ 08:48:00 -> Require ContestantName before starting a new game -->
+<!-- Edited on Dec 11, 2026 @ 08:18:00 -> Add post-Final-Two button to open last remaining case after contestant's chosen case opens -->
 <UserControl x:Class="DealOrNoDeal.Views.GameHostView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -595,8 +595,13 @@
                             </Grid>
                         </Border>
 
-                        <!-- Post-Game Photo Backdrop, Proveout & Reveal Contestant Case Strip -->
+                        <!-- Post-Game Photo Backdrop, Proveout, Reveal Contestant Case & Reveal Last Remaining Case Strip -->
                         <WrapPanel Margin="0,0,0,4">
+                            <ui:Button Content="{Binding RevealRemainingFinalCaseButtonText}" Appearance="Caution" Style="{StaticResource ColoredDjStripButtonStyle}"
+                                       Command="{Binding RevealRemainingFinalCaseCommand}"
+                                       Visibility="{Binding CanRevealRemainingFinalCase, Converter={StaticResource BoolToVis}}"
+                                       ToolTip="Open the last remaining sealed case on stage so everyone can see the prize that was left over!"
+                                       Height="34" Margin="0,0,8,4" />
                             <ui:Button Content="{Binding PhotoBackdropButtonText}" Appearance="Success" Style="{StaticResource ColoredDjStripButtonStyle}"
                                        Command="{Binding TogglePhotoBackdropCommand}"
                                        Visibility="{Binding IsGameOver, Converter={StaticResource BoolToVis}}"
