@@ -12,7 +12,7 @@ Section: Singer Rotation Management / Performer Name Autocomplete & Roster Persi
    - Remote DJ Tablet ('dj.html'):
      * The '+ Add Performer to Rotation' modal ('Singer Name' and 'Duet / Backup Partner' inputs) and '🎂 Birthday Special Banner' modal also provide live autocomplete suggestions from the full performer roster.
    - Clean Profile & Test Mode Handling:
-     * Loading sample test singers in Test Mode never pollutes the saved performer autocomplete list, and renaming, merging, or deleting a performer profile in the 'Users' tab automatically updates the autocomplete list so stale typos do not linger.
+     * Loading sample test singers in Test Mode never pollutes the saved performer autocomplete list, and renaming, merging, or deleting a performer profile in the 'Users' tab automatically updates the autocomplete list so stale typos do not linger. A removed or renamed name stays off the list even though old saved rotation reports still contain it; adding the performer again restores it. Names removed before this update can be removed once more to keep them off. On the Remote DJ tablet the name list is only sent after the DJ PIN is accepted, so patrons on the venue Wi-Fi cannot read it.
 
 KSRotation, KSRotation.Maui & Lyracist: Remote DJ Tablet ('dj.html') Rotation Order Controls, Cyclic Step Next / Previous & Float-to-Top Safeguards - (December 2026)
 
