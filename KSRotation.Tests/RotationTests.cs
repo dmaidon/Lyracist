@@ -1,4 +1,4 @@
-// Edited on Dec 14, 2026 @ 12:35:00 -> Add unit tests for DJ remote tablet rotation order preservation (StepNext/Previous, MoveUp/Down float guards, Pause/Anchor/SetCurrent)
+// Edited on Dec 14, 2026 @ 16:25:00 -> Add unit tests for KnownSingers database/report synchronization, duet partner recording, Special Guest filtering, and Test Mode isolation
 using KSRotation.Models;
 using KSRotation.Services;
 using Lyracist.Shared;
@@ -3311,5 +3311,131 @@ public class RemoteDjRotationIntegrityTests
         Assert.Equal(["Carol", "Dave", "Alice", "Bob"], vm.Singers.Select(s => s.Name));
         Assert.True(c.IsCurrent);
         Assert.True(d.IsNext);
+    }
+}
+
+public class KnownSingersAutocompleteTests
+{
+    [Fact]
+    public void SyncKnownSingersFromEntries_MergesQualifyingAndDistinctSingleNamesSortedWithoutDuplicates()
+    {
+        var vm = new KSRotation.ViewModels.MainViewModel { IsTestMode = true };
+        vm.KnownSingers.Clear();
+
+        int added = vm.SyncKnownSingersFromEntries([
+            ("Dennis Maidon", false),
+            ("Brenda Maidon", false),
+            ("Gracie", true),          // Distinct single-name performer from singers.db
+            ("Mike", false),           // Generic non-distinct single name excluded
+            ("Bar Mike Gilmore", false),
+            ("dennis  maidon", false), // Normalized case/whitespace duplicate ignored
+            ("New Singer", false),     // Placeholder excluded
+            ("Special Guest", false)   // Placeholder excluded
+        ], persist: false);
+
+        Assert.Equal(4, added);
+        Assert.Equal(
+            ["Bar Mike Gilmore", "Brenda Maidon", "Dennis Maidon", "Gracie"],
+            vm.KnownSingers);
+    }
+
+    [Fact]
+    public void FilterKnownSingers_ShowsFullListForPlaceholdersAndFiltersBySubstring()
+    {
+        var vm = new KSRotation.ViewModels.MainViewModel { IsTestMode = true };
+        vm.KnownSingers.Clear();
+        vm.SyncKnownSingersFromEntries([
+            ("Brenda Maidon", false),
+            ("Dennis Maidon", false),
+            ("Marie Hatton", false),
+            ("Mike Hatton", false)
+        ], persist: false);
+
+        vm.FilterKnownSingers("New Singer");
+        Assert.Equal(4, vm.FilteredSingers.Count);
+
+        vm.FilterKnownSingers("Special Guest");
+        Assert.Equal(4, vm.FilteredSingers.Count);
+
+        vm.FilterKnownSingers("Hatton");
+        Assert.Equal(["Marie Hatton", "Mike Hatton"], vm.FilteredSingers);
+    }
+
+    [Fact]
+    public void TryAddPerformer_AndAcceptRequest_RecordPrimarySingerAndDuetPartnerIntoKnownSingers()
+    {
+        var vm = new KSRotation.ViewModels.MainViewModel { IsTestMode = true };
+        vm.Singers.Clear();
+        vm.KnownSingers.Clear();
+
+        bool ok = vm.TryAddPerformer("Marie Hatton", "Islands in the Stream", "Kenny & Dolly", duetPartner: "Mike Hatton");
+        Assert.True(ok);
+        Assert.Contains("Marie Hatton", vm.KnownSingers);
+        Assert.Contains("Mike Hatton", vm.KnownSingers);
+
+        var req = new PatronRequest
+        {
+            Name = "Sharon Jernigan",
+            DuetPartnerName = "Randy Jernigan",
+            Song = "Jackson",
+            Artist = "Johnny Cash & June Carter",
+            RequestType = "Karaoke"
+        };
+        vm.IncomingRequests.Add(req);
+        vm.AcceptRequest(req);
+
+        Assert.Contains("Sharon Jernigan", vm.KnownSingers);
+        Assert.Contains("Randy Jernigan", vm.KnownSingers);
+    }
+
+    [Fact]
+    public void LoadTestData_DoesNotPolluteKnownSingersAutocompleteList()
+    {
+        var vm = new KSRotation.ViewModels.MainViewModel { IsTestMode = true };
+        vm.KnownSingers.Clear();
+        vm.AddKnownSinger("Brenda Maidon", persist: false);
+        vm.AddKnownSinger("Dennis Maidon", persist: false);
+
+        vm.LoadTestData(15);
+
+        Assert.Equal(15, vm.Singers.Count);
+        Assert.Equal(["Brenda Maidon", "Dennis Maidon"], vm.KnownSingers);
+    }
+
+    [Fact]
+    public void RemoveKnownSinger_RemovesNormalizedMatchCaseInsensitively()
+    {
+        var vm = new KSRotation.ViewModels.MainViewModel { IsTestMode = true };
+        vm.KnownSingers.Clear();
+        vm.SyncKnownSingersFromEntries([
+            ("Brenda Maidon", false),
+            ("Tim Genest", false),
+            ("Dennis Maidon", false)
+        ], persist: false);
+
+        bool removed = vm.RemoveKnownSinger("tim   genest", persist: false);
+
+        Assert.True(removed);
+        Assert.Equal(["Brenda Maidon", "Dennis Maidon"], vm.KnownSingers);
+    }
+
+    [Fact]
+    public void SyncKnownSingers_SkipsRemovedNamesUntilRestored()
+    {
+        const string name = "Removed Rosterperson";
+        var vm = new KSRotation.ViewModels.MainViewModel { IsTestMode = true };
+        vm.KnownSingers.Clear();
+        Lyracist.Services.Database.SingerHistoryService.MarkSingerRemoved(name);
+        try
+        {
+            Assert.Equal(0, vm.SyncKnownSingersFromEntries([("removed rosterperson", false)], persist: false));
+            Assert.Empty(vm.KnownSingers);
+        }
+        finally
+        {
+            Lyracist.Services.Database.SingerHistoryService.RestoreSinger(name);
+        }
+
+        Assert.Equal(1, vm.SyncKnownSingersFromEntries([(name, false)], persist: false));
     }
 }

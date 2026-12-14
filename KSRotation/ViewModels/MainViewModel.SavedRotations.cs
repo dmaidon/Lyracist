@@ -1,4 +1,4 @@
-// Edited on Nov 16, 2026 @ 08:43:00 -> Use IsSameSingerName and TryAddPerformer when queuing saved rotation songs or singers into rotation
+// Edited on Dec 14, 2026 @ 16:14:00 -> Sync KnownSingers from saved rotation CSV reports when loading or opening reports
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -88,6 +88,7 @@ namespace KSRotation.ViewModels
 
             var loaded = await Task.Run(() => SavedRotationReportReader.LoadAllReports());
             _allSavedReports = loaded;
+            SyncKnownSingersFromSavedReports(loaded);
             ApplySavedReportsFilter(previousCsvPath, previousFileName);
             SavedReportStatusMessage = _allSavedReports.Count == 0
                 ? $"No saved rotation lists found in {Globals.KSRotationReportsDir}"
@@ -212,6 +213,7 @@ namespace KSRotation.ViewModels
                     }
 
                     SavedReportSearchText = string.Empty;
+                    SyncKnownSingersFromSavedReports([item]);
                     ApplySavedReportsFilter(item.CsvFilePath, item.FileName);
                     SavedReportStatusMessage = $"Opened {item.FileName}";
                 }
@@ -352,6 +354,40 @@ namespace KSRotation.ViewModels
             SavedReportStatusMessage = addedCount > 0
                 ? $"Loaded {addedCount} singer{(addedCount == 1 ? "" : "s")} from '{SelectedSavedReport.DisplayTitle}' into active rotation."
                 : "All singers from this saved rotation are already in the active rotation.";
+        }
+
+        private void SyncKnownSingersFromSavedReports(IEnumerable<SavedRotationReportItem>? reports)
+        {
+            if (reports == null) return;
+
+            var entries = new List<(string Name, bool IsDistinctSingleName)>();
+            foreach (var report in reports)
+            {
+                foreach (var group in report.SingerGroups)
+                {
+                    if (!group.IsMusic && !string.IsNullOrWhiteSpace(group.SingerName))
+                    {
+                        entries.Add((group.SingerName, false));
+                    }
+                }
+                foreach (var row in report.Rows)
+                {
+                    if (!string.Equals(row.EntryType, "Music", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!string.IsNullOrWhiteSpace(row.SingerName))
+                        {
+                            entries.Add((row.SingerName, false));
+                        }
+                        if (!string.IsNullOrWhiteSpace(row.DuetPartnerName) &&
+                            !string.Equals(row.DuetPartnerName, "None", StringComparison.OrdinalIgnoreCase))
+                        {
+                            entries.Add((row.DuetPartnerName, false));
+                        }
+                    }
+                }
+            }
+
+            SyncKnownSingersFromEntries(entries);
         }
 
         [RelayCommand]

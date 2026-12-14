@@ -96,6 +96,66 @@ namespace Lyracist.Services.Database
             }
         }
 
+        /// <summary>
+        /// Records a name the DJ deleted, renamed or merged away, so saved rotation reports cannot bring it back.
+        /// </summary>
+        public static void MarkSingerRemoved(string? singerName) =>
+            ExecuteRemovedSingerCommand("INSERT OR IGNORE INTO RemovedSingers (Name) VALUES ($name);", singerName);
+
+        /// <summary>Lifts a removal once the name is deliberately used again.</summary>
+        public static void RestoreSinger(string? singerName) =>
+            ExecuteRemovedSingerCommand("DELETE FROM RemovedSingers WHERE Name = $name;", singerName);
+
+        public static HashSet<string> GetRemovedSingerNames()
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using var connection = OpenRemovedSingersConnection();
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT Name FROM RemovedSingers;";
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    names.Add(reader.GetString(0));
+                }
+            }
+            catch (Exception ex)
+            {
+                Lyracist.Shared.Globals.LogError("Lyracist", "Error reading removed singer names", ex);
+            }
+            return names;
+        }
+
+        private static SqliteConnection OpenRemovedSingersConnection()
+        {
+            var connection = new SqliteConnection(GetConnectionString());
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TABLE IF NOT EXISTS RemovedSingers (Name TEXT PRIMARY KEY COLLATE NOCASE);";
+            command.ExecuteNonQuery();
+            return connection;
+        }
+
+        private static void ExecuteRemovedSingerCommand(string sql, string? singerName)
+        {
+            string cleanName = NameFormatting.CleanSingerName(singerName);
+            if (string.IsNullOrWhiteSpace(cleanName)) return;
+
+            try
+            {
+                using var connection = OpenRemovedSingersConnection();
+                using var command = connection.CreateCommand();
+                command.CommandText = sql;
+                command.Parameters.AddWithValue("$name", cleanName);
+                command.ExecuteNonQuery();
+            }
+            catch (Exception ex)
+            {
+                Lyracist.Shared.Globals.LogError("Lyracist", $"Error updating removed singer '{cleanName}'", ex);
+            }
+        }
+
         private static void TryAddColumn(SqliteCommand command, string table, string column, string definition)
         {
             try
@@ -965,6 +1025,9 @@ namespace Lyracist.Services.Database
             sourceSingerName = NameFormatting.ProperCase(sourceSingerName.Trim());
             targetSingerName = NameFormatting.ProperCase(targetSingerName.Trim());
 
+            MarkSingerRemoved(sourceSingerName);
+            RestoreSinger(targetSingerName);
+
             try
             {
                 using var connection = new SqliteConnection(GetConnectionString());
@@ -1082,6 +1145,8 @@ namespace Lyracist.Services.Database
             if (string.IsNullOrWhiteSpace(singerName)) return;
             string cleanName = NameFormatting.CleanSingerName(singerName);
             if (string.IsNullOrWhiteSpace(cleanName)) return;
+
+            MarkSingerRemoved(cleanName);
 
             try
             {
@@ -1529,6 +1594,8 @@ namespace Lyracist.Services.Database
                     }
                 }
 
+                var removedNames = GetRemovedSingerNames();
+
                 // Process oldest to newest so timestamps and LastSang reflect the latest show
                 foreach (var report in reports.OrderBy(r => r.ReportDate).ThenBy(r => r.LastModified))
                 {
@@ -1547,12 +1614,14 @@ namespace Lyracist.Services.Database
                             continue;
                         }
 
-                        if (syncedSingerNames.Add(cleanSinger))
+                        // A removed singer is skipped, but duet partners on their rows still sync.
+                        bool isRemoved = removedNames.Contains(cleanSinger);
+                        if (!isRemoved && syncedSingerNames.Add(cleanSinger))
                         {
                             singersSynced++;
                         }
 
-                        singerVenuesMap[cleanSinger] = DatabaseService.MergeVenueLists(
+                        if (!isRemoved) singerVenuesMap[cleanSinger] = DatabaseService.MergeVenueLists(
                             singerVenuesMap.GetValueOrDefault(cleanSinger),
                             reportVenue);
 
@@ -1566,14 +1635,14 @@ namespace Lyracist.Services.Database
                                 : reportDateUtc;
                             latestPerformanceUtc = perfUtc;
 
-                            AccumulateSongPerformance(cleanSinger, perf.SongTitle, perf.Artist, reportVenue, perfUtc);
-                            songsSynced++;
+                            if (!isRemoved) AccumulateSongPerformance(cleanSinger, perf.SongTitle, perf.Artist, reportVenue, perfUtc);
+                            if (!isRemoved) songsSynced++;
 
                             // If there is a qualifying duet partner on the row, record the song & venue for them too
                             if (perf.HasDuetPartner)
                             {
                                 string cleanPartner = NameFormatting.CleanSingerName(perf.DuetPartnerName);
-                                if (IsEligibleDatabaseSinger(cleanPartner, connection))
+                                if (!removedNames.Contains(cleanPartner) && IsEligibleDatabaseSinger(cleanPartner, connection))
                                 {
                                     if (syncedSingerNames.Add(cleanPartner))
                                     {
@@ -1592,7 +1661,7 @@ namespace Lyracist.Services.Database
                         }
 
                         DateTime groupLatest = latestPerformanceUtc ?? reportDateUtc;
-                        if (!singerLatestDates.TryGetValue(cleanSinger, out var prevDt) || groupLatest > prevDt)
+                        if (!isRemoved && (!singerLatestDates.TryGetValue(cleanSinger, out var prevDt) || groupLatest > prevDt))
                         {
                             singerLatestDates[cleanSinger] = groupLatest;
                         }

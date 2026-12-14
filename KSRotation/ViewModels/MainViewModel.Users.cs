@@ -1,4 +1,4 @@
-// Edited on Nov 16, 2026 @ 08:42:00 -> Route QueueUserHistoricalSong through TryAddPerformer so existing singers get songs added to their entry instead of duplicating
+// Edited on Dec 14, 2026 @ 16:09:30 -> Sync KnownSingers from database users, clean up deleted/renamed/merged names, and honor IsDistinctName
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -275,6 +275,11 @@ namespace KSRotation.ViewModels
                     AllUsers.Add(item);
                 }
 
+                // Keep the performer name autocomplete dropdown (KnownSingers / ksrotation_singers.json)
+                // synchronized with every qualifying profile in Data/singers.db and synced rotation reports,
+                // including distinct single-name performers.
+                SyncKnownSingersFromEntries(AllUsers.Select(u => (u.Name, u.IsDistinctName)));
+
                 ApplyUserFilter();
 
                 // Preserve existing selection if still available
@@ -549,7 +554,7 @@ namespace KSRotation.ViewModels
                 AllUsers.Add(item);
                 ApplyUserFilter();
                 SelectedUser = item;
-                AddKnownSinger(candidateName);
+                AddKnownSinger(candidateName, isDistinctSingle);
 
                 ShowUserStatus($"Created performer account '{candidateName}'.", true);
             }
@@ -591,6 +596,8 @@ namespace KSRotation.ViewModels
                 }
 
                 AllUsers.Remove(SelectedUser);
+                SingerHistoryService.MarkSingerRemoved(singerName);
+                RemoveKnownSinger(singerName);
                 ApplyUserFilter();
                 ShowUserStatus($"Performer '{singerName}' was removed.", true);
             }
@@ -675,11 +682,16 @@ namespace KSRotation.ViewModels
                 if (!string.Equals(oldName, trimmedName, StringComparison.OrdinalIgnoreCase))
                 {
                     SingerHistoryService.MergeHistory(oldName, trimmedName);
-                    AddKnownSinger(trimmedName);
+                    RemoveKnownSinger(oldName);
+                    AddKnownSinger(trimmedName, EditUserIsDistinctName);
                     foreach (var histItem in UserPerformanceHistory)
                     {
                         histItem.SingerName = trimmedName;
                     }
+                }
+                else
+                {
+                    AddKnownSinger(trimmedName, EditUserIsDistinctName);
                 }
 
                 EditUserName = trimmedName;
@@ -1070,6 +1082,8 @@ namespace KSRotation.ViewModels
                 {
                     LyracistDbContext.EnsureAndSyncDedicatedSingersDatabase(mainDbIsAuthoritativeForProfiles: true);
                     SingerHistoryService.MergeHistory(duplicateName, targetName);
+                    RemoveKnownSinger(duplicateName);
+                    AddKnownSinger(targetName, SelectedUser.IsDistinctName);
                     IsUserMergeOpen = false;
                     await LoadAllUsersAsync();
                     SelectedUser = AllUsers.FirstOrDefault(s => s.SingerId == targetId);

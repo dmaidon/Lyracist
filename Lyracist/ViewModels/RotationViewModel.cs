@@ -1,4 +1,4 @@
-// Edited on Dec 14, 2026 @ 14:00:00 -> Make TogglePauseSinger match KSRotation and never promote paused singers when removing the current one
+// Edited on Dec 14, 2026 @ 16:22:00 -> Keep SingerNames synced with dedicated singers database, sorted/filtered cleanly, and refreshed after SaveRotation
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -444,8 +444,17 @@ public partial class RotationViewModel : BaseViewModel
     {
         try
         {
+            Lyracist.Data.LyracistDbContext.EnsureAndSyncDedicatedSingersDatabase();
             using var context = new Lyracist.Data.LyracistDbContext();
-            var list = context.Singers.Select(s => s.Name).Distinct().ToList();
+            var list = context.Singers
+                .Select(s => new { s.Name, s.IsDistinctName })
+                .ToList()
+                .Where(s => NameFormatting.IsQualifyingDatabaseSingerName(s.Name, s.IsDistinctName))
+                .Select(s => NameFormatting.CleanSingerName(s.Name))
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             SingerNames.Clear();
             foreach (var name in list)
             {
@@ -727,31 +736,37 @@ public partial class RotationViewModel : BaseViewModel
             return;
         }
 
-        // Save to database as a persistent Singer
-        System.Threading.Tasks.Task.Run(() =>
-        {
-            try
-            {
-                using var context = new Lyracist.Data.LyracistDbContext();
-                var dbSinger = context.Singers.FirstOrDefault(s => s.Name == name);
-                if (dbSinger == null)
-                {
-                    dbSinger = new Lyracist.Data.Models.Singer { Name = name, JoinDate = System.DateTime.UtcNow };
-                    context.Singers.Add(dbSinger);
-                    context.SaveChanges();
+        Lyracist.Services.Database.SingerHistoryService.RestoreSinger(name);
 
-                    // Reload names
-                    System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        LoadSingerNames();
-                    });
-                }
-            }
-            catch (Exception ex)
+        // Save to database as a persistent Singer if qualifying
+        if (NameFormatting.IsQualifyingDatabaseSingerName(name))
+        {
+            System.Threading.Tasks.Task.Run(() =>
             {
-                AppLogger.LogError(ex, "AddSinger: failed to persist new singer to database");
-            }
-        });
+                try
+                {
+                    using var context = new Lyracist.Data.LyracistDbContext();
+                    var dbSinger = context.Singers.FirstOrDefault(s => s.Name == name);
+                    if (dbSinger == null)
+                    {
+                        dbSinger = new Lyracist.Data.Models.Singer { Name = name, JoinDate = System.DateTime.UtcNow };
+                        context.Singers.Add(dbSinger);
+                        context.SaveChanges();
+                        Lyracist.Data.LyracistDbContext.EnsureAndSyncDedicatedSingersDatabase(mainDbIsAuthoritativeForProfiles: true);
+
+                        // Reload names
+                        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+                        {
+                            LoadSingerNames();
+                        });
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.LogError(ex, "AddSinger: failed to persist new singer to database");
+                }
+            });
+        }
 
         var newSinger = new Singer
         {
@@ -1027,7 +1042,14 @@ public partial class RotationViewModel : BaseViewModel
 
             string venueName = AppSettings.SelectedVenue;
             string csvPath = SavedRotationReportReader.SaveReportCsv(venueName, activeSingers, performances);
-            _ = System.Threading.Tasks.Task.Run(() => Lyracist.Services.Database.SingerHistoryService.SyncFromSavedReportsAndCleanup());
+            _ = System.Threading.Tasks.Task.Run(() => Lyracist.Services.Database.SingerHistoryService.SyncFromSavedReportsAndCleanup())
+                .ContinueWith(_ =>
+                {
+                    if (System.Windows.Application.Current?.Dispatcher != null)
+                        System.Windows.Application.Current.Dispatcher.BeginInvoke(LoadSingerNames);
+                    else
+                        LoadSingerNames();
+                });
             SavedRotationReportCreated?.Invoke();
 
             System.Windows.MessageBox.Show(

@@ -1,4 +1,4 @@
-<!-- Edited on Dec 14, 2026 @ 12:30:00 -> Time out stalled requests, report rejected actions, serialize DJ actions and prevent stale 3s polling races, guard Move Up/Down boundaries, and add Move to Top & Linked badges -->
+<!-- Edited on Dec 14, 2026 @ 16:18:30 -> Add known-singers autocomplete datalist for Add Performer modal inputs and Birthday modal on Remote DJ Board -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -943,11 +943,11 @@
                             <form id="add-singer-form" onsubmit="addPerformer(event)">
                                 <div class="form-group">
                                     <label for="add-name">Singer Name *</label>
-                                    <input type="text" id="add-name" class="form-control" placeholder="Performer Name" required onfocus="this.select()">
+                                    <input type="text" id="add-name" list="known-singers-datalist" class="form-control" placeholder="Performer Name" required onfocus="this.select()">
                                 </div>
                                 <div class="form-group">
                                     <label for="add-duet">Duet / Backup Partner (Optional)</label>
-                                    <input type="text" id="add-duet" class="form-control" placeholder="Partner Name" onfocus="this.select()">
+                                    <input type="text" id="add-duet" list="known-singers-datalist" class="form-control" placeholder="Partner Name" onfocus="this.select()">
                                 </div>
                                 <div class="form-group">
                                     <label for="add-song">Song Title (Optional)</label>
@@ -974,6 +974,7 @@
                     </div>
 
                     <datalist id="scaryoke-categories-datalist"></datalist>
+                    <datalist id="known-singers-datalist"></datalist>
 
                     <!-- Manual Scaryoke Category Modal Overlay -->
                     <div id="manual-scaryoke-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.78); z-index: 10000; justify-content: center; align-items: center; padding: 16px;" onclick="if(event.target===this)closeManualScaryokeModal()">
@@ -1002,7 +1003,7 @@
                         <div class="panel" style="max-width: 400px; width: 100%; border: 1px solid var(--amber); box-shadow: 0 10px 30px rgba(0,0,0,0.8); text-align: center;">
                             <div class="panel-title" style="color: var(--amber); font-size: 1.2rem; justify-content: center;">🎂 Birthday Special Banner</div>
                             <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px;">Enter performer's name for the custom birthday banner:</p>
-                            <input type="text" id="birthday-name-input" class="form-control" placeholder="Performer Name (e.g. Brenda)" style="font-size: 1.1rem; text-align: center; margin-bottom: 16px; width: 100%; box-sizing: border-box;" onkeydown="checkBirthdayModalKey(event)" />
+                            <input type="text" id="birthday-name-input" list="known-singers-datalist" class="form-control" placeholder="Performer Name (e.g. Brenda)" style="font-size: 1.1rem; text-align: center; margin-bottom: 16px; width: 100%; box-sizing: border-box;" onkeydown="checkBirthdayModalKey(event)" />
                             <div style="display: flex; gap: 8px; justify-content: center;">
                                 <button type="button" class="btn-outline" onclick="closeBirthdayModal()" style="flex: 1; padding: 10px;">Cancel</button>
                                 <button type="button" class="btn-primary" onclick="submitBirthdayBanner()" style="flex: 1; padding: 10px; font-weight: bold; background-color: var(--amber);">🎉 Launch Banner</button>
@@ -1280,11 +1281,12 @@
 
                     try {
                         // Fetch Venue / Last Round / Float Info first so renderQueue has accurate cachedFloatCurrentToTop
-                        const [rotResponse, reqResponse, eventsResponse, infoResponse] = await Promise.all([
+                        const [rotResponse, reqResponse, eventsResponse, infoResponse, singersResponse] = await Promise.all([
                             fetchWithTimeout(`/api/rotation${querySuffix}`, { headers, cache: 'no-store' }),
                             fetchWithTimeout(`/api/requests${querySuffix}`, { headers, cache: 'no-store' }),
                             fetchWithTimeout(`/api/special-events${querySuffix}`, { headers, cache: 'no-store' }),
-                            fetchWithTimeout(`/api/info${querySuffix}`, { headers, cache: 'no-store' })
+                            fetchWithTimeout(`/api/info${querySuffix}`, { headers, cache: 'no-store' }),
+                            fetchWithTimeout(`/api/dj/singers${querySuffix}`, { headers, cache: 'no-store' })
                         ]);
 
                         if (rotResponse.status === 401 || reqResponse.status === 401) {
@@ -1333,6 +1335,11 @@
                             const data = await eventsResponse.json();
                             if (fetchSeq !== dataMutationSeq) return;
                             renderSpecialEvents(data.specialEvents, data.activeSpecialEvent);
+                        }
+
+                        if (singersResponse.ok) {
+                            const singers = await singersResponse.json();
+                            updateKnownSingersDatalist(singers);
                         }
 
                         updateRoundEstimation();
@@ -1387,6 +1394,18 @@
                 let lastKnownScaryokeState = null;
                 let cachedScaryokeCategories = ["Elvis", "Rock", "Country", "Pop", "Gender Bender", "Oldies", "80s Hits", "Disco", "Hard Rock", "Disney Songs", "90s Pop"];
                 let manualScaryokeTargetSingerId = "";
+
+                let lastKnownSingersKey = "";
+
+                function updateKnownSingersDatalist(knownSingers) {
+                    if (!Array.isArray(knownSingers)) return;
+                    const key = knownSingers.join('\n');
+                    if (key === lastKnownSingersKey) return;
+                    lastKnownSingersKey = key;
+                    const dl = document.getElementById("known-singers-datalist");
+                    if (!dl) return;
+                    dl.innerHTML = knownSingers.map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
+                }
 
                 function updateScaryokeCategoriesDatalist(categories) {
                     if (Array.isArray(categories) && categories.length > 0) {

@@ -1,4 +1,4 @@
-// Edited on Dec 14, 2026 @ 12:27:30 -> Route Remote DJ rotation actions through canonical MainViewModel commands and expose float/link fields in DTOs
+// Edited on Dec 14, 2026 @ 16:17:00 -> Record performer and duet partner names to KnownSingers on Accepted requests and serve knownSingers to the PIN-authorized DJ only
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KSRotation.Models;
@@ -104,6 +104,14 @@ namespace KSRotation.ViewModels
                 if (!string.IsNullOrWhiteSpace(request.DuetPartnerName))
                 {
                     existingSinger.DuetPartnerName = request.DuetPartnerName;
+                    if (!existingSinger.IsMusic && !string.Equals(request.DuetPartnerName.Trim(), "None", StringComparison.OrdinalIgnoreCase))
+                    {
+                        AddKnownSinger(request.DuetPartnerName);
+                    }
+                }
+                if (!existingSinger.IsMusic && !string.IsNullOrWhiteSpace(normalizedName))
+                {
+                    AddKnownSinger(normalizedName);
                 }
 
                 // Only reposition if the singer was actually paused — reactivating them needs to move
@@ -171,9 +179,17 @@ namespace KSRotation.ViewModels
                 if (!string.IsNullOrWhiteSpace(newSinger.Song))
                 {
                     AddActiveSinger(newSinger);
-                    if (!string.IsNullOrWhiteSpace(normalizedName))
+                    if (!newSinger.IsMusic)
                     {
-                        AddKnownSinger(normalizedName);
+                        if (!string.IsNullOrWhiteSpace(normalizedName))
+                        {
+                            AddKnownSinger(normalizedName);
+                        }
+                        if (!string.IsNullOrWhiteSpace(request.DuetPartnerName) &&
+                            !string.Equals(request.DuetPartnerName.Trim(), "None", StringComparison.OrdinalIgnoreCase))
+                        {
+                            AddKnownSinger(request.DuetPartnerName);
+                        }
                     }
                 }
             }
@@ -232,7 +248,8 @@ namespace KSRotation.ViewModels
                         GetDiscoveredPeerInfo,
                         OnSessionExportedToPeer,
                         OnSingerProfileChangedFromPatron,
-                        HandleReactionReceived);
+                        HandleReactionReceived,
+                        GetKnownSingersJson);
                     _requestServer.Start();
                     activePort = p;
                     started = true;
@@ -593,6 +610,12 @@ namespace KSRotation.ViewModels
         // the SSID essentially never changes mid-event, so re-querying it on every single poll turned
         // an occasional slow call into a recurring per-client latency hit.
         private static readonly TimeSpan WifiInfoCacheDuration = TimeSpan.FromSeconds(30);
+
+        // Served only to a PIN-authorized Remote DJ: the roster holds performers' full names.
+        private string GetKnownSingersJson() =>
+            JsonSerializer.Serialize(
+                RotationHelpers.ReadWithConcurrentRetry(() => KnownSingers.ToList(), []),
+                AppJsonContext.Default.ListString);
 
         private string GetVenueInfoJson()
         {

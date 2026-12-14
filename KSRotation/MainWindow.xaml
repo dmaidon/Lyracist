@@ -1,4 +1,4 @@
-<!-- Edited on Nov 29, 2026 @ 10:17:00 -> Shorten Incoming Requests box and allow bottom rotation action button bar to span full screen width -->
+<!-- Edited on Dec 14, 2026 @ 16:20:00 -> Add performer autocomplete suggestions popup to Duet Partner column in rotation grid -->
 <Window x:Name="FrmMain"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
@@ -1173,18 +1173,58 @@
                                                     </Popup>
                                                 </Grid>
 
-                                                <TextBox Text="{Binding DuetPartnerName, UpdateSourceTrigger=LostFocus}" Grid.Column="3">
-                                                    <TextBox.Style>
-                                                        <Style TargetType="TextBox" BasedOn="{StaticResource GridTextBoxStyle}">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding IsMusic}" Value="True">
-                                                                    <Setter Property="IsEnabled" Value="False" />
-                                                                    <Setter Property="Opacity" Value="0.3" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBox.Style>
-                                                </TextBox>
+                                                <Grid Grid.Column="3">
+                                                    <TextBox
+                                                        x:Name="DuetPartnerInput"
+                                                        Text="{Binding DuetPartnerName, UpdateSourceTrigger=LostFocus}"
+                                                        GotKeyboardFocus="SingerNameTextBox_GotKeyboardFocus"
+                                                        PreviewMouseLeftButtonDown="SingerNameTextBox_PreviewMouseLeftButtonDown"
+                                                        TextChanged="SingerNameTextBox_TextChanged"
+                                                        PreviewKeyDown="SingerNameTextBox_PreviewKeyDown"
+                                                        LostFocus="DuetPartnerTextBox_LostFocus">
+                                                        <TextBox.Style>
+                                                            <Style TargetType="TextBox" BasedOn="{StaticResource GridTextBoxStyle}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsMusic}" Value="True">
+                                                                        <Setter Property="IsEnabled" Value="False" />
+                                                                        <Setter Property="Opacity" Value="0.3" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBox.Style>
+                                                    </TextBox>
+                                                    <Popup
+                                                        x:Name="DuetSuggestionsPopup"
+                                                        IsOpen="False"
+                                                        Placement="Bottom"
+                                                        PlacementTarget="{Binding ElementName=DuetPartnerInput}"
+                                                        StaysOpen="False"
+                                                        AllowsTransparency="False"
+                                                        Focusable="False"
+                                                        Width="220"
+                                                        PopupAnimation="None">
+                                                        <Border Background="{DynamicResource MaterialDesignPaper}"
+                                                                BorderBrush="{DynamicResource MaterialDesignDivider}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="4"
+                                                                MaxHeight="200">
+                                                            <ListBox
+                                                                x:Name="DuetSuggestionsList"
+                                                                ItemsSource="{Binding DataContext.FilteredSingers, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                SelectionChanged="SuggestionsList_SelectionChanged"
+                                                                PreviewKeyDown="SuggestionsList_PreviewKeyDown"
+                                                                PreviewMouseLeftButtonDown="SuggestionsList_PreviewMouseLeftButtonDown"
+                                                                Focusable="True"
+                                                                BorderThickness="0">
+                                                                <ListBox.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <TextBlock Text="{Binding}" Padding="8,4" />
+                                                                    </DataTemplate>
+                                                                </ListBox.ItemTemplate>
+                                                            </ListBox>
+                                                        </Border>
+                                                    </Popup>
+                                                </Grid>
 
                                                 <TextBox Text="{Binding Song, UpdateSourceTrigger=LostFocus}"
                                                          Grid.Column="4"

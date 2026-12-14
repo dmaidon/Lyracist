@@ -36,7 +36,8 @@ namespace KSRotation.Services
         Func<DiscoveredPeer>? onGetProbeInfo = null,
         Action<string, int, string>? onSessionExportedToPeer = null,
         Action<string>? onSingerProfileChanged = null,
-        Func<string, bool>? onReactionReceived = null)
+        Func<string, bool>? onReactionReceived = null,
+        Func<string>? onGetKnownSingersJson = null)
     {
         private const int MaxRequestBodyBytes = 4_194_304; // 4 MB (the original-track upload route has its own cap)
         private const string OriginalUploadPath = "/api/originals/upload";
@@ -427,6 +428,22 @@ namespace KSRotation.Services
                         {
                             string json = _onGetRotationJson();
                             await SendJsonResponseAsync(stream, json);
+                        }
+                        else if (path.StartsWith("/api/dj/singers", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (!TryAuthorizeDj(clientIp, pin, out bool lockedOut))
+                            {
+                                if (lockedOut)
+                                {
+                                    await SendTooManyRequestsAsync(stream);
+                                }
+                                else
+                                {
+                                    await SendUnauthorizedAsync(stream);
+                                }
+                                return;
+                            }
+                            await SendJsonResponseAsync(stream, onGetKnownSingersJson?.Invoke() ?? "[]");
                         }
                         else if (path.StartsWith("/api/requests", StringComparison.OrdinalIgnoreCase))
                         {

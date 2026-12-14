@@ -1,4 +1,4 @@
-// Edited on Dec 14, 2026 @ 12:27:30 -> Add floatCurrentSingerToTop to VenueInfoResponseDto
+// Edited on Dec 14, 2026 @ 16:17:00 -> Keep performer names out of the unauthenticated /api/info payload
 namespace KSRotation.Models
 {
     /// <summary>

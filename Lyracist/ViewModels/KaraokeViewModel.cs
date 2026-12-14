@@ -1,4 +1,4 @@
-// Edited on Nov 27, 2026 @ 13:00:30 -> Add SubfolderCrates filter, FalseStartCommand, and promo/print utilities to KaraokeViewModel
+// Edited on Dec 14, 2026 @ 16:22:00 -> Sync dedicated singers database and sort/filter qualifying SingerNames cleanly in KaraokeViewModel
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -301,8 +301,17 @@ public partial class KaraokeViewModel : BaseViewModel
     {
         try
         {
+            Lyracist.Data.LyracistDbContext.EnsureAndSyncDedicatedSingersDatabase();
             using var context = new Lyracist.Data.LyracistDbContext();
-            var list = context.Singers.Select(s => s.Name).Distinct().ToList();
+            var list = context.Singers
+                .Select(s => new { s.Name, s.IsDistinctName })
+                .ToList()
+                .Where(s => Lyracist.Shared.NameFormatting.IsQualifyingDatabaseSingerName(s.Name, s.IsDistinctName))
+                .Select(s => Lyracist.Shared.NameFormatting.CleanSingerName(s.Name))
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             SingerNames.Clear();
             foreach (var name in list)
             {

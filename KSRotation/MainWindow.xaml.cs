@@ -1,4 +1,4 @@
-// Edited on Nov 21, 2026 @ 08:13:15 -> Add right-click previously sung songs context menu handlers for song entry text boxes
+// Edited on Dec 14, 2026 @ 16:20:00 -> Add DuetPartnerTextBox_LostFocus handler for duet partner autocomplete popup and name cleaning
 using System.Windows.Media;
 using System.Windows.Input;
 using System.Windows;
@@ -247,6 +247,35 @@ namespace KSRotation
                         entry.IsNewPlaceholder = false;
                         vm.CommitSingerWelcome(entry);
                     }
+                }
+            }));
+        }
+
+        private void DuetPartnerTextBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (sender is not WpfTextBox textBox) return;
+
+            var (popup, _) = GetSuggestionControls(textBox);
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                var (_, lb) = GetSuggestionControls(textBox);
+                if (lb?.IsKeyboardFocusWithin == true || textBox.IsFocused)
+                {
+                    return;
+                }
+
+                if (popup != null)
+                {
+                    popup.IsOpen = false;
+                }
+
+                if (textBox.DataContext is Models.SingerEntry entry)
+                {
+                    string rawText = textBox.Text?.Trim() ?? string.Empty;
+                    string cleaned = Lyracist.Shared.NameFormatting.CleanSingerName(rawText);
+                    entry.DuetPartnerName = cleaned;
+                    textBox.Text = entry.DuetPartnerName;
                 }
             }));
         }

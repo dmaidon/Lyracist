@@ -1,4 +1,19 @@
-// Edited on Dec 14, 2026 @ 12:39:00 -> Document Remote DJ Tablet (dj.html) rotation order safeguards, cyclic Step Next/Previous, and FloatCurrentSingerToTop move guards
+// Edited on Dec 14, 2026 @ 16:31:30 -> Document performer & duet-partner autocomplete synchronization across Data/singers.db, saved reports, SaveRotation, and dj.html
+KSRotation, KSRotation.Maui & Lyracist: Performer & Duet Partner Name Autocomplete Synchronization Across Singer Database, Saved Rotations & Remote DJ Tablet - (December 2026)
+
+Section: Singer Rotation Management / Performer Name Autocomplete & Roster Persistence
+
+0. Automatic Performer Autocomplete Dropdown Synchronization:
+   - When clicking '➕ Add Singer', '⭐ Add Special', or focusing any 'Singer Name' or 'Duet Partner' cell in KSRotation (or entering a singer in Lyracist), the autocomplete suggestion list automatically displays all qualifying performers (First & Last names, multi-word stage names such as 'Bar Mike', and profiles flagged 'Distinct Single Name') merged from:
+     * The dedicated Singer Database ('Data/singers.db' / 'Users' tab)
+     * All Saved Rotation Reports ('Reports/*.csv' / 'Saved Rotations' tab)
+     * Every performer and duet partner in tonight's active and saved rotations ('💾 Save Rotation')
+     * Accepted Patron Portal / Kiosk requests and LAN Session Handoffs.
+   - Remote DJ Tablet ('dj.html'):
+     * The '+ Add Performer to Rotation' modal ('Singer Name' and 'Duet / Backup Partner' inputs) and '🎂 Birthday Special Banner' modal also provide live autocomplete suggestions from the full performer roster.
+   - Clean Profile & Test Mode Handling:
+     * Loading sample test singers in Test Mode never pollutes the saved performer autocomplete list, and renaming, merging, or deleting a performer profile in the 'Users' tab automatically updates the autocomplete list so stale typos do not linger.
+
 KSRotation, KSRotation.Maui & Lyracist: Remote DJ Tablet ('dj.html') Rotation Order Controls, Cyclic Step Next / Previous & Float-to-Top Safeguards - (December 2026)
 
 Section: Singer Rotation Management & Remote DJ Web Portal ('dj.html')

@@ -1,4 +1,4 @@
-// Edited on Dec 14, 2026 @ 12:24:00 -> Unify pause, move, anchor, and step Next/Previous rotation commands with FloatCurrentSingerToTop and display sync
+// Edited on Dec 14, 2026 @ 16:12:00 -> Keep KnownSingers synced across rotation saves, database/handoff loads, duet partners, and Test Mode transitions
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KSRotation.Models;
@@ -323,7 +323,12 @@ namespace KSRotation.ViewModels
                         Singers.Clear();
                         _performanceHistory.Clear();
                         SaveDatabaseNow();
+                        LoadKnownSingers();
+#if !MAUI
+                        SyncKnownSingersFromEntries(AllUsers.Select(u => (u.Name, u.IsDistinctName)));
+#endif
                     }
+                    QueueSaveSettings();
                     break;
 
                 case nameof(IsDisplayEnabled):
@@ -2562,6 +2567,10 @@ namespace KSRotation.ViewModels
             }
 
             AddKnownSinger(trimmedName);
+            if (!string.IsNullOrWhiteSpace(duetPartner) && !string.Equals(duetPartner.Trim(), "None", StringComparison.OrdinalIgnoreCase))
+            {
+                AddKnownSinger(duetPartner);
+            }
             QueueSaveDatabase();
             return true;
         }
@@ -3548,11 +3557,13 @@ namespace KSRotation.ViewModels
                     {
                         Id = s.Id,
                         Name = s.Name,
+                        DuetPartnerName = s.DuetPartnerName,
                         Song = s.Song,
                         Artist = s.Artist,
                         IsCurrent = s.IsCurrent,
                         IsNext = s.IsNext,
-                        IsInactive = s.IsInactive
+                        IsInactive = s.IsInactive,
+                        IsMusic = s.IsMusic
                     })
                 ];
 
@@ -3564,6 +3575,34 @@ namespace KSRotation.ViewModels
                     VenueName,
                     EmailRecipient,
                     SendEmailOnSave);
+
+                // Ensure every qualifying performer and duet partner from tonight's saved rotation is recorded
+                // in KnownSingers (and persisted to ksrotation_singers.json when not in Test Mode) immediately,
+                // so entering a new performer right after saving shows the full performer roster.
+                var savedPerformerEntries = new List<(string Name, bool IsDistinctSingleName)>();
+                foreach (var s in singersSnapshot)
+                {
+                    if (!s.IsMusic && !string.IsNullOrWhiteSpace(s.Name))
+                    {
+                        savedPerformerEntries.Add((s.Name, false));
+                        if (!string.IsNullOrWhiteSpace(s.DuetPartnerName) && !string.Equals(s.DuetPartnerName, "None", StringComparison.OrdinalIgnoreCase))
+                        {
+                            savedPerformerEntries.Add((s.DuetPartnerName, false));
+                        }
+                    }
+                }
+                foreach (var p in historySnapshot)
+                {
+                    if (!p.IsMusic && !string.IsNullOrWhiteSpace(p.SingerName))
+                    {
+                        savedPerformerEntries.Add((p.SingerName, false));
+                        if (!string.IsNullOrWhiteSpace(p.DuetPartnerName) && !string.Equals(p.DuetPartnerName, "None", StringComparison.OrdinalIgnoreCase))
+                        {
+                            savedPerformerEntries.Add((p.DuetPartnerName, false));
+                        }
+                    }
+                }
+                SyncKnownSingersFromEntries(savedPerformerEntries);
 
                 // The PDF/CSV are on disk by this point regardless of whether the (optional) email draft
                 // step succeeded, so the night always gets reset — an email failure alone must not leave
@@ -3578,7 +3617,13 @@ namespace KSRotation.ViewModels
                 _ = RefreshSavedReportsAsync();
 #if !MAUI
                 _ = Task.Run(() => Lyracist.Services.Database.SingerHistoryService.SyncFromSavedReportsAndCleanup())
-                    .ContinueWith(_ => LoadAllUsersAsync(), TaskScheduler.FromCurrentSynchronizationContext());
+                    .ContinueWith(_ =>
+                    {
+                        if (System.Windows.Application.Current?.Dispatcher != null)
+                            System.Windows.Application.Current.Dispatcher.BeginInvoke(() => _ = LoadAllUsersAsync());
+                        else
+                            _ = LoadAllUsersAsync();
+                    });
 #endif
 
                 string emailMsg;
@@ -3809,6 +3854,16 @@ namespace KSRotation.ViewModels
                 || e.PropertyName == nameof(SingerEntry.DuetPartnerName)
                 || e.PropertyName == nameof(SingerEntry.Partner))
             {
+                if ((e.PropertyName == nameof(SingerEntry.DuetPartnerName) || e.PropertyName == nameof(SingerEntry.Partner))
+                    && !entry.IsMusic)
+                {
+                    string? partnerVal = e.PropertyName == nameof(SingerEntry.DuetPartnerName) ? entry.DuetPartnerName : entry.Partner;
+                    if (!string.IsNullOrWhiteSpace(partnerVal) && !string.Equals(partnerVal.Trim(), "None", StringComparison.OrdinalIgnoreCase))
+                    {
+                        AddKnownSinger(partnerVal);
+                    }
+                }
+
                 // Disabled to prevent overwriting past performance history when current song/artist changes
                 // UpdatePerformanceForSinger(entry);
                 databaseChanged = true;
@@ -4092,9 +4147,18 @@ namespace KSRotation.ViewModels
             var state = NightDatabaseService.Load();
 
             Singers.Clear();
+            var restoredEntries = new List<(string Name, bool IsDistinctSingleName)>();
             foreach (var singer in state.ActiveQueue)
             {
                 Singers.Add(singer);
+                if (!singer.IsMusic && !string.IsNullOrWhiteSpace(singer.Name))
+                {
+                    restoredEntries.Add((singer.Name, false));
+                    if (!string.IsNullOrWhiteSpace(singer.DuetPartnerName) && !string.Equals(singer.DuetPartnerName, "None", StringComparison.OrdinalIgnoreCase))
+                    {
+                        restoredEntries.Add((singer.DuetPartnerName, false));
+                    }
+                }
             }
 
             // Guarantees someone holds the "1st singer" (IsRotationStart) badge after a restore -
@@ -4107,6 +4171,19 @@ namespace KSRotation.ViewModels
                 _performanceHistory.Clear();
                 _performanceHistory.AddRange(state.PerformanceHistory);
             }
+
+            foreach (var perf in state.PerformanceHistory)
+            {
+                if (!perf.IsMusic && !string.IsNullOrWhiteSpace(perf.SingerName))
+                {
+                    restoredEntries.Add((perf.SingerName, false));
+                    if (!string.IsNullOrWhiteSpace(perf.DuetPartnerName) && !string.Equals(perf.DuetPartnerName, "None", StringComparison.OrdinalIgnoreCase))
+                    {
+                        restoredEntries.Add((perf.DuetPartnerName, false));
+                    }
+                }
+            }
+            SyncKnownSingersFromEntries(restoredEntries);
         }
 
         public void ResetEverything()
@@ -4274,11 +4351,20 @@ namespace KSRotation.ViewModels
 
             // 2. Clear and Restore Singers
             Singers.Clear();
+            var handoffSingers = new List<(string Name, bool IsDistinctSingleName)>();
             if (payload.Singers != null)
             {
                 foreach (var s in payload.Singers)
                 {
                     Singers.Add(s);
+                    if (!s.IsMusic && !string.IsNullOrWhiteSpace(s.Name))
+                    {
+                        handoffSingers.Add((s.Name, false));
+                        if (!string.IsNullOrWhiteSpace(s.DuetPartnerName) && !string.Equals(s.DuetPartnerName, "None", StringComparison.OrdinalIgnoreCase))
+                        {
+                            handoffSingers.Add((s.DuetPartnerName, false));
+                        }
+                    }
                 }
             }
 
@@ -4294,8 +4380,20 @@ namespace KSRotation.ViewModels
                 if (payload.PerformanceHistory != null)
                 {
                     _performanceHistory.AddRange(payload.PerformanceHistory);
+                    foreach (var p in payload.PerformanceHistory)
+                    {
+                        if (!p.IsMusic && !string.IsNullOrWhiteSpace(p.SingerName))
+                        {
+                            handoffSingers.Add((p.SingerName, false));
+                            if (!string.IsNullOrWhiteSpace(p.DuetPartnerName) && !string.Equals(p.DuetPartnerName, "None", StringComparison.OrdinalIgnoreCase))
+                            {
+                                handoffSingers.Add((p.DuetPartnerName, false));
+                            }
+                        }
+                    }
                 }
             }
+            SyncKnownSingersFromEntries(handoffSingers);
 
             // 4. Incoming Requests
             IncomingRequests.Clear();
@@ -4703,7 +4801,6 @@ namespace KSRotation.ViewModels
                     Song = song,
                     Artist = artist,
                 });
-                AddKnownSinger(name);
             }
 
             // Guarantees someone holds the "1st singer" (IsRotationStart) badge - defaults to

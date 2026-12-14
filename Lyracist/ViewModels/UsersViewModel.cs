@@ -607,6 +607,8 @@ namespace Lyracist.ViewModels
                 return;
             }
 
+            SingerHistoryService.RestoreSinger(finalName);
+
             bool isDistinctSingle = NameFormatting.GetMeaningfulWordCount(finalName) < 2;
             if (isDistinctSingle)
             {
@@ -688,6 +690,7 @@ namespace Lyracist.ViewModels
                     LyracistDbContext.EnsureAndSyncDedicatedSingersDatabase(mainDbIsAuthoritativeForProfiles: true);
                 }
 
+                SingerHistoryService.MarkSingerRemoved(singerName);
                 AllSingers.Remove(SelectedSinger);
                 ApplyFilter();
                 SelectedSinger = FilteredSingers.FirstOrDefault();
