@@ -1,4 +1,4 @@
-<!-- Edited on Nov 27, 2026 @ 13:04:15 -> Add Undo Finish / False Start button to Remote DJ Board -->
+<!-- Edited on Dec 14, 2026 @ 12:30:00 -> Time out stalled requests, report rejected actions, serialize DJ actions and prevent stale 3s polling races, guard Move Up/Down boundaries, and add Move to Top & Linked badges -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -868,8 +868,8 @@
                             <button id="scaryoke-spin-toolbar-btn" class="btn-primary" style="background: linear-gradient(135deg, #FF7518, #EA580C); font-weight: bold; font-size: 0.8rem; padding: 4px 12px; display: none;" onclick="triggerScaryokeSpin()">🎲 Spin Wheel</button>
                             <button id="last-round-btn" class="btn-last-round" style="font-size: 0.8rem; padding: 4px 10px;" onclick="sendAction('toggle-last-round')">Last Round</button>
                             <button class="btn-outline" style="font-size: 0.8rem; padding: 4px 8px; border-color: #F59E0B; color: #F59E0B;" onclick="sendAction('undo-finish')" title="False Start / Undo Last Completed Turn">↩ Undo Finish</button>
-                            <button class="btn-outline" style="font-size: 0.8rem; padding: 4px 8px;" onclick="sendAction('previous-singer')">◀ Previous</button>
-                            <button class="btn-primary" style="font-size: 0.8rem; padding: 4px 8px;" onclick="sendAction('next-singer')">Next Singer ▶</button>
+                            <button class="btn-outline" style="font-size: 0.8rem; padding: 4px 8px;" onclick="sendAction('previous-singer')" title="Step back to previous singer in rotation order (without marking done)">◀ Previous</button>
+                            <button class="btn-primary" style="font-size: 0.8rem; padding: 4px 8px;" onclick="sendAction('next-singer')" title="Step forward to next singer in rotation order (without marking round complete)">Step Next ▶</button>
                         </div>
                     </div>
                     <div id="last-round-banner" class="last-round-banner" style="display: none;">
@@ -1120,7 +1120,52 @@
                 let roundEstimationClockTimer = null;
                 let cachedRotation = [];
                 let cachedIsLastRound = false;
+                let cachedFloatCurrentToTop = true;
                 let cachedDefaultSongLengthMinutes = 4.75;
+                // Monotonic generation counter + serialized action queue: prevents an older 3-second
+                // background poll response from overwriting the DOM after a DJ button tap has already
+                // mutated the server state, and ensures rapid consecutive taps (e.g. Move Up/Down,
+                // Mark Done, Step Next) execute in strict order without racing each other.
+                let dataMutationSeq = 0;
+                let inFlightActionCount = 0;
+                let actionQueuePromise = Promise.resolve();
+
+                // A stalled request would otherwise hold up every queued action and all background polls.
+                const REQUEST_TIMEOUT_MS = 10000;
+
+                async function fetchWithTimeout(url, options = {}) {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+                    try {
+                        const response = await fetch(url, { ...options, signal: controller.signal });
+                        // Read the body under the same timeout, since it can stall after the headers arrive.
+                        const body = await response.text();
+                        return { ok: response.ok, status: response.status, json: async () => JSON.parse(body) };
+                    } finally {
+                        clearTimeout(timer);
+                    }
+                }
+
+                async function showActionError(response) {
+                    let message = "The action was not applied.";
+                    try {
+                        const data = await response.json();
+                        if (data.error) message = data.error;
+                    } catch (err) { /* non-JSON error body */ }
+                    alert(message);
+                }
+
+                function showConnectionError() {
+                    alert("No response from the host. The action may not have been applied - check the list before trying again.");
+                }
+
+                function setSyncBadge(text, bgColor, textColor) {
+                    const badge = document.getElementById("rotation-status-badge");
+                    if (!badge) return;
+                    badge.textContent = text;
+                    badge.style.backgroundColor = bgColor;
+                    badge.style.color = textColor;
+                }
                 // Auto-check PIN in query string or sessionStorage on page load
                 window.addEventListener('load', () => {
                     updateThemeToggleLabel();
@@ -1221,40 +1266,45 @@
                     }
                 }
 
-                async function loadData() {
+                async function loadData(isFromAction = false) {
+                    // Skip routine interval polls while a DJ mutation POST is actively in flight;
+                    // the action queue triggers a fresh authoritative loadData(true) right after.
+                    if (!isFromAction && inFlightActionCount > 0) {
+                        return;
+                    }
+
+                    const fetchSeq = dataMutationSeq;
                     const pin = sessionStorage.getItem("dj_pin");
                     const headers = { 'X-DJ-PIN': pin };
                     const querySuffix = `?pin=${encodeURIComponent(pin)}`;
 
                     try {
-                        // Fetch Rotation Queue
-                        const rotResponse = await fetch(`/api/rotation${querySuffix}`, { headers });
-                        if (rotResponse.status === 401) {
+                        // Fetch Venue / Last Round / Float Info first so renderQueue has accurate cachedFloatCurrentToTop
+                        const [rotResponse, reqResponse, eventsResponse, infoResponse] = await Promise.all([
+                            fetchWithTimeout(`/api/rotation${querySuffix}`, { headers, cache: 'no-store' }),
+                            fetchWithTimeout(`/api/requests${querySuffix}`, { headers, cache: 'no-store' }),
+                            fetchWithTimeout(`/api/special-events${querySuffix}`, { headers, cache: 'no-store' }),
+                            fetchWithTimeout(`/api/info${querySuffix}`, { headers, cache: 'no-store' })
+                        ]);
+
+                        if (rotResponse.status === 401 || reqResponse.status === 401) {
                             logout();
                             alert("Unauthorized PIN. Please log in again.");
                             return;
                         }
-                        const rotation = await rotResponse.json();
-                        cachedRotation = rotation || [];
-                        renderQueue(rotation);
 
-                        // Fetch Incoming Requests
-                        const reqResponse = await fetch(`/api/requests${querySuffix}`, { headers });
-                        const requests = await reqResponse.json();
-                        renderRequests(requests);
-
-                        // Fetch Special Events
-                        const eventsResponse = await fetch(`/api/special-events${querySuffix}`, { headers });
-                        if (eventsResponse.ok) {
-                            const data = await eventsResponse.json();
-                            renderSpecialEvents(data.specialEvents, data.activeSpecialEvent);
+                        // Discard stale responses if another DJ action began while these GETs were in flight
+                        if (fetchSeq !== dataMutationSeq) {
+                            return;
                         }
 
-                        // Fetch Venue / Last Round Info
-                        const infoResponse = await fetch(`/api/info${querySuffix}`, { headers });
                         if (infoResponse.ok) {
                             const info = await infoResponse.json();
+                            if (fetchSeq !== dataMutationSeq) return;
                             cachedIsLastRound = !!info.isLastRound;
+                            if (info.floatCurrentSingerToTop !== undefined) {
+                                cachedFloatCurrentToTop = !!info.floatCurrentSingerToTop;
+                            }
                             if (info.defaultSongLengthMinutes && info.defaultSongLengthMinutes > 0) {
                                 cachedDefaultSongLengthMinutes = info.defaultSongLengthMinutes;
                             }
@@ -1265,10 +1315,34 @@
                                 emojiSelect.value = info.emojiReactionTheme || "PatronChoice";
                             }
                         }
+
+                        if (rotResponse.ok) {
+                            const rotation = await rotResponse.json();
+                            if (fetchSeq !== dataMutationSeq) return;
+                            cachedRotation = rotation || [];
+                            renderQueue(cachedRotation);
+                        }
+
+                        if (reqResponse.ok) {
+                            const requests = await reqResponse.json();
+                            if (fetchSeq !== dataMutationSeq) return;
+                            renderRequests(requests);
+                        }
+
+                        if (eventsResponse.ok) {
+                            const data = await eventsResponse.json();
+                            if (fetchSeq !== dataMutationSeq) return;
+                            renderSpecialEvents(data.specialEvents, data.activeSpecialEvent);
+                        }
+
                         updateRoundEstimation();
+                        if (inFlightActionCount === 0) {
+                            setSyncBadge("Live", "rgba(16, 185, 129, 0.2)", "#10B981");
+                        }
 
                     } catch (err) {
                         console.error("Connection error loading DJ data", err);
+                        setSyncBadge("Offline", "rgba(239, 68, 68, 0.2)", "#EF4444");
                     }
                 }
 
@@ -1764,6 +1838,17 @@
                         }
                     });
 
+                    // Determine partition boundaries and pinned-top current singer state once per render
+                    const firstInactiveIdx = singers.findIndex(item => item.isInactive);
+                    const activeEndIdx = firstInactiveIdx === -1 ? singers.length - 1 : firstInactiveIdx - 1;
+                    const topIsPinnedCurrent = cachedFloatCurrentToTop
+                        && singers.length > 0
+                        && singers[0].isCurrent
+                        && !singers[0].isInactive
+                        && !singers[0].isPaused
+                        && !singers[0].isSkipped;
+                    const minActiveMoveIdx = topIsPinnedCurrent ? 1 : 0;
+
                     // Process each singer in order
                     singers.forEach((s, index) => {
                         const cardId = `card-${s.id}`;
@@ -1775,6 +1860,9 @@
                         if (s.isRotationStart) {
                             cardClass += ' rotation-start';
                             badges += '<span class="badge rotation-start" title="Rotation Anchor (marks where a round begins)">⚓ ANCHOR</span>';
+                        }
+                        if (s.isLinked && s.linkedPartnerName) {
+                            badges += `<span class="badge" style="background-color: #1E3A5F; color: #38BDF8; border: 1px solid #0EA5E9; margin-left: 4px;" title="Linked with ${escapeHtml(s.linkedPartnerName)} - stays adjacent in rotation">🔗 ${escapeHtml(s.linkedPartnerName)}</span>`;
                         }
                         if (s.isCurrent) {
                             cardClass += ' current';
@@ -1861,7 +1949,20 @@
                         const setStyle = (s.isInactive || s.isPaused) ? 'style="opacity:0.4; cursor:not-allowed;"' : '';
 
                         const setStartClicked = (s.isInactive || s.isPaused) ? '' : `onclick="sendAction('set-rotation-start', '${s.id}')"`;
-                        const startTitle = s.isRotationStart ? "Rotation Anchor (marks where a round begins)" : "Set as Rotation Anchor";
+                        const startTitle = s.isRotationStart ? "Clear Rotation Anchor (reassigns to next active singer)" : "Set as Rotation Anchor (marks where a round begins)";
+
+                        const canMoveUp = s.isInactive
+                            ? (firstInactiveIdx !== -1 && index > firstInactiveIdx)
+                            : (index > minActiveMoveIdx && !(topIsPinnedCurrent && index === 0));
+                        const canMoveDown = s.isInactive
+                            ? (index < singers.length - 1)
+                            : (index < activeEndIdx && !(topIsPinnedCurrent && index === 0));
+                        const canMoveTop = !s.isInactive && !(topIsPinnedCurrent && index <= 1);
+
+                        const moveUpAttr = canMoveUp ? `onclick="sendAction('move-up', '${s.id}')"` : 'disabled style="opacity:0.35; cursor:not-allowed;"';
+                        const moveDownAttr = canMoveDown ? `onclick="sendAction('move-down', '${s.id}')"` : 'disabled style="opacity:0.35; cursor:not-allowed;"';
+                        const moveTopHtml = s.isInactive ? '' : `<button class="btn-circle" title="Move to Top of Queue (Next Up)" ${canMoveTop ? `onclick="sendAction('move-to-top', '${s.id}')"` : 'disabled style="opacity:0.35; cursor:not-allowed;"'}>⤒</button>`;
+                        const finishAttr = s.isInactive ? 'disabled style="opacity:0.35; cursor:not-allowed;"' : `onclick="sendAction('finish-song', '${s.id}')"`;
 
                         const deleteHtml = s.isInactive
                             ? `<button class="btn-text resume" title="Restore" onclick="sendAction('restore', '${s.id}')">↺ Restore</button>`
@@ -1895,12 +1996,13 @@
                                                 ${roundsHtml}
                                             </div>
                                             <div class="actions-container">
-                                                <button class="btn-circle blue" title="Mark Done" onclick="sendAction('finish-song', '${s.id}')">✓</button>
+                                                <button class="btn-circle blue" title="Mark Done" ${finishAttr}>✓</button>
                                                 ${buzzBtnHtml}
                                                 <button class="btn-circle red" title="${startTitle}" ${setStartClicked} ${setStyle}>⚓</button>
                                                 <button class="btn-circle green" title="Set Current" ${setClicked} ${setStyle}>🎙</button>
-                                                <button class="btn-circle" title="Move Up" onclick="sendAction('move-up', '${s.id}')">▲</button>
-                                                <button class="btn-circle" title="Move Down" onclick="sendAction('move-down', '${s.id}')">▼</button>
+                                                <button class="btn-circle" title="Move Up" ${moveUpAttr}>▲</button>
+                                                <button class="btn-circle" title="Move Down" ${moveDownAttr}>▼</button>
+                                                ${moveTopHtml}
                                                 ${scaryokeBtnHtml}
                                                 ${specialHtml}
                                                 ${skipHtml}
@@ -1995,47 +2097,77 @@
                     listDiv.innerHTML = html;
                 }
 
-                async function sendAction(actionName, targetId, extraData = "") {
-                    const pin = sessionStorage.getItem("dj_pin");
-                    try {
-                        const response = await fetch(`/api/dj/action?pin=${encodeURIComponent(pin)}`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-DJ-PIN': pin
-                            },
-                            body: JSON.stringify({ action: actionName, targetId, extraData: String(extraData) })
-                        });
+                function enqueueDjMutation(requestFn) {
+                    dataMutationSeq++;
+                    inFlightActionCount++;
+                    setSyncBadge("Updating...", "rgba(245, 158, 11, 0.2)", "#F59E0B");
 
-                        if (response.ok) {
-                            loadData();
-                        } else if (response.status === 401) {
-                            logout();
-                            alert("Session expired or invalid PIN.");
+                    const run = actionQueuePromise.then(async () => {
+                        try {
+                            await requestFn();
+                        } finally {
+                            inFlightActionCount = Math.max(0, inFlightActionCount - 1);
+                            if (inFlightActionCount === 0) {
+                                await loadData(true);
+                            }
                         }
-                    } catch (err) {
-                        console.error("Action error", err);
-                    }
+                    });
+
+                    // Ensure a rejected request never stalls subsequent queued actions
+                    actionQueuePromise = run.catch(() => {});
+                    return run;
                 }
 
-                async function sendRequestAction(action, requestId) {
-                    const pin = sessionStorage.getItem("dj_pin");
-                    try {
-                        const response = await fetch(`/api/dj/action?pin=${encodeURIComponent(pin)}`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-DJ-PIN': pin
-                            },
-                            body: JSON.stringify({ action, targetId: requestId })
-                        });
+                function sendAction(actionName, targetId, extraData = "") {
+                    return enqueueDjMutation(async () => {
+                        const pin = sessionStorage.getItem("dj_pin");
+                        try {
+                            const response = await fetchWithTimeout(`/api/dj/action?pin=${encodeURIComponent(pin)}`, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-DJ-PIN': pin
+                                },
+                                body: JSON.stringify({ action: actionName, targetId, extraData: String(extraData) })
+                            });
 
-                        if (response.ok) {
-                            loadData();
+                            if (response.status === 401) {
+                                logout();
+                                alert("Session expired or invalid PIN.");
+                            } else if (!response.ok) {
+                                await showActionError(response);
+                            }
+                        } catch (err) {
+                            console.error("Action error", err);
+                            showConnectionError();
                         }
-                    } catch (err) {
-                        console.error("Request action error", err);
-                    }
+                    });
+                }
+
+                function sendRequestAction(action, requestId) {
+                    return enqueueDjMutation(async () => {
+                        const pin = sessionStorage.getItem("dj_pin");
+                        try {
+                            const response = await fetchWithTimeout(`/api/dj/action?pin=${encodeURIComponent(pin)}`, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-DJ-PIN': pin
+                                },
+                                body: JSON.stringify({ action, targetId: requestId })
+                            });
+
+                            if (response.status === 401) {
+                                logout();
+                                alert("Session expired or invalid PIN.");
+                            } else if (!response.ok) {
+                                await showActionError(response);
+                            }
+                        } catch (err) {
+                            console.error("Request action error", err);
+                            showConnectionError();
+                        }
+                    });
                 }
 
                 function toggleRound(singerId, round, isCompleted) {
@@ -2177,36 +2309,41 @@
                     const scaryokeCat = document.getElementById("add-scaryoke") ? document.getElementById("add-scaryoke").value.trim() : "";
                     const isSpecial = document.getElementById("add-special") ? document.getElementById("add-special").checked : false;
 
-                    const pin = sessionStorage.getItem("dj_pin");
-                    try {
-                        const response = await fetch(`/api/dj/action?pin=${encodeURIComponent(pin)}`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-DJ-PIN': pin
-                            },
-                            body: JSON.stringify({
-                                action: 'add-singer',
-                                name,
-                                duetPartner,
-                                song,
-                                artist,
-                                isSpecial,
-                                extraData: scaryokeCat
-                            })
-                        });
+                    return enqueueDjMutation(async () => {
+                        const pin = sessionStorage.getItem("dj_pin");
+                        try {
+                            const response = await fetchWithTimeout(`/api/dj/action?pin=${encodeURIComponent(pin)}`, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-DJ-PIN': pin
+                                },
+                                body: JSON.stringify({
+                                    action: 'add-singer',
+                                    name,
+                                    duetPartner,
+                                    song,
+                                    artist,
+                                    isSpecial,
+                                    extraData: scaryokeCat
+                                })
+                            });
 
-                        if (response.ok) {
-                            document.getElementById("add-singer-form").reset();
-                            closeAddPerformerModal();
-                            loadData();
-                        } else {
-                            const data = await response.json();
-                            alert(data.error || "Failed to add performer.");
+                            if (response.ok) {
+                                document.getElementById("add-singer-form").reset();
+                                closeAddPerformerModal();
+                            } else if (response.status === 401) {
+                                logout();
+                                alert("Session expired or invalid PIN.");
+                            } else {
+                                const data = await response.json();
+                                alert(data.error || "Failed to add performer.");
+                            }
+                        } catch (err) {
+                            console.error("Add performer error", err);
+                            showConnectionError();
                         }
-                    } catch (err) {
-                        console.error("Add performer error", err);
-                    }
+                    });
                 }
 
                 function escapeHtml(text) {

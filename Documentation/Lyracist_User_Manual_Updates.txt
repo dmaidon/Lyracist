@@ -1,4 +1,20 @@
-// Edited on Dec 11, 2026 @ 08:26:00 -> Document DealOrNoDeal two-step Final Two case reveal (contestant's choice first, then leftover case button)
+// Edited on Dec 14, 2026 @ 12:39:00 -> Document Remote DJ Tablet (dj.html) rotation order safeguards, cyclic Step Next/Previous, and FloatCurrentSingerToTop move guards
+KSRotation, KSRotation.Maui & Lyracist: Remote DJ Tablet ('dj.html') Rotation Order Controls, Cyclic Step Next / Previous & Float-to-Top Safeguards - (December 2026)
+
+Section: Singer Rotation Management & Remote DJ Web Portal ('dj.html')
+
+0. Remote DJ Tablet ('dj.html') Rotation Order Controls & Safeguards:
+   - Completing a Turn ('✓' Mark Done) vs. Stepping Around the Ring ('Step Next ▶' / '◀ Previous'):
+     * Tap '✓' (Mark Done) on the current singer's card when their song finishes to check off their next round ('R1'-'R10'), clear one-time duet/Scaryoke flags, and advance the rotation to the next performer.
+     * Tap 'Step Next ▶' or '◀ Previous' in the top toolbar to step forward or backward around the active rotation ring without recording a completed round. When 'Float Current Singer to Top' is enabled, stepping forward rotates the skipped/passed singer cleanly to the bottom of the active queue (and '◀ Previous' reverses it cleanly) so the rotation order never scrambles or ping-pongs at the top.
+   - Top-Slot Move Protection ('Float Current Singer to Top'):
+     * While 'Float Current Singer to Top' is enabled and an active performer is singing at the top of the list, '▲' (Move Up) and '▼' (Move Down) protect the pinned Current Singer at position #1 so waiting singers cannot accidentally be pushed above the active stage performer.
+     * Each tablet singer card also includes a '⤒' (Move to Top / Next Up) button to jump a waiting singer directly into the On-Deck slot right behind the current performer, plus '🔗 [Partner]' badges showing linked singers.
+   - Independent Round Anchor ('⚓'):
+     * Clicking or tapping '⚓' toggles which singer marks the start of a round without changing who is currently singing or reordering the queue.
+   - Serialized Tablet Action Queue:
+     * Rapid button taps on 'dj.html' (such as tapping '▲' or '▼' multiple times) are queued and executed in strict order while pausing background 3-second refreshes until all taps finish, preventing tablet list jumps on venue Wi-Fi.
+
 Lyracist, KSRotation, KSRotation.Maui & LyracistDbEditor: Custom Karaoke Track Studio, 1-Click False Start & Undo Finish, Fuzzy / Abbreviation / Crate Search, Indie Originals Upload, Promo Print Utilities & Database Editor Pro Upgrades - (November 2026)
 
 Section: Live Show Controls, Search, Patron Portal, Print/Promo Utilities & Library Management

@@ -1,4 +1,4 @@
-// Edited on Nov 2, 2026 @ 10:30:00 -> Delegate OnDeleteSingerClicked to MainViewModel.ToggleSingerInactiveCommand
+// Edited on Dec 14, 2026 @ 12:26:00 -> Delegate OnToggleSingerPausedClicked to MainViewModel.TogglePauseSingerCommand
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -890,28 +890,7 @@ public partial class MainPage : ContentPage
         if (sender is Button button && button.CommandParameter is KSRotation.Models.SingerEntry entry)
         {
             var vm = (KSRotation.ViewModels.MainViewModel)BindingContext;
-
-            if (entry.IsInactive) return;
-
-            bool pausing = !entry.IsPaused && entry.IsCurrent;
-            KSRotation.Models.SingerEntry? nextCurrent = pausing ? RotationHelpers.FindNextEligibleSinger(vm.Singers, entry) : null;
-
-            // Toggle the paused flag (retains spot in rotation)
-            entry.IsPaused = !entry.IsPaused;
-
-            if (entry.IsPaused && entry.IsCurrent)
-            {
-                entry.IsCurrent = false;
-            }
-
-            if (pausing && nextCurrent != null)
-            {
-                nextCurrent.IsCurrent = true;
-                nextCurrent.IsNext = false;
-            }
-
-            // Recalculate next singer based on new active/paused states
-            Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(vm.Singers);
+            vm.TogglePauseSingerCommand.Execute(entry);
         }
     }
 

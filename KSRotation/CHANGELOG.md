@@ -1,6 +1,17 @@
-<!-- Edited on Nov 9, 2026 @ 09:22:15 -> Document Crowd Emoji Reactions (7 Performer Vibe Sets & DJ Show Theme Override) in KSRotation CHANGELOG -->
+<!-- Edited on Dec 14, 2026 @ 12:38:00 -> Document Remote DJ Board (dj.html) rotation order fixes, cyclic Step Next/Previous, and FloatCurrentSingerToTop move guards -->
 
 # Changelog
+
+## 2026-12-14
+
+- **Remote DJ Board (`dj.html`)**: Requests time out after 10 seconds so one stalled call cannot freeze the board, and rejected or unanswered actions now show a message.
+
+- **Remote DJ Tablet (`dj.html`) Rotation Order Integrity Fixes, Cyclic Step Next/Previous & Action Queue Serialization (`Resources/dj.html`, `ViewModels/MainViewModel.Requests.cs`, `ViewModels/MainViewModel.cs`, `Shared/RotationHelpers.cs`, `KSRotation.Maui/MainPage.xaml.cs`, `Models/RotationItemDto.cs`, `Models/VenueInfoResponseDto.cs`)**:
+  - **Cyclic `StepNextSinger` / `StepPreviousSinger` (Fixes Top-Two Ping-Ponging)**: Fixed `next-singer` (`Step Next ▶`) and `previous-singer` (`◀ Previous`) on `dj.html` scrambling queue order when `FloatCurrentSingerToTop` is enabled. Stepping forward now rotates the active prefix cleanly to the bottom of the active partition (preserving the entire rotation's cyclic ring order without recording a completed round), and stepping backward reverses the rotation cleanly instead of pulling the bottom singer out of sequence.
+  - **Canonical `MainViewModel` Dispatch for Remote DJ Actions**: Routed `set-current` (`🎙`), `set-rotation-start` (`⚓`), `toggle-inactive` / `toggle-pause` (`Pause`/`Resume`), `delete` (`🗑`), and `restore` (`↺`) in `ExecuteDjActionOnUi` (and `OnToggleSingerPausedClicked` in `KSRotation.Maui`) through unified `MainViewModel` commands so `FloatCurrentSingerToTop`, `_isFinishingSong` reentrancy guards, `EnsureRotationStartFlag` (reassigning the round anchor if a paused singer held it), `EnforceLinkedAdjacency`, wait-time recalculations, and TV/billboard display updates always stay in sync.
+  - **Anchor Toggle Preserves Current Singer**: Toggling the `⚓ Anchor` (`SetRotationStartSinger`) now strictly sets or clears the round-start anchor without hijacking `IsCurrent` or floating the newly anchored singer over the active performer.
+  - **`FloatCurrentSingerToTop` Boundary Guards on `MoveSingerUp` / `MoveSingerDown`**: Protected index `0` in `RotationHelpers.MoveSingerUp` and `MoveSingerDown` when `FloatCurrentSingerToTop` is enabled so row `▲` / `▼` buttons cannot push a waiting singer above the active Current Singer at index `0` or push the active Current Singer down into the queue, and added `⤒` (Move to Top / Next Up) and `🔗` Linked Partner badges to `dj.html` singer cards.
+  - **Serialized Tablet Action Queue & Stale-Poll Race Protection (`dj.html`)**: Added `enqueueDjMutation` and a monotonic `dataMutationSeq` guard in `dj.html` so overlapping 3-second `/api/rotation` background polls cannot overwrite the tablet DOM mid-tap and rapid consecutive taps execute strictly in order.
 
 ## 2026-11-09
 

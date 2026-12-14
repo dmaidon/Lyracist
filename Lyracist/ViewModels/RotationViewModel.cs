@@ -1,4 +1,4 @@
-// Edited on Nov 28, 2026 @ 10:00:00 -> Open RequestSlipsWindow XAML dialog from PrintRequestSlipsCommand
+// Edited on Dec 14, 2026 @ 14:00:00 -> Make TogglePauseSinger match KSRotation and never promote paused singers when removing the current one
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -833,24 +833,8 @@ public partial class RotationViewModel : BaseViewModel
 
             if (wasCurrent)
             {
-                // 1. Try the singer already flagged as Next (manual next-singer override)
-                nextCurrent = Rotation.FirstOrDefault(s => s != removed && s.IsNext && !s.IsInactive && (!IsLastRound || !s.HasSungInLastRound));
-
-                if (nextCurrent == null)
-                {
-                    // 2. Fall back to standard index-based rotation
-                    int currentIndex = Rotation.IndexOf(removed);
-                    int count = Rotation.Count;
-                    for (int i = 1; i < count; i++)
-                    {
-                        var candidate = Rotation[(currentIndex + i) % count];
-                        if (candidate != removed && !candidate.IsInactive && (!IsLastRound || !candidate.HasSungInLastRound))
-                        {
-                            nextCurrent = candidate;
-                            break;
-                        }
-                    }
-                }
+                // Honors a manual Next override and never picks (and thereby un-pauses) a paused singer.
+                nextCurrent = Lyracist.Shared.RotationHelpers.FindNextEligibleSinger(Rotation, removed, isLastRound: IsLastRound);
             }
 
             if (removed.IsRotationStart)
@@ -934,11 +918,17 @@ public partial class RotationViewModel : BaseViewModel
         bool moved = false;
         RunRotationOrderChange(() =>
         {
-            moved = Lyracist.Shared.RotationHelpers.MoveSingerUp(Rotation, singer);
+            moved = Lyracist.Shared.RotationHelpers.MoveSingerUp(Rotation, singer, FloatCurrentSingerToTop);
+            if (moved)
+            {
+                Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
+            }
         });
 
         if (moved)
         {
+            RefreshLinkedPartnerNames();
+            Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
             SelectedSinger = singer;
             RotationStateChanged?.Invoke();
             _display.UpdateRotation([.. Rotation]);
@@ -955,11 +945,17 @@ public partial class RotationViewModel : BaseViewModel
         bool moved = false;
         RunRotationOrderChange(() =>
         {
-            moved = Lyracist.Shared.RotationHelpers.MoveSingerDown(Rotation, singer);
+            moved = Lyracist.Shared.RotationHelpers.MoveSingerDown(Rotation, singer, FloatCurrentSingerToTop);
+            if (moved)
+            {
+                Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
+            }
         });
 
         if (moved)
         {
+            RefreshLinkedPartnerNames();
+            Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
             SelectedSinger = singer;
             RotationStateChanged?.Invoke();
             _display.UpdateRotation([.. Rotation]);
@@ -1144,14 +1140,10 @@ public partial class RotationViewModel : BaseViewModel
         if (singer == null)
             return;
 
-        bool wasRotationStart = singer.IsRotationStart;
         RunRotationOrderChange(() =>
         {
             Lyracist.Shared.RotationHelpers.ToggleRotationStartSinger(Rotation, singer);
-            if (!wasRotationStart && FloatCurrentSingerToTop)
-            {
-                Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, singer, floatCurrentToTop: true, isLastRound: IsLastRound);
-            }
+            Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
         });
 
         RotationStateChanged?.Invoke();
@@ -1677,8 +1669,53 @@ public partial class RotationViewModel : BaseViewModel
     [RelayCommand]
     private async Task TogglePauseSinger(Singer singer)
     {
-        if (singer == null) return;
-        singer.IsPaused = !singer.IsPaused;
+        if (singer == null || singer.IsInactive) return;
+
+        bool pausing = !singer.IsPaused;
+        bool wasCurrent = pausing && singer.IsCurrent;
+
+        RunRotationOrderChange(() =>
+        {
+            if (pausing && singer.IsRotationStart)
+            {
+                Lyracist.Shared.RotationHelpers.HandleSingerRetiredOrRemoved(Rotation, singer);
+            }
+
+            Singer? nextCurrent = wasCurrent ? Lyracist.Shared.RotationHelpers.FindNextEligibleSinger(Rotation, singer, isLastRound: IsLastRound) : null;
+
+            singer.IsPaused = pausing;
+
+            if (wasCurrent)
+            {
+                singer.IsCurrent = false;
+
+                // Promote before moving: Move fires CollectionChanged, which KaraokeViewModel resyncs off of.
+                if (nextCurrent != null)
+                {
+                    Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, nextCurrent, FloatCurrentSingerToTop, isLastRound: IsLastRound);
+                }
+
+                // Send the paused former-current singer to the end of the active rotation.
+                if (FloatCurrentSingerToTop)
+                {
+                    int oldIndex = Rotation.IndexOf(singer);
+                    if (oldIndex >= 0 && oldIndex < Rotation.Count - 1)
+                    {
+                        Rotation.Move(oldIndex, Rotation.Count - 1);
+                    }
+                }
+            }
+            else if (!pausing && !singer.IsSkipped && (!IsLastRound || !singer.HasSungInLastRound)
+                     && Lyracist.Shared.RotationHelpers.GetCurrentSinger(Rotation) == null)
+            {
+                Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, singer, FloatCurrentSingerToTop, isLastRound: IsLastRound);
+            }
+
+            Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
+            Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
+        });
+
+        RefreshLinkedPartnerNames();
 
         // If they are currently singing and we paused them, pause the music
         if (singer.IsPaused && string.Equals(singer.Name, _mediaEngine.ActiveSingerName, StringComparison.OrdinalIgnoreCase))
@@ -1750,24 +1787,8 @@ public partial class RotationViewModel : BaseViewModel
 
             if (wasCurrent)
             {
-                // 1. Try the singer already flagged as Next (manual next-singer override)
-                nextCurrent = Rotation.FirstOrDefault(s => s != singer && s.IsNext && !s.IsInactive && (!IsLastRound || !s.HasSungInLastRound));
-
-                if (nextCurrent == null)
-                {
-                    // 2. Fall back to standard index-based rotation
-                    int currentIndex = Rotation.IndexOf(singer);
-                    int count = Rotation.Count;
-                    for (int i = 1; i < count; i++)
-                    {
-                        var candidate = Rotation[(currentIndex + i) % count];
-                        if (candidate != singer && !candidate.IsInactive && (!IsLastRound || !candidate.HasSungInLastRound))
-                        {
-                            nextCurrent = candidate;
-                            break;
-                        }
-                    }
-                }
+                // Honors a manual Next override and never picks (and thereby un-pauses) a paused singer.
+                nextCurrent = Lyracist.Shared.RotationHelpers.FindNextEligibleSinger(Rotation, singer, isLastRound: IsLastRound);
             }
 
             if (singer.IsRotationStart)

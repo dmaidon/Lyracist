@@ -1,9 +1,23 @@
-<!-- Edited on Dec 11, 2026 @ 08:52:00 -> Document DealOrNoDeal two-step Final Two reveal and Dec 10 suite-wide NuGet package updates -->
-Last Edit: Dec 11, 2026 - **Deal or No Deal — Host Edition (`DealOrNoDeal`, `DealOrNoDeal.Tests`) & Suite NuGet Maintenance**: **Two-Step Final Two Case Reveal (Opens Only Contestant's Chosen Case First on Keep/Swap, Keeps Leftover Case Sealed & Spoiler-Free, Then Displays `'💼 Open Last Remaining Case'` Button After Contestant's Case Reveal Completes) + Consolidated `net10.0`-Compatible NuGet Package Updates Across Solution**.
+<!-- Edited on Dec 14, 2026 @ 12:38:30 -> Document KSRotation & Lyracist Remote DJ Board (dj.html) rotation order fixes, cyclic StepNext/Previous, and FloatCurrentSingerToTop move guards -->
+Last Edit: Dec 14, 2026 - **KSRotation, KSRotation.Maui & Lyracist (`Shared/RotationHelpers.cs`, `KSRotation`, `KSRotation.Maui`, `Lyracist`)**: **Remote DJ Tablet (`dj.html`) Rotation Order Integrity Fixes — Cyclic `Step Next ▶` / `◀ Previous` Queue Stepping (Eliminating Float-Mode Top-Two Ping-Ponging), Unified ViewModel Dispatch for `Set Current`, `Pause`, `Anchor`, `Delete` & `Restore`, `FloatCurrentSingerToTop` Index-0 Boundary Protection on `Move Up` / `Move Down`, Anchor Toggle Without Hijacking Current Singer, and Serialized `dj.html` Action Queue + Stale-Poll Race Protection**.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-14
+
+### Fixed
+
+- **Lyracist pause and removal of the current singer**: Pause now moves the round anchor, promotes the next eligible singer and (with Float Current Singer on) sends the paused singer to the end, matching KSRotation. Removing or deactivating the current singer no longer picks and un-pauses a paused singer.
+- **Remote DJ Board (`dj.html`)**: Requests time out after 10 seconds so one stalled call cannot freeze the board, and rejected or unanswered actions now show a message.
+
+- **Remote DJ Tablet (`dj.html`) Rotation Order Integrity, Cyclic Stepping & `FloatCurrentSingerToTop` Move Guards (`Shared/RotationHelpers.cs`, `KSRotation/ViewModels/MainViewModel.cs`, `KSRotation/ViewModels/MainViewModel.Requests.cs`, `KSRotation/Resources/dj.html`, `KSRotation.Maui/MainPage.xaml.cs`, `Lyracist/ViewModels/RotationViewModel.cs`, `KSRotation.Tests`, `Lyracist.Tests`)**:
+  - **Cyclic `StepNextSinger` & `StepPreviousSinger` Helpers (`Step Next ▶` / `◀ Previous` on `dj.html`)**: Fixed `next-singer` and `previous-singer` calling `SetCurrentSinger(..., floatCurrentToTop: true)`, which pulled the 2nd singer in front of the displaced current singer and caused the top two singers to ping-pong back and forth (`[A, B, C, D]` ↔ `[B, A, C, D]`) or pulled the bottom singer out of sequence. Stepping forward in float mode now rotates the active prefix cleanly to the bottom of the active partition so the entire queue advances around its ring order without marking a round complete, and stepping backward reverses cleanly.
+  - **Canonical `MainViewModel` Action Dispatch for `dj.html` & `KSRotation.Maui`**: Routed `set-current` (`🎙`), `set-rotation-start` (`⚓`), `toggle-inactive` / `toggle-pause` (`Pause`/`Resume`), `delete` (`🗑`), and `restore` (`↺`) through `MainViewModel` commands (`SetCurrentSinger`, `SetRotationStartSinger`, `TogglePauseSinger`, `ToggleSingerInactive`) so `FloatCurrentSingerToTop`, `_isFinishingSong` reentrancy suppression, synchronous `EnforceLinkedAdjacency`, `EnsureRotationStartFlag` (reassigning the round anchor when a current/anchor singer is paused), wait-time recalculations, and TV/billboard display updates execute identically to the desktop console.
+  - **Anchor Toggle Preserves Current Singer (`KSRotation` & `Lyracist`)**: Toggling the `⚓ Anchor` (`SetRotationStartSinger`) in both `KSRotation` and `Lyracist` now strictly sets or reassigns the round-start anchor without hijacking `IsCurrent` or floating the anchored singer to index `0`.
+  - **`FloatCurrentSingerToTop` Boundary Guards on `MoveSingerUp` & `MoveSingerDown`**: Protected index `0` when `FloatCurrentSingerToTop` is enabled across `KSRotation`, `KSRotation.Maui`, `Lyracist`, and `dj.html` so row `▲` / `▼` buttons cannot move a waiting singer above the active Current Singer at index `0` or push the active Current Singer down into the queue, and added `⤒` (Move to Top / Next Up) buttons and `🔗` Linked Partner badges to `dj.html` rows.
+  - **Serialized Tablet Action Queue & Stale 3s Polling Guard (`dj.html`)**: Added `enqueueDjMutation` and a monotonic `dataMutationSeq` counter in `dj.html` so overlapping 3-second `/api/rotation` background polls cannot overwrite the DOM mid-tap and rapid consecutive DJ button taps execute strictly in order.
 
 ## [Unreleased] - 2026-12-11
 

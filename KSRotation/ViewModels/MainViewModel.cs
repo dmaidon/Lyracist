@@ -1,4 +1,4 @@
-// Edited on Nov 28, 2026 @ 12:02:00 -> Pass saved Venues list to ShowSchedulePosterDialog
+// Edited on Dec 14, 2026 @ 12:24:00 -> Unify pause, move, anchor, and step Next/Previous rotation commands with FloatCurrentSingerToTop and display sync
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KSRotation.Models;
@@ -3024,7 +3024,94 @@ namespace KSRotation.ViewModels
             RotationHelpers.EnforceLinkedAdjacency(Singers);
             RefreshLinkedPartnerNames();
             RotationHelpers.RecalculateEstimatedWaits(Singers, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: DefaultSongLengthMinutes * 60.0, enabled: ShowEstimatedWaitTime);
+            RecalculateRoundEstimation();
+            RefreshBillboardState();
+            RebuildRotationJsonCacheNow();
+            QueueSaveDatabase();
+            if (IsDisplayEnabled)
+            {
+                _displayWindowService.Update(Singers);
+            }
+        }
 
+        /// <summary>Toggles the singer's temporary paused state while preserving rotation order, anchor rules, and current singer floating.</summary>
+        [RelayCommand]
+        public void TogglePauseSinger(SingerEntry entry)
+        {
+            if (entry == null || entry.IsInactive)
+            {
+                return;
+            }
+
+            _isFinishingSong = true;
+            try
+            {
+                bool pausing = !entry.IsPaused;
+                bool wasCurrent = pausing && entry.IsCurrent;
+
+                if (pausing && entry.IsRotationStart)
+                {
+                    RotationHelpers.HandleSingerRetiredOrRemoved(Singers, entry);
+                }
+
+                SingerEntry? nextCurrent = wasCurrent ? RotationHelpers.FindNextEligibleSinger(Singers, entry, isLastRound: IsLastRound) : null;
+
+                entry.IsPaused = pausing;
+
+                if (wasCurrent)
+                {
+                    entry.IsCurrent = false;
+                    if (FloatCurrentSingerToTop && Singers.Count > 1)
+                    {
+                        // Move the paused former-current singer to the end of the active partition (same as skip/finish)
+                        // rather than leaving them stranded at index 1 ahead of everyone else in the round.
+                        int oldIdx = Singers.IndexOf(entry);
+                        if (oldIdx >= 0)
+                        {
+                            int targetIdx = Singers.Count - 1;
+                            for (int i = 0; i < Singers.Count; i++)
+                            {
+                                if (Singers[i].IsInactive && Singers[i] != entry)
+                                {
+                                    targetIdx = (oldIdx < i) ? (i - 1) : i;
+                                    break;
+                                }
+                            }
+                            if (oldIdx != targetIdx && targetIdx >= 0 && targetIdx < Singers.Count)
+                            {
+                                RotationHelpers.MoveSingerInList(Singers, oldIdx, targetIdx);
+                            }
+                        }
+                    }
+
+                    if (nextCurrent != null)
+                    {
+                        RotationHelpers.SetCurrentSinger(Singers, nextCurrent, FloatCurrentSingerToTop, isLastRound: IsLastRound);
+                    }
+                }
+                else if (!pausing && RotationHelpers.GetCurrentSinger(Singers) == null)
+                {
+                    // If everyone else was paused/inactive and this resumed singer is now eligible, make them current.
+                    if (!entry.IsSkipped && (!IsLastRound || !entry.HasSungInLastRound))
+                    {
+                        RotationHelpers.SetCurrentSinger(Singers, entry, FloatCurrentSingerToTop, isLastRound: IsLastRound);
+                    }
+                }
+
+                RotationHelpers.EnsureRotationStartFlag(Singers);
+                UpdateNextSingerHighlight();
+            }
+            finally
+            {
+                _isFinishingSong = false;
+            }
+
+            RotationHelpers.EnforceLinkedAdjacency(Singers);
+            RefreshLinkedPartnerNames();
+            RotationHelpers.RecalculateEstimatedWaits(Singers, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: DefaultSongLengthMinutes * 60.0, enabled: ShowEstimatedWaitTime);
+            RecalculateRoundEstimation();
+            RefreshBillboardState();
+            RebuildRotationJsonCacheNow();
             QueueSaveDatabase();
             if (IsDisplayEnabled)
             {
@@ -3123,10 +3210,29 @@ namespace KSRotation.ViewModels
         public void MoveSingerUp(SingerEntry entry)
         {
             if (entry == null) return;
-            if (RotationHelpers.MoveSingerUp(Singers, entry))
+
+            bool moved;
+            _isFinishingSong = true;
+            try
             {
+                moved = RotationHelpers.MoveSingerUp(Singers, entry, FloatCurrentSingerToTop);
+                if (moved)
+                {
+                    RotationHelpers.EnforceLinkedAdjacency(Singers);
+                }
+            }
+            finally
+            {
+                _isFinishingSong = false;
+            }
+
+            if (moved)
+            {
+                RefreshLinkedPartnerNames();
+                RotationHelpers.EnsureRotationStartFlag(Singers);
                 UpdateNextSingerHighlight();
                 RotationHelpers.RecalculateEstimatedWaits(Singers, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: DefaultSongLengthMinutes * 60.0, enabled: ShowEstimatedWaitTime);
+                RecalculateRoundEstimation();
                 RebuildRotationJsonCacheNow();
                 QueueSaveDatabase();
                 RefreshBillboardState();
@@ -3141,10 +3247,29 @@ namespace KSRotation.ViewModels
         public void MoveSingerDown(SingerEntry entry)
         {
             if (entry == null) return;
-            if (RotationHelpers.MoveSingerDown(Singers, entry))
+
+            bool moved;
+            _isFinishingSong = true;
+            try
             {
+                moved = RotationHelpers.MoveSingerDown(Singers, entry, FloatCurrentSingerToTop);
+                if (moved)
+                {
+                    RotationHelpers.EnforceLinkedAdjacency(Singers);
+                }
+            }
+            finally
+            {
+                _isFinishingSong = false;
+            }
+
+            if (moved)
+            {
+                RefreshLinkedPartnerNames();
+                RotationHelpers.EnsureRotationStartFlag(Singers);
                 UpdateNextSingerHighlight();
                 RotationHelpers.RecalculateEstimatedWaits(Singers, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: DefaultSongLengthMinutes * 60.0, enabled: ShowEstimatedWaitTime);
+                RecalculateRoundEstimation();
                 RebuildRotationJsonCacheNow();
                 QueueSaveDatabase();
                 RefreshBillboardState();
@@ -3201,10 +3326,25 @@ namespace KSRotation.ViewModels
         public void MoveSingerToTop(SingerEntry entry)
         {
             if (entry == null) return;
-            if (RotationHelpers.MoveSingerToTop(Singers, entry, FloatCurrentSingerToTop))
+
+            bool moved;
+            _isFinishingSong = true;
+            try
             {
+                moved = RotationHelpers.MoveSingerToTop(Singers, entry, FloatCurrentSingerToTop);
+            }
+            finally
+            {
+                _isFinishingSong = false;
+            }
+
+            if (moved)
+            {
+                RefreshLinkedPartnerNames();
+                RotationHelpers.EnsureRotationStartFlag(Singers);
                 UpdateNextSingerHighlight();
                 RotationHelpers.RecalculateEstimatedWaits(Singers, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: DefaultSongLengthMinutes * 60.0, enabled: ShowEstimatedWaitTime);
+                RecalculateRoundEstimation();
                 RebuildRotationJsonCacheNow();
                 QueueSaveDatabase();
                 RefreshBillboardState();
@@ -3260,7 +3400,7 @@ namespace KSRotation.ViewModels
 
         /// <summary>Promotes the chosen singer to current, reactivating them first if paused.</summary>
         [RelayCommand]
-        private void SetCurrentSinger(SingerEntry entry)
+        public void SetCurrentSinger(SingerEntry entry)
         {
             if (entry == null)
             {
@@ -3286,6 +3426,7 @@ namespace KSRotation.ViewModels
             // Keeps wait-time badges current as soon as someone's marked current - otherwise a fresh
             // rotation shows no badges at all until the first singer finishes.
             RotationHelpers.RecalculateEstimatedWaits(Singers, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: DefaultSongLengthMinutes * 60.0, enabled: ShowEstimatedWaitTime);
+            RecalculateRoundEstimation();
 
             // IsCurrent/IsNext changes made above were suppressed by _isFinishingSong, so rebuild explicitly
             // — patron/DJ web clients read this cache and shouldn't see a stale rotation after this action.
@@ -3298,28 +3439,87 @@ namespace KSRotation.ViewModels
             RefreshBillboardState();
         }
 
+        /// <summary>Steps forward to the next eligible singer in cyclic rotation order without recording a completed round.</summary>
+        [RelayCommand]
+        public void StepNextSinger()
+        {
+            if (Singers.Count == 0) return;
+
+            _isFinishingSong = true;
+            try
+            {
+                RotationHelpers.StepNextSinger(Singers, FloatCurrentSingerToTop, isLastRound: IsLastRound);
+            }
+            finally
+            {
+                _isFinishingSong = false;
+            }
+
+            RotationHelpers.EnforceLinkedAdjacency(Singers);
+            RefreshLinkedPartnerNames();
+            UpdateNextSingerHighlight();
+            RotationHelpers.RecalculateEstimatedWaits(Singers, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: DefaultSongLengthMinutes * 60.0, enabled: ShowEstimatedWaitTime);
+            RecalculateRoundEstimation();
+            RebuildRotationJsonCacheNow();
+            QueueSaveDatabase();
+            RefreshBillboardState();
+            if (IsDisplayEnabled)
+            {
+                _displayWindowService.Update(Singers);
+            }
+        }
+
+        /// <summary>Steps backward to the previous eligible singer in cyclic rotation order without scrambling queue sequence.</summary>
+        [RelayCommand]
+        public void StepPreviousSinger()
+        {
+            if (Singers.Count == 0) return;
+
+            _isFinishingSong = true;
+            try
+            {
+                RotationHelpers.StepPreviousSinger(Singers, FloatCurrentSingerToTop, isLastRound: IsLastRound);
+            }
+            finally
+            {
+                _isFinishingSong = false;
+            }
+
+            RotationHelpers.EnforceLinkedAdjacency(Singers);
+            RefreshLinkedPartnerNames();
+            UpdateNextSingerHighlight();
+            RotationHelpers.RecalculateEstimatedWaits(Singers, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: DefaultSongLengthMinutes * 60.0, enabled: ShowEstimatedWaitTime);
+            RecalculateRoundEstimation();
+            RebuildRotationJsonCacheNow();
+            QueueSaveDatabase();
+            RefreshBillboardState();
+            if (IsDisplayEnabled)
+            {
+                _displayWindowService.Update(Singers);
+            }
+        }
+
         /// <summary>
         /// Toggles the 1st singer (round start) designation on the selected singer: designates them if they
-        /// don't already hold it, or clears it (auto-reassigning to the first active singer) if they do — so
+        /// don't already hold it, or clears it (auto-reassigning to the next active singer) if they do — so
         /// a mis-flagged singer can be undone without picking a specific replacement.
+        /// Deliberately does NOT change who is currently singing or reorder the queue.
         /// </summary>
         [RelayCommand]
-        private void SetRotationStartSinger(SingerEntry entry)
+        public void SetRotationStartSinger(SingerEntry entry)
         {
             if (entry == null)
             {
                 return;
             }
 
-            bool wasRotationStart = entry.IsRotationStart;
             RotationHelpers.ToggleRotationStartSinger(Singers, entry);
-            if (!wasRotationStart && FloatCurrentSingerToTop)
-            {
-                RotationHelpers.SetCurrentSinger(Singers, entry, floatCurrentToTop: true, isLastRound: IsLastRound);
-            }
+            UpdateNextSingerHighlight();
             RotationHelpers.RecalculateEstimatedWaits(Singers, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: DefaultSongLengthMinutes * 60.0, enabled: ShowEstimatedWaitTime);
+            RecalculateRoundEstimation();
             RebuildRotationJsonCacheNow();
             QueueSaveDatabase();
+            RefreshBillboardState();
             if (IsDisplayEnabled)
             {
                 _displayWindowService.Update(Singers);

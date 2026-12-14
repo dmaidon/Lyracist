@@ -1,4 +1,4 @@
-// Edited on Nov 21, 2026 @ 08:21:00 -> Add unit tests for GetPreviouslySungSongsForSinger and SingerHistoryContextMenuHelper
+// Edited on Dec 14, 2026 @ 12:35:00 -> Add unit tests for DJ remote tablet rotation order preservation (StepNext/Previous, MoveUp/Down float guards, Pause/Anchor/SetCurrent)
 using KSRotation.Models;
 using KSRotation.Services;
 using Lyracist.Shared;
@@ -3123,5 +3123,193 @@ public class SingerDatabaseQualificationTests
             out bool placeholderExists);
         Assert.False(placeholderExists);
         Assert.Empty(placeholderSongs);
+    }
+}
+
+public class RemoteDjRotationIntegrityTests
+{
+    private static string InvokeExecuteDjActionOnUi(
+        KSRotation.ViewModels.MainViewModel vm,
+        string action,
+        string targetId = "",
+        string extraData = "",
+        string name = "",
+        string song = "",
+        string artist = "",
+        string duetPartner = "",
+        bool isSpecial = false)
+    {
+        var method = typeof(KSRotation.ViewModels.MainViewModel).GetMethod(
+            "ExecuteDjActionOnUi",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.NotNull(method);
+        return (string)method!.Invoke(vm, [action, targetId, extraData, name, song, artist, duetPartner, isSpecial])!;
+    }
+
+    [Fact]
+    public void DjRemote_NextAndPreviousSinger_PreservesCyclicQueueOrder_InFloatMode()
+    {
+        var vm = new KSRotation.ViewModels.MainViewModel
+        {
+            IsTestMode = true,
+            FloatCurrentSingerToTop = true
+        };
+        vm.Singers.Clear();
+
+        var a = new SingerEntry { Name = "Alice", Song = "Song A", IsRotationStart = true };
+        var b = new SingerEntry { Name = "Bob", Song = "Song B" };
+        var c = new SingerEntry { Name = "Carol", Song = "Song C" };
+        var d = new SingerEntry { Name = "Dave", Song = "Song D" };
+        vm.Singers.Add(a);
+        vm.Singers.Add(b);
+        vm.Singers.Add(c);
+        vm.Singers.Add(d);
+        vm.SetCurrentSinger(a);
+
+        Assert.Equal(["Alice", "Bob", "Carol", "Dave"], vm.Singers.Select(s => s.Name));
+
+        // Step Next 1: advances cleanly to Bob and cycles Alice to bottom (no A <-> B ping-pong!)
+        Assert.Equal("", InvokeExecuteDjActionOnUi(vm, "next-singer"));
+        Assert.Equal(["Bob", "Carol", "Dave", "Alice"], vm.Singers.Select(s => s.Name));
+        Assert.True(b.IsCurrent);
+        Assert.True(c.IsNext);
+
+        // Step Next 2: advances cleanly to Carol and cycles Bob behind Alice
+        Assert.Equal("", InvokeExecuteDjActionOnUi(vm, "next-singer"));
+        Assert.Equal(["Carol", "Dave", "Alice", "Bob"], vm.Singers.Select(s => s.Name));
+        Assert.True(c.IsCurrent);
+        Assert.True(d.IsNext);
+
+        // Step Previous: steps back to Bob without scrambling relative sequence
+        Assert.Equal("", InvokeExecuteDjActionOnUi(vm, "previous-singer"));
+        Assert.Equal(["Bob", "Carol", "Dave", "Alice"], vm.Singers.Select(s => s.Name));
+        Assert.True(b.IsCurrent);
+        Assert.True(c.IsNext);
+
+        // Step Previous again: back to initial rotation order
+        Assert.Equal("", InvokeExecuteDjActionOnUi(vm, "previous-singer"));
+        Assert.Equal(["Alice", "Bob", "Carol", "Dave"], vm.Singers.Select(s => s.Name));
+        Assert.True(a.IsCurrent);
+        Assert.True(b.IsNext);
+    }
+
+    [Fact]
+    public void DjRemote_MoveUpAndDown_GuardsPinnedCurrentAtIndexZero_InFloatMode()
+    {
+        var vm = new KSRotation.ViewModels.MainViewModel
+        {
+            IsTestMode = true,
+            FloatCurrentSingerToTop = true
+        };
+        vm.Singers.Clear();
+
+        var a = new SingerEntry { Name = "Alice", IsRotationStart = true };
+        var b = new SingerEntry { Name = "Bob" };
+        var c = new SingerEntry { Name = "Carol" };
+        vm.Singers.Add(a);
+        vm.Singers.Add(b);
+        vm.Singers.Add(c);
+        vm.SetCurrentSinger(a);
+
+        // Trying to move Bob (index 1) up above Current Singer Alice (index 0) must be blocked
+        InvokeExecuteDjActionOnUi(vm, "move-up", b.Id.ToString());
+        Assert.Equal(["Alice", "Bob", "Carol"], vm.Singers.Select(s => s.Name));
+        Assert.True(a.IsCurrent);
+
+        // Trying to move Current Singer Alice (index 0) down must be blocked
+        InvokeExecuteDjActionOnUi(vm, "move-down", a.Id.ToString());
+        Assert.Equal(["Alice", "Bob", "Carol"], vm.Singers.Select(s => s.Name));
+        Assert.True(a.IsCurrent);
+
+        // Moving Carol (index 2) up to index 1 succeeds cleanly and marks Carol as Next
+        InvokeExecuteDjActionOnUi(vm, "move-up", c.Id.ToString());
+        Assert.Equal(["Alice", "Carol", "Bob"], vm.Singers.Select(s => s.Name));
+        Assert.True(a.IsCurrent);
+        Assert.True(c.IsNext);
+    }
+
+    [Fact]
+    public void DjRemote_SetRotationStart_DoesNotHijackCurrentPerformerOrReorderList()
+    {
+        var vm = new KSRotation.ViewModels.MainViewModel
+        {
+            IsTestMode = true,
+            FloatCurrentSingerToTop = true
+        };
+        vm.Singers.Clear();
+
+        var a = new SingerEntry { Name = "Alice", IsRotationStart = true };
+        var b = new SingerEntry { Name = "Bob" };
+        var c = new SingerEntry { Name = "Carol" };
+        vm.Singers.Add(a);
+        vm.Singers.Add(b);
+        vm.Singers.Add(c);
+        vm.SetCurrentSinger(a);
+
+        // Tapping Anchor on Carol moves only the ⚓ Anchor flag to Carol; Alice stays Current at index 0
+        InvokeExecuteDjActionOnUi(vm, "set-rotation-start", c.Id.ToString());
+        Assert.Equal(["Alice", "Bob", "Carol"], vm.Singers.Select(s => s.Name));
+        Assert.True(a.IsCurrent);
+        Assert.False(a.IsRotationStart);
+        Assert.True(c.IsRotationStart);
+    }
+
+    [Fact]
+    public void DjRemote_PauseCurrentAnchorSinger_ReassignsAnchorAndPromotesNextCleanly()
+    {
+        var vm = new KSRotation.ViewModels.MainViewModel
+        {
+            IsTestMode = true,
+            FloatCurrentSingerToTop = true
+        };
+        vm.Singers.Clear();
+
+        var a = new SingerEntry { Name = "Alice", IsRotationStart = true };
+        var b = new SingerEntry { Name = "Bob" };
+        var c = new SingerEntry { Name = "Carol" };
+        vm.Singers.Add(a);
+        vm.Singers.Add(b);
+        vm.Singers.Add(c);
+        vm.SetCurrentSinger(a);
+
+        // Pausing Alice (Current + Anchor) via dj.html 'toggle-inactive'
+        InvokeExecuteDjActionOnUi(vm, "toggle-inactive", a.Id.ToString());
+
+        Assert.True(a.IsPaused);
+        Assert.False(a.IsCurrent);
+        Assert.False(a.IsRotationStart); // Paused singer must not retain Anchor
+        Assert.True(b.IsCurrent);
+        Assert.True(b.IsRotationStart);
+        Assert.Equal("Bob", vm.Singers[0].Name);
+        Assert.True(c.IsNext);
+    }
+
+    [Fact]
+    public void DjRemote_SetCurrent_RespectsFloatToTopAndBringsLinkedPartner()
+    {
+        var vm = new KSRotation.ViewModels.MainViewModel
+        {
+            IsTestMode = true,
+            FloatCurrentSingerToTop = true
+        };
+        vm.Singers.Clear();
+
+        var a = new SingerEntry { Name = "Alice", IsRotationStart = true };
+        var b = new SingerEntry { Name = "Bob" };
+        var c = new SingerEntry { Name = "Carol" };
+        var d = new SingerEntry { Name = "Dave" };
+        vm.Singers.Add(a);
+        vm.Singers.Add(b);
+        vm.Singers.Add(c);
+        vm.Singers.Add(d);
+        RotationHelpers.LinkSingers(vm.Singers, c, d);
+        vm.SetCurrentSinger(a);
+
+        // Promoting Carol via dj.html 'set-current' floats Carol to 0 and keeps linked partner Dave at 1
+        InvokeExecuteDjActionOnUi(vm, "set-current", c.Id.ToString());
+
+        Assert.Equal(["Carol", "Dave", "Alice", "Bob"], vm.Singers.Select(s => s.Name));
+        Assert.True(c.IsCurrent);
+        Assert.True(d.IsNext);
     }
 }

@@ -647,4 +647,54 @@ public class KaraokeRotationRegressionTests
             Assert.StartsWith(@"F:\Karaoke\", resolvedKaraoke, StringComparison.OrdinalIgnoreCase);
         }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TogglePauseSinger_PausingCurrent_PromotesNextAndMovesAnchor(bool floatToTop)
+    {
+        var rotation = CreateRotationViewModel();
+        SetFloatCurrentSingerToTop(rotation, floatToTop);
+        var (a, b, c) = (MakeSinger("A"), MakeSinger("B"), MakeSinger("C"));
+        rotation.Rotation.Add(a);
+        rotation.Rotation.Add(b);
+        rotation.Rotation.Add(c);
+        CreateKaraokeViewModel(rotation, out _);
+        RotationHelpers.SetCurrentSinger(rotation.Rotation, a);
+        RotationHelpers.SetRotationStartSinger(rotation.Rotation, a);
+        if (floatToTop) RotationHelpers.FloatCurrentSingerToTop(rotation.Rotation);
+        // Setup displaced A, which would otherwise stay designated as the manual "Next".
+        RotationHelpers.UpdateNextSingerHighlight(rotation.Rotation);
+
+        rotation.TogglePauseSingerCommand.Execute(a);
+
+        Assert.True(a.IsPaused);
+        Assert.False(a.IsCurrent);
+        Assert.False(a.IsRotationStart);
+        Assert.Same(b, Assert.Single(rotation.Rotation, s => s.IsCurrent));
+        Assert.Single(rotation.Rotation, s => s.IsRotationStart);
+        if (floatToTop)
+        {
+            Assert.Equal(new[] { b, c, a }, rotation.Rotation);
+        }
+    }
+
+    [Fact]
+    public void ToggleInactiveSinger_RemovingCurrent_DoesNotUnpauseThePausedSinger()
+    {
+        var rotation = CreateRotationViewModel();
+        var (a, b, c) = (MakeSinger("A"), MakeSinger("B"), MakeSinger("C"));
+        rotation.Rotation.Add(a);
+        rotation.Rotation.Add(b);
+        rotation.Rotation.Add(c);
+        RotationHelpers.SetCurrentSinger(rotation.Rotation, a);
+        b.IsNext = false;
+        b.IsPaused = true;
+
+        rotation.ToggleInactiveSingerCommand.Execute(a);
+
+        Assert.True(b.IsPaused);
+        Assert.False(b.IsCurrent);
+        Assert.True(c.IsCurrent);
+    }
 }

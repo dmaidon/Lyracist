@@ -1,4 +1,4 @@
-// Edited on Oct 27, 2026 @ 10:45:00 -> Add scaryokeCategory, scaryokeColor, and hasScaryokeCategory to RotationItemDto
+// Edited on Dec 14, 2026 @ 12:27:30 -> Add linked-singer metadata and estimatedWaitMinutes to RotationItemDto
 using System.Collections.Generic;
 
 namespace KSRotation.Models
@@ -28,6 +28,10 @@ namespace KSRotation.Models
         public bool isMusic { get; set; }
         public bool isRotationStart { get; set; }
         public bool hasSungInLastRound { get; set; }
+        public bool isLinked { get; set; }
+        public string linkedPartnerName { get; set; } = string.Empty;
+        public int estimatedWaitMinutes { get; set; }
+        public double estimatedPerformanceSeconds { get; set; }
         public string vocalRange { get; set; } = string.Empty;
         public string customTitle { get; set; } = string.Empty;
         public string scaryokeCategory { get; set; } = string.Empty;

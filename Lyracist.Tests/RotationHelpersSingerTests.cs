@@ -1,4 +1,4 @@
-// Edited on Nov 2, 2026 @ 10:33:00 -> Add unit tests for linked singer drag-reorder, anchor insertion, and paused/current adjacency edge cases
+// Edited on Dec 14, 2026 @ 12:35:30 -> Add unit tests for StepNextSinger, StepPreviousSinger, and floatCurrentToTop MoveSingerUp/Down guards
 using Lyracist.Models;
 using Lyracist.Shared;
 
@@ -1387,6 +1387,59 @@ public class RotationHelpersSingerTests
 
         // Dave must sit before the linked pair [Alice, Bob], not pushed after the anchor Bob
         Assert.Equal(["Carol", "Dave", "Alice", "Bob"], list.Select(s => s.Name));
+    }
+
+    [Fact]
+    public void StepNextSinger_And_StepPreviousSinger_PreserveCyclicOrder_InFloatAndNonFloatModes()
+    {
+        var s1 = new Singer { Name = "Alice", IsCurrent = true, IsRotationStart = true };
+        var s2 = new Singer { Name = "Bob" };
+        var s3 = new Singer { Name = "Carol" };
+        var s4 = new Singer { Name = "Dave" };
+        var inactive = Inactive("Retired");
+        var list = new List<Singer> { s1, s2, s3, s4, inactive };
+
+        // Float mode: stepping forward rotates active ring cleanly while keeping inactive partition at bottom
+        RotationHelpers.StepNextSinger(list, floatCurrentToTop: true);
+        Assert.Equal(["Bob", "Carol", "Dave", "Alice", "Retired"], list.Select(s => s.Name));
+        Assert.True(s2.IsCurrent);
+        Assert.True(s3.IsNext);
+
+        RotationHelpers.StepNextSinger(list, floatCurrentToTop: true);
+        Assert.Equal(["Carol", "Dave", "Alice", "Bob", "Retired"], list.Select(s => s.Name));
+        Assert.True(s3.IsCurrent);
+
+        // Step backward reverses cleanly
+        RotationHelpers.StepPreviousSinger(list, floatCurrentToTop: true);
+        Assert.Equal(["Bob", "Carol", "Dave", "Alice", "Retired"], list.Select(s => s.Name));
+        Assert.True(s2.IsCurrent);
+
+        // Non-float mode: list order stays fixed while IsCurrent / IsNext step around ring
+        RotationHelpers.StepNextSinger(list, floatCurrentToTop: false);
+        Assert.Equal(["Bob", "Carol", "Dave", "Alice", "Retired"], list.Select(s => s.Name));
+        Assert.True(s3.IsCurrent);
+        Assert.True(s4.IsNext);
+
+        RotationHelpers.StepPreviousSinger(list, floatCurrentToTop: false);
+        Assert.Equal(["Bob", "Carol", "Dave", "Alice", "Retired"], list.Select(s => s.Name));
+        Assert.True(s2.IsCurrent);
+        Assert.True(s3.IsNext);
+    }
+
+    [Fact]
+    public void MoveSingerUpAndDown_WithFloatCurrentToTop_ProtectsCurrentSingerAtIndexZero()
+    {
+        var s1 = new Singer { Name = "Alice", IsCurrent = true };
+        var s2 = new Singer { Name = "Bob" };
+        var s3 = new Singer { Name = "Carol" };
+        var list = new List<Singer> { s1, s2, s3 };
+
+        Assert.False(RotationHelpers.MoveSingerUp(list, s2, floatCurrentToTop: true));
+        Assert.False(RotationHelpers.MoveSingerDown(list, s1, floatCurrentToTop: true));
+        Assert.Equal(["Alice", "Bob", "Carol"], list.Select(s => s.Name));
+
+        Assert.True(RotationHelpers.MoveSingerUp(list, s3, floatCurrentToTop: true));
+        Assert.Equal(["Alice", "Carol", "Bob"], list.Select(s => s.Name));
     }
 }
 

@@ -1,4 +1,4 @@
-// Edited on Nov 27, 2026 @ 13:04:15 -> Add undo-finish / false-start action to ExecuteDjActionOnUi
+// Edited on Dec 14, 2026 @ 12:27:30 -> Route Remote DJ rotation actions through canonical MainViewModel commands and expose float/link fields in DTOs
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KSRotation.Models;
@@ -455,6 +455,10 @@ namespace KSRotation.ViewModels
                 isMusic = s.IsMusic,
                 isRotationStart = s.IsRotationStart,
                 hasSungInLastRound = s.HasSungInLastRound,
+                isLinked = s.IsLinked,
+                linkedPartnerName = s.LinkedPartnerName,
+                estimatedWaitMinutes = s.EstimatedWaitMinutes,
+                estimatedPerformanceSeconds = s.EstimatedPerformanceSeconds,
                 vocalRange = s.VocalRange,
                 customTitle = s.CustomTitle,
                 scaryokeCategory = s.ScaryokeCategory ?? string.Empty,
@@ -623,6 +627,7 @@ namespace KSRotation.ViewModels
                 wifiSsid = ssid,
                 wifiPassword = pass,
                 isLastRound = IsLastRound,
+                floatCurrentSingerToTop = FloatCurrentSingerToTop,
                 showQrCode = ShowQrCodeOnRotationScreen,
                 listDjAndVenue = ListDjAndVenueOnBillboard,
                 defaultSongLengthMinutes = DefaultSongLengthMinutes,
@@ -808,15 +813,7 @@ namespace KSRotation.ViewModels
 
                         if (singer.IsPaused || singer.IsInactive) return "Singer is paused or inactive.";
 
-                        if (singer.IsSkipped)
-                        {
-                            singer.IsSkipped = false;
-                        }
-
-                        RotationHelpers.SetCurrentSinger(Singers, singer, isLastRound: IsLastRound);
-
-                        RebuildRotationJsonCacheNow();
-                        QueueSaveDatabase();
+                        SetCurrentSinger(singer);
                         return "";
                     }
                 case "set-rotation-start":
@@ -824,14 +821,9 @@ namespace KSRotation.ViewModels
                         var singer = Singers.FirstOrDefault(s => string.Equals(s.Id.ToString(), targetId, StringComparison.OrdinalIgnoreCase));
                         if (singer == null) return "Singer not found.";
 
-                        // ToggleRotationStartSinger handles both directions, including reassigning the
-                        // anchor to the next active singer when clearing it - setting IsRotationStart
-                        // = false directly here (as this used to) left no singer holding the anchor
-                        // until some unrelated mutation happened to call EnsureRotationStartFlag.
-                        RotationHelpers.ToggleRotationStartSinger(Singers, singer);
+                        if (singer.IsPaused || singer.IsInactive) return "Singer is paused or inactive.";
 
-                        RebuildRotationJsonCacheNow();
-                        QueueSaveDatabase();
+                        SetRotationStartSinger(singer);
                         return "";
                     }
                 case "finish-song":
@@ -879,30 +871,14 @@ namespace KSRotation.ViewModels
                         return "";
                     }
                 case "toggle-inactive":
+                case "toggle-pause":
                     {
                         var singer = Singers.FirstOrDefault(s => string.Equals(s.Id.ToString(), targetId, StringComparison.OrdinalIgnoreCase));
                         if (singer == null) return "Singer not found.";
 
                         if (singer.IsInactive) return "Cannot pause a deleted singer.";
 
-                        bool pausing = !singer.IsPaused && singer.IsCurrent;
-                        SingerEntry? nextCurrent = pausing ? RotationHelpers.FindNextEligibleSinger(Singers, singer, isLastRound: IsLastRound) : null;
-
-                        singer.IsPaused = !singer.IsPaused;
-                        if (singer.IsPaused && singer.IsCurrent)
-                        {
-                            singer.IsCurrent = false;
-                        }
-
-                        if (pausing && nextCurrent != null)
-                        {
-                            nextCurrent.IsCurrent = true;
-                            nextCurrent.IsNext = false;
-                        }
-
-                        RotationHelpers.UpdateNextSingerHighlight(Singers, isLastRound: IsLastRound);
-                        RebuildRotationJsonCacheNow();
-                        QueueSaveDatabase();
+                        TogglePauseSinger(singer);
                         return "";
                     }
                 case "toggle-skip":
@@ -1063,34 +1039,10 @@ namespace KSRotation.ViewModels
                         var singer = Singers.FirstOrDefault(s => string.Equals(s.Id.ToString(), targetId, StringComparison.OrdinalIgnoreCase));
                         if (singer == null) return "Singer not found.";
 
-                        if (singer.IsRotationStart)
+                        if (!singer.IsInactive)
                         {
-                            RotationHelpers.HandleSingerRetiredOrRemoved(Singers, singer);
+                            ToggleSingerInactive(singer);
                         }
-
-                        bool wasCurrent = singer.IsCurrent;
-                        SingerEntry? nextCurrent = wasCurrent ? RotationHelpers.FindNextEligibleSinger(Singers, singer, isLastRound: IsLastRound) : null;
-
-                        singer.IsInactive = true;
-                        singer.IsCurrent = false;
-                        singer.IsNext = false;
-
-                        // Move to the very end of the list
-                        int oldIdx = Singers.IndexOf(singer);
-                        if (oldIdx != -1)
-                        {
-                            Singers.Move(oldIdx, Singers.Count - 1);
-                        }
-
-                        if (wasCurrent && nextCurrent != null)
-                        {
-                            RotationHelpers.SetCurrentSinger(Singers, nextCurrent, FloatCurrentSingerToTop, isLastRound: IsLastRound);
-                        }
-
-                        RotationHelpers.EnsureRotationStartFlag(Singers);
-                        RotationHelpers.UpdateNextSingerHighlight(Singers, isLastRound: IsLastRound);
-                        RebuildRotationJsonCacheNow();
-                        QueueSaveDatabase();
                         return "";
                     }
                 case "restore":
@@ -1100,23 +1052,7 @@ namespace KSRotation.ViewModels
 
                         if (singer.IsInactive)
                         {
-                            singer.IsInactive = false;
-                            int oldIndex = Singers.IndexOf(singer);
-                            if (oldIndex != -1)
-                            {
-                                int activeCount = 0;
-                                for (int i = 0; i < Singers.Count; i++)
-                                {
-                                    if (!Singers[i].IsInactive && Singers[i] != singer)
-                                    {
-                                        activeCount++;
-                                    }
-                                }
-                                Singers.Move(oldIndex, activeCount);
-                            }
-                            RotationHelpers.UpdateNextSingerHighlight(Singers, isLastRound: IsLastRound);
-                            RebuildRotationJsonCacheNow();
-                            QueueSaveDatabase();
+                            ToggleSingerInactive(singer);
                         }
                         return "";
                     }
@@ -1241,52 +1177,12 @@ namespace KSRotation.ViewModels
                     }
                 case "next-singer":
                     {
-                        var current = RotationHelpers.GetCurrentSinger(Singers);
-                        if (current != null)
-                        {
-                            var next = RotationHelpers.GetNextActiveSingers(Singers, current, 1, isLastRound: IsLastRound).FirstOrDefault();
-                            if (next != null)
-                            {
-                                RotationHelpers.SetCurrentSinger(Singers, next, FloatCurrentSingerToTop, isLastRound: IsLastRound);
-                                RotationHelpers.UpdateNextSingerHighlight(Singers, isLastRound: IsLastRound);
-                                RebuildRotationJsonCacheNow();
-                                QueueSaveDatabase();
-                            }
-                        }
-                        else
-                        {
-                            var first = Singers.FirstOrDefault(s => !s.IsInactive && !s.IsPaused && !s.IsSkipped && (!IsLastRound || !s.HasSungInLastRound));
-                            if (first != null)
-                            {
-                                RotationHelpers.SetCurrentSinger(Singers, first, FloatCurrentSingerToTop, isLastRound: IsLastRound);
-                                RotationHelpers.UpdateNextSingerHighlight(Singers, isLastRound: IsLastRound);
-                                RebuildRotationJsonCacheNow();
-                                QueueSaveDatabase();
-                            }
-                        }
+                        StepNextSinger();
                         return "";
                     }
                 case "previous-singer":
                     {
-                        var current = RotationHelpers.GetCurrentSinger(Singers);
-                        if (current != null)
-                        {
-                            int currentIndex = Singers.IndexOf(current);
-                            int count = Singers.Count;
-                            for (int i = 1; i < count; i++)
-                            {
-                                int prevIndex = (currentIndex - i + count) % count;
-                                var candidate = Singers[prevIndex];
-                                if (!candidate.IsInactive && !candidate.IsPaused && !candidate.IsSkipped && (!IsLastRound || !candidate.HasSungInLastRound))
-                                {
-                                    RotationHelpers.SetCurrentSinger(Singers, candidate, FloatCurrentSingerToTop, isLastRound: IsLastRound);
-                                    RotationHelpers.UpdateNextSingerHighlight(Singers, isLastRound: IsLastRound);
-                                    RebuildRotationJsonCacheNow();
-                                    QueueSaveDatabase();
-                                    break;
-                                }
-                            }
-                        }
+                        StepPreviousSinger();
                         return "";
                     }
                 default:

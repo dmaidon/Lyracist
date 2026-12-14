@@ -1,4 +1,4 @@
-<!-- Edited on Oct 30, 2026 @ 07:27:30 -> Document Scaryoke manual category assignment, 12-color palette, and MAUI rotation screen transmission -->
+<!-- Edited on Dec 14, 2026 @ 12:38:00 -> Document Remote DJ Board (dj.html) rotation order safeguards, cyclic Step Next/Previous, and linked badges -->
 
 # KSRotation
 
@@ -6,7 +6,7 @@ KSRotation ("Karaoke Singer Rotation") is a WPF (.NET, C#, Material Design in XA
 
 ## Tabs
 
-- **Rotation** — Manages the singer rotation queue for the night, including current performer floating, linked singers, round anchor designation, dynamic round completion estimation and duration notices, singer pause/inactive states, round-scoped Singer Skip, one-time Special Singers, and Scaryoke challenge wheel spins or manual category assignments with a distinct 12-color category palette.
+- **Rotation** — Manages the singer rotation queue for the night, including current performer floating (with top-slot `▲`/`▼` boundary protection), linked singers, round anchor designation, dynamic round completion estimation and duration notices, singer pause/inactive states, round-scoped Singer Skip, one-time Special Singers, Scaryoke challenge wheel spins or manual category assignments with a distinct 12-color category palette, and a race-hardened Remote DJ tablet console (`dj.html`) with serialized action dispatch, `⤒` Move to Top, `🔗` Linked Singer badges, and cyclic `Step Next ▶` / `◀ Previous` stepping.
 - **Users** — Centralized user, performer, and staff management with high-DPI quick-search, profile management, and history.
 - **Settings** — Venue, DJ, banner, target monitor display & TV overscan guidance, and general app settings (theme, etc.).
 - **Display** — Controls the audience-facing display window(s)/monitor output, themed projection views, Holiday Rotation Screens (Off, Auto by show-night date, or explicit holiday themes with full-color Twemoji particles, glow halos, and drifting fog), live synth bars, and special event banners.

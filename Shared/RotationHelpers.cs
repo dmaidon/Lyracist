@@ -1,4 +1,4 @@
-// Edited on Nov 2, 2026 @ 10:29:00 -> Fix linked singer drag-reorder, anchor insertion, paused/current adjacency edge cases
+// Edited on Dec 14, 2026 @ 12:22:00 -> Add floatCurrentToTop guards to MoveSingerUp/Down and cyclic StepNextSinger/StepPreviousSinger helpers
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -905,6 +905,157 @@ namespace Lyracist.Shared
         }
 
         /// <summary>
+        /// Steps forward to the next eligible active singer in the rotation without recording a completed turn,
+        /// preserving the cyclic ring order of the rotation in both floating and non-floating modes.
+        /// Unlike calling <see cref="SetCurrentSinger{T}"/> directly on the next singer (which in float mode
+        /// pulls the next singer in front of the displaced current singer and causes them to ping-pong at the top),
+        /// floating mode rotates the active prefix ahead of the target singer to the bottom of the active partition
+        /// so the entire queue advances cleanly around the circle.
+        /// </summary>
+        public static T? StepNextSinger<T>(IList<T> singers, bool floatCurrentToTop = false, bool isLastRound = false) where T : class, IRotationSinger
+        {
+            ArgumentNullException.ThrowIfNull(singers);
+
+            int count = singers.Count;
+            if (count == 0) return null;
+
+            T? current = GetCurrentSinger(singers);
+            if (current == null)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    T s = singers[i];
+                    if (!s.IsInactive && !s.IsPaused && !s.IsSkipped && (!isLastRound || !s.HasSungInLastRound))
+                    {
+                        SetCurrentSinger(singers, s, floatCurrentToTop, isLastRound);
+                        return s;
+                    }
+                }
+                return null;
+            }
+
+            T? next = GetNextActiveSingers(singers, current, 1, isLastRound).FirstOrDefault();
+            if (next == null || next == current) return current;
+
+            if (!floatCurrentToTop)
+            {
+                ClearHighlights(singers);
+                next.IsCurrent = true;
+                MarkNextSinger(singers, next, isLastRound);
+                return next;
+            }
+
+            int firstInactive = count;
+            for (int i = 0; i < count; i++)
+            {
+                if (singers[i].IsInactive)
+                {
+                    firstInactive = i;
+                    break;
+                }
+            }
+
+            int maxActiveIdx = firstInactive - 1;
+            int nextIdx = singers.IndexOf(next);
+            if (nextIdx > 0 && maxActiveIdx > 0)
+            {
+                // Rotate every active entry ahead of `next` to the bottom of the active partition in order,
+                // keeping the entire active ring's cyclic order intact while landing `next` at index 0.
+                for (int step = 0; step < nextIdx; step++)
+                {
+                    MoveSingerInList(singers, 0, maxActiveIdx);
+                }
+            }
+
+            ClearHighlights(singers);
+            next.IsCurrent = true;
+            MarkNextSinger(singers, next, isLastRound);
+            return next;
+        }
+
+        /// <summary>
+        /// Steps backward to the previous eligible active singer in the rotation without losing cyclic queue order.
+        /// In floating mode, rotates the trailing active segment from the target singer through the end of the active
+        /// partition back up to index 0, cleanly reversing <see cref="StepNextSinger{T}"/> instead of pulling the
+        /// bottom singer out of sequence.
+        /// </summary>
+        public static T? StepPreviousSinger<T>(IList<T> singers, bool floatCurrentToTop = false, bool isLastRound = false) where T : class, IRotationSinger
+        {
+            ArgumentNullException.ThrowIfNull(singers);
+
+            int count = singers.Count;
+            if (count == 0) return null;
+
+            T? current = GetCurrentSinger(singers);
+            if (current == null)
+            {
+                for (int i = count - 1; i >= 0; i--)
+                {
+                    T s = singers[i];
+                    if (!s.IsInactive && !s.IsPaused && !s.IsSkipped && (!isLastRound || !s.HasSungInLastRound))
+                    {
+                        SetCurrentSinger(singers, s, floatCurrentToTop, isLastRound);
+                        return s;
+                    }
+                }
+                return null;
+            }
+
+            int currentIndex = singers.IndexOf(current);
+            if (currentIndex < 0) return null;
+
+            T? prev = null;
+            for (int i = 1; i < count; i++)
+            {
+                int prevIdx = (currentIndex - i + count) % count;
+                T candidate = singers[prevIdx];
+                if (candidate != current && !candidate.IsInactive && !candidate.IsPaused && !candidate.IsSkipped && (!isLastRound || !candidate.HasSungInLastRound))
+                {
+                    prev = candidate;
+                    break;
+                }
+            }
+
+            if (prev == null || prev == current) return current;
+
+            if (!floatCurrentToTop)
+            {
+                ClearHighlights(singers);
+                prev.IsCurrent = true;
+                MarkNextSinger(singers, prev, isLastRound);
+                return prev;
+            }
+
+            int firstInactive = count;
+            for (int i = 0; i < count; i++)
+            {
+                if (singers[i].IsInactive)
+                {
+                    firstInactive = i;
+                    break;
+                }
+            }
+
+            int maxActiveIdx = firstInactive - 1;
+            int targetIdx = singers.IndexOf(prev);
+            if (targetIdx > 0 && maxActiveIdx > 0 && targetIdx <= maxActiveIdx)
+            {
+                // Rotate the trailing active slice [targetIdx .. maxActiveIdx] up to the top in order,
+                // so `prev` lands at index 0 and the previous current singer shifts right behind it.
+                int steps = maxActiveIdx - targetIdx + 1;
+                for (int step = 0; step < steps; step++)
+                {
+                    MoveSingerInList(singers, maxActiveIdx, 0);
+                }
+            }
+
+            ClearHighlights(singers);
+            prev.IsCurrent = true;
+            MarkNextSinger(singers, prev, isLastRound);
+            return prev;
+        }
+
+        /// <summary>
         /// Fallback estimated performance length (seconds) used for a queued singer whose song
         /// duration is unknown/unresolved, when a caller doesn't pass its own DJ-configured value to
         /// <see cref="RecalculateEstimatedWaits{T}"/>. 4.75 minutes - closer to a typical song's
@@ -1245,16 +1396,23 @@ namespace Lyracist.Shared
         /// jumps past the entire linked pair so the pair is not broken apart.
         /// If <paramref name="entry"/> and the singer immediately above are linked partners, swaps their order within the pair.
         /// If <paramref name="entry"/> is the leading partner of an active linked pair, moves the pair up as a unit.
-        /// Enforces active/inactive boundary restrictions.
+        /// Enforces active/inactive boundary restrictions and, when <paramref name="floatCurrentToTop"/> is true,
+        /// prevents moving any non-current singer above the active current singer pinned at index 0.
         /// Returns true if a move occurred; false otherwise.
         /// </summary>
-        public static bool MoveSingerUp<T>(IList<T> singers, T entry) where T : class, IRotationSinger
+        public static bool MoveSingerUp<T>(IList<T> singers, T entry, bool floatCurrentToTop = false) where T : class, IRotationSinger
         {
             ArgumentNullException.ThrowIfNull(singers);
             if (entry == null) return false;
 
             int index = singers.IndexOf(entry);
             if (index <= 0) return false;
+
+            int minAllowedIndex = (floatCurrentToTop && singers.Count > 0 && singers[0].IsCurrent && !singers[0].IsInactive && !singers[0].IsPaused && !singers[0].IsSkipped)
+                ? 1
+                : 0;
+
+            if (index <= minAllowedIndex) return false;
 
             T above = singers[index - 1];
 
@@ -1270,6 +1428,7 @@ namespace Lyracist.Shared
             // Case 1: entry is linked to above (they are adjacent partners). Swap within pair.
             if (entryPartner != null && entryPartner == above)
             {
+                if (index - 1 < minAllowedIndex) return false;
                 MoveSingerInList(singers, index, index - 1);
                 return true;
             }
@@ -1278,6 +1437,11 @@ namespace Lyracist.Shared
             // Check if above's partner is at index - 2.
             if (abovePartner != null && index >= 2 && singers[index - 2] == abovePartner)
             {
+                if (index - 2 < minAllowedIndex)
+                {
+                    return false;
+                }
+
                 if (entry.IsInactive && !abovePartner.IsInactive)
                 {
                     return false;
@@ -1302,6 +1466,7 @@ namespace Lyracist.Shared
             // Move the pair up together past above.
             if (entryPartner != null && index + 1 < singers.Count && singers[index + 1] == entryPartner)
             {
+                if (index - 1 < minAllowedIndex) return false;
                 MoveSingerInList(singers, index, index - 1);
                 int partnerIdx = singers.IndexOf(entryPartner);
                 MoveSingerInList(singers, partnerIdx, index);
@@ -1309,6 +1474,7 @@ namespace Lyracist.Shared
             }
 
             // Normal move up 1 position
+            if (index - 1 < minAllowedIndex) return false;
             MoveSingerInList(singers, index, index - 1);
             return true;
         }
@@ -1319,16 +1485,22 @@ namespace Lyracist.Shared
         /// jumps past the entire linked pair so the pair is not broken apart.
         /// If <paramref name="entry"/> and the singer immediately below are linked partners, swaps their order within the pair.
         /// If <paramref name="entry"/> is the trailing partner of an active linked pair, moves the pair down as a unit.
-        /// Enforces active/inactive boundary restrictions.
+        /// Enforces active/inactive boundary restrictions and, when <paramref name="floatCurrentToTop"/> is true,
+        /// keeps the active current singer pinned at index 0.
         /// Returns true if a move occurred; false otherwise.
         /// </summary>
-        public static bool MoveSingerDown<T>(IList<T> singers, T entry) where T : class, IRotationSinger
+        public static bool MoveSingerDown<T>(IList<T> singers, T entry, bool floatCurrentToTop = false) where T : class, IRotationSinger
         {
             ArgumentNullException.ThrowIfNull(singers);
             if (entry == null) return false;
 
             int index = singers.IndexOf(entry);
             if (index < 0 || index >= singers.Count - 1) return false;
+
+            if (floatCurrentToTop && index == 0 && entry.IsCurrent && !entry.IsInactive && !entry.IsPaused && !entry.IsSkipped)
+            {
+                return false;
+            }
 
             T below = singers[index + 1];
 

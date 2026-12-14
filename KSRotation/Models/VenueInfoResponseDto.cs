@@ -1,4 +1,4 @@
-// Edited on Nov 14, 2026 @ 13:20:30 -> Add enablePatronTurnAlerts and recentBuzzEvents to VenueInfoResponseDto
+// Edited on Dec 14, 2026 @ 12:27:30 -> Add floatCurrentSingerToTop to VenueInfoResponseDto
 namespace KSRotation.Models
 {
     /// <summary>
@@ -54,6 +54,7 @@ namespace KSRotation.Models
         public string wifiSsid { get; set; } = string.Empty;
         public string wifiPassword { get; set; } = string.Empty;
         public bool isLastRound { get; set; }
+        public bool floatCurrentSingerToTop { get; set; } = true;
         public bool showQrCode { get; set; } = true;
         public bool listDjAndVenue { get; set; } = true;
         public double defaultSongLengthMinutes { get; set; } = 4.75;
