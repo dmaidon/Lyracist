@@ -1,4 +1,4 @@
-<!-- Edited on Dec 10, 2026 @ 10:35:00 -> Update Microsoft.Data.Sqlite to 11.0.1 -->
+<!-- Edited on Dec 13, 2026 @ 10:58:00 -> Add Family Feud app icon (familyfeud.ico / familyfeud_128.png) -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -17,10 +17,11 @@
     <Product>Family Feud — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.0</Version>
-    <AssemblyVersion>26.12.10.10</AssemblyVersion>
-    <FileVersion>26.12.10.10</FileVersion>
+    <AssemblyVersion>26.12.14.14</AssemblyVersion>
+    <FileVersion>26.12.14.14</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <BaseOutputPath>C:\VB26\Release\FamilyFeud</BaseOutputPath>
+    <ApplicationIcon>Assets\familyfeud.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -35,6 +36,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\familyfeud.ico" />
+    <Resource Include="Assets\familyfeud_128.png" />
+    <Content Include="Assets\familyfeud.ico" CopyToOutputDirectory="PreserveNewest" />
     <!-- Optional developer-supplied audio files (git-ignored; synthesized tones are used when absent) -->
     <Resource Include="Assets\*.mp3" />
     <Resource Include="Assets\*.wav" />

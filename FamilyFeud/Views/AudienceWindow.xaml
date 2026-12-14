@@ -1,9 +1,10 @@
-<!-- Edited on Dec 8, 2026 @ 15:25:00 -> Show 300-point win target and Winner banner on Audience Display -->
+<!-- Edited on Dec 13, 2026 @ 10:58:00 -> Set window icon to familyfeud.ico -->
 <Window x:Class="FamilyFeud.Views.AudienceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Family Feud — Audience Display"
         WindowStyle="None"
+        Icon="pack://application:,,,/Assets/familyfeud.ico"
         ResizeMode="NoResize"
         Background="#070B1E"
         KeyDown="OnKeyDown">
