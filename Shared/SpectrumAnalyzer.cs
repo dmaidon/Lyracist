@@ -1,4 +1,4 @@
-// Created on Oct 3, 2026 @ 14:40:00 -> Shared FFT spectrum analyzer (dB-scaled bands with auto-gain) used by Lyracist loopback capture and KSRotation line-in capture
+// Edited on Dec 15, 2026 @ 07:45:15 -> Extract windowing, band level, and auto-gain helpers to reduce cognitive complexity of GetBands
 using System;
 
 namespace Lyracist.Shared;
@@ -80,6 +80,22 @@ public sealed class SpectrumAnalyzer
             return _smoothedBars;
         }
 
+        float rms = LoadWindowedSamplesAndComputeRms();
+        if (rms < 0.0005f / sensitivity)
+        {
+            Decay(count);
+            return _smoothedBars;
+        }
+
+        ComputeFft(_fftReal, _fftImag);
+        PopulateLogarithmicBandLevels(count, sampleRate, sensitivity);
+        ApplyAutoGainAndSmoothing(count, sensitivity);
+
+        return _smoothedBars;
+    }
+
+    private float LoadWindowedSamplesAndComputeRms()
+    {
         float sumSquares = 0f;
         lock (_bufferLock)
         {
@@ -92,25 +108,19 @@ public sealed class SpectrumAnalyzer
                 _fftImag[i] = 0f;
             }
         }
+        return (float)Math.Sqrt(sumSquares / FftSize);
+    }
 
-        float rms = (float)Math.Sqrt(sumSquares / FftSize);
-        if (rms < 0.0005f / sensitivity)
-        {
-            Decay(count);
-            return _smoothedBars;
-        }
-
-        ComputeFft(_fftReal, _fftImag);
-
+    private void PopulateLogarithmicBandLevels(int count, int sampleRate, float sensitivity)
+    {
         // Sensitivity shifts the whole display up or down in dB (4x = +24 dB, 0.25x = -24 dB) so a
         // weak source such as a distant mic can rise above the display floor, not just fill the height.
         float sensitivityDb = 40f * (float)Math.Log10(sensitivity);
-
-        if (sampleRate <= 0) sampleRate = 48000;
-        double binWidth = (double)sampleRate / FftSize;
+        int effectiveRate = sampleRate > 0 ? sampleRate : 48000;
+        double binWidth = (double)effectiveRate / FftSize;
         const double minFreq = 32.0;
         const double maxFreq = 16000.0;
-        int maxBin = FftSize / 2 - 1;
+        const int maxBin = (FftSize / 2) - 1;
 
         for (int b = 0; b < count; b++)
         {
@@ -120,31 +130,35 @@ public sealed class SpectrumAnalyzer
             int binStart = Math.Clamp((int)(fStart / binWidth), 1, maxBin);
             int binEnd = Math.Clamp((int)(fEnd / binWidth), binStart, maxBin);
 
-            // Peak bin in the band (not the average): averaging washes narrow bass/kick peaks
-            // out across wide high-frequency bands and makes the display look sluggish.
-            float peakMag = 0f;
-            for (int k = binStart; k <= binEnd; k++)
-            {
-                float r = _fftReal[k];
-                float im = _fftImag[k];
-                float m = (float)Math.Sqrt(r * r + im * im);
-                if (m > peakMag) peakMag = m;
-            }
-
-            // Normalise to amplitude (Hann coherent gain = FftSize / 2), then to dB so bars follow
-            // perceived loudness instead of clipping at 1.0 on any real music signal.
+            float peakMag = PeakBinMagnitude(binStart, binEnd);
             float amplitude = peakMag * 2f / (FftSize * 0.5f);
             float db = 20f * (float)Math.Log10(Math.Max(amplitude, 1e-6f));
             float tilt = (float)b / count * 9f; // +dB tilt: highs carry less energy than bass
             _bandLevels[b] = Math.Clamp((db + tilt + sensitivityDb + DbFloor) / DbFloor, 0f, 1.5f);
         }
+    }
 
-        // Auto-gain: follow the loudest band with a slow release so the display fills the height at
-        // any playback volume while still showing dynamics (quiet passages = low bars). Sensitivity
-        // lowers the floor of that reference so weak sources (a distant mic) still fill the display.
+    private float PeakBinMagnitude(int binStart, int binEnd)
+    {
+        float peakMag = 0f;
+        for (int k = binStart; k <= binEnd; k++)
+        {
+            float r = _fftReal[k];
+            float im = _fftImag[k];
+            float m = (float)Math.Sqrt((r * r) + (im * im));
+            if (m > peakMag) peakMag = m;
+        }
+        return peakMag;
+    }
+
+    private void ApplyAutoGainAndSmoothing(int count, float sensitivity)
+    {
         float frameMax = 0f;
-        for (int b = 0; b < count; b++) frameMax = Math.Max(frameMax, _bandLevels[b]);
-        _gainRef = frameMax > _gainRef ? frameMax : _gainRef * 0.995f + frameMax * 0.005f;
+        for (int b = 0; b < count; b++)
+        {
+            frameMax = Math.Max(frameMax, _bandLevels[b]);
+        }
+        _gainRef = frameMax > _gainRef ? frameMax : (_gainRef * 0.995f) + (frameMax * 0.005f);
         _gainRef = Math.Max(_gainRef, 0.35f / sensitivity);
         float norm = 0.95f / _gainRef;
 
@@ -153,12 +167,9 @@ public sealed class SpectrumAnalyzer
             float target = Math.Clamp(_bandLevels[b] * norm, 0f, 1f);
             target *= target; // mild expansion separates beats from the sustained floor
 
-            // Asymmetric smoothing: near-instant attack, quick-but-smooth release
             float coeff = target > _smoothedBars[b] ? 0.9f : 0.3f;
             _smoothedBars[b] += (target - _smoothedBars[b]) * coeff;
         }
-
-        return _smoothedBars;
     }
 
     private void Decay(int count)

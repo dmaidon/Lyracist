@@ -1,4 +1,4 @@
-// Edited on Dec 11, 2026 @ 08:12:00 -> Open only contestant's chosen case at Final Two, then reveal last remaining case on host command
+// Edited on Dec 15, 2026 @ 07:45:00 -> Extract nested ternaries, add PendingDecision constant, and refactor StartNewGame/InteractWithCase/OpenCaseImmediate to reduce cognitive complexity
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -31,6 +31,7 @@ public sealed class DealGameEngine
     };
 
     private const int MaxUndoDepth = 50;
+    private const string PendingDecision = "Pending";
     private readonly Stack<string> _undoStack = new();
     private readonly IDealSoundService? _sound;
 
@@ -55,9 +56,17 @@ public sealed class DealGameEngine
     public BankerPersonality BankerPersonality
     {
         get => IsMulliganAlgorithmLocked ? BankerPersonality.Mulligan : _bankerPersonality;
-        set => _bankerPersonality = IsMulliganAlgorithmLocked
-            ? BankerPersonality.Mulligan
-            : (value == BankerPersonality.Mulligan ? BankerPersonality.Classic : value);
+        set
+        {
+            if (IsMulliganAlgorithmLocked)
+            {
+                _bankerPersonality = BankerPersonality.Mulligan;
+            }
+            else
+            {
+                _bankerPersonality = value == BankerPersonality.Mulligan ? BankerPersonality.Classic : value;
+            }
+        }
     }
 
     public GamePhase Phase { get; private set; } = GamePhase.Ready;
@@ -132,6 +141,24 @@ public sealed class DealGameEngine
             throw new ArgumentException("A Deal or No Deal board requires at least 4 prize slots.", nameof(preset));
         }
 
+        InitializeNewSessionMetadata(preset, contestantName, hostName, venueName, personality);
+        BuildPrizeSlotsAndRoundSchedule(preset);
+        Cases = BuildInitialCaseAssignments(manualCaseAmounts);
+        ResetLiveRoundState();
+
+        RecalculateExpectedValue();
+        string displayContestant = string.IsNullOrWhiteSpace(ContestantName) ? "Contestant" : ContestantName;
+        AddEvent("GAME_START", $"New {Cases.Count}-case game started ({PresetName}) for {displayContestant}.");
+        OnStateChanged();
+    }
+
+    private void InitializeNewSessionMetadata(
+        PrizeBoardPreset preset,
+        string? contestantName,
+        string? hostName,
+        string? venueName,
+        BankerPersonality personality)
+    {
         _undoStack.Clear();
         SavedGameId = null;
         TelemetrySessionId = $"{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..8]}";
@@ -143,7 +170,10 @@ public sealed class DealGameEngine
         VenueName = venueName?.Trim() ?? string.Empty;
         Notes = string.Empty;
         BankerPersonality = personality;
+    }
 
+    private void BuildPrizeSlotsAndRoundSchedule(PrizeBoardPreset preset)
+    {
         PrizeSlotDefinitions = preset.Slots
             .OrderBy(s => s.Amount)
             .Select((s, idx) => new PrizeSlotDefinition
@@ -157,7 +187,10 @@ public sealed class DealGameEngine
         RoundSchedule = preset.RoundSchedule is { Count: > 0 }
             ? [.. preset.RoundSchedule]
             : PrizeBoardPreset.BuildDefaultRoundSchedule(PrizeSlotDefinitions.Count);
+    }
 
+    private List<CaseSnapshot> BuildInitialCaseAssignments(Dictionary<int, decimal>? manualCaseAmounts)
+    {
         int half = PrizeSlotDefinitions.Count / 2;
         var assignedSlots = new List<(PrizeSlotDefinition Slot, PrizeTier Tier)>(PrizeSlotDefinitions.Count);
         for (int i = 0; i < PrizeSlotDefinitions.Count; i++)
@@ -167,43 +200,50 @@ public sealed class DealGameEngine
 
         if (manualCaseAmounts != null && manualCaseAmounts.Count == PrizeSlotDefinitions.Count)
         {
-            // Match manual assignments deterministically
-            var remainingPool = new List<(PrizeSlotDefinition Slot, PrizeTier Tier)>(assignedSlots);
-            Cases = [];
-            for (int num = 1; num <= PrizeSlotDefinitions.Count; num++)
-            {
-                decimal desired = manualCaseAmounts.TryGetValue(num, out var val) ? val : remainingPool[0].Slot.Amount;
-                int matchIdx = remainingPool.FindIndex(x => x.Slot.Amount == desired);
-                if (matchIdx < 0) matchIdx = 0;
-                var picked = remainingPool[matchIdx];
-                remainingPool.RemoveAt(matchIdx);
-                Cases.Add(new CaseSnapshot
-                {
-                    CaseNumber = num,
-                    Amount = picked.Slot.Amount,
-                    CustomLabel = picked.Slot.CustomLabel,
-                    Tier = picked.Tier
-                });
-            }
+            return BuildManualCaseAssignments(assignedSlots, manualCaseAmounts);
         }
-        else
+
+        for (int i = assignedSlots.Count - 1; i > 0; i--)
         {
-            // Cryptographically fair Fisher-Yates shuffle
-            for (int i = assignedSlots.Count - 1; i > 0; i--)
-            {
-                int j = RandomNumberGenerator.GetInt32(i + 1);
-                (assignedSlots[i], assignedSlots[j]) = (assignedSlots[j], assignedSlots[i]);
-            }
-
-            Cases = assignedSlots.Select((entry, idx) => new CaseSnapshot
-            {
-                CaseNumber = idx + 1,
-                Amount = entry.Slot.Amount,
-                CustomLabel = entry.Slot.CustomLabel,
-                Tier = entry.Tier
-            }).ToList();
+            int j = RandomNumberGenerator.GetInt32(i + 1);
+            (assignedSlots[i], assignedSlots[j]) = (assignedSlots[j], assignedSlots[i]);
         }
 
+        return assignedSlots.Select((entry, idx) => new CaseSnapshot
+        {
+            CaseNumber = idx + 1,
+            Amount = entry.Slot.Amount,
+            CustomLabel = entry.Slot.CustomLabel,
+            Tier = entry.Tier
+        }).ToList();
+    }
+
+    private static List<CaseSnapshot> BuildManualCaseAssignments(
+        List<(PrizeSlotDefinition Slot, PrizeTier Tier)> assignedSlots,
+        Dictionary<int, decimal> manualCaseAmounts)
+    {
+        var remainingPool = new List<(PrizeSlotDefinition Slot, PrizeTier Tier)>(assignedSlots);
+        var manualCases = new List<CaseSnapshot>(assignedSlots.Count);
+        for (int num = 1; num <= assignedSlots.Count; num++)
+        {
+            decimal desired = manualCaseAmounts.TryGetValue(num, out var val) ? val : remainingPool[0].Slot.Amount;
+            int matchIdx = remainingPool.FindIndex(x => x.Slot.Amount == desired);
+            if (matchIdx < 0) matchIdx = 0;
+            var picked = remainingPool[matchIdx];
+            remainingPool.RemoveAt(matchIdx);
+            manualCases.Add(new CaseSnapshot
+            {
+                CaseNumber = num,
+                Amount = picked.Slot.Amount,
+                CustomLabel = picked.Slot.CustomLabel,
+                Tier = picked.Tier
+            });
+        }
+        return manualCases;
+    }
+
+    private void ResetLiveRoundState()
+    {
         Phase = GamePhase.SelectContestantCase;
         Outcome = GameOutcome.InProgress;
         CurrentRound = 1;
@@ -221,10 +261,6 @@ public sealed class DealGameEngine
         StartedUtc = DateTime.UtcNow;
         OfferHistory = [];
         EventLog = [];
-
-        RecalculateExpectedValue();
-        AddEvent("GAME_START", $"New {Cases.Count}-case game started ({PresetName}) for {(string.IsNullOrWhiteSpace(ContestantName) ? "Contestant" : ContestantName)}.");
-        OnStateChanged();
     }
 
     public bool SwapCaseAssignmentsBeforeStart(int caseNumberA, int caseNumberB)
@@ -272,39 +308,12 @@ public sealed class DealGameEngine
 
         if (Phase == GamePhase.CaseStaged)
         {
-            if (StagedCaseNumber == caseNumber)
-            {
-                return RevealStagedCase();
-            }
-
-            var otherTarget = Cases.FirstOrDefault(c => c.CaseNumber == caseNumber);
-            if (otherTarget == null || otherTarget.IsOpened || otherTarget.IsContestantCase)
-            {
-                return false;
-            }
-
-            if (suspenseMode)
-            {
-                PushUndo();
-                StagedCaseNumber = caseNumber;
-                _sound?.PlaySuspenseDrumroll();
-                OnStateChanged();
-                return true;
-            }
-
-            return OpenCaseImmediate(otherTarget);
+            return InteractWhileCaseStaged(caseNumber, suspenseMode);
         }
 
-        if (Phase == GamePhase.ProveoutOffer)
+        if (Phase == GamePhase.ProveoutOffer && !TryAdvanceFromProveoutOfferForCase(caseNumber))
         {
-            // Allow host to seamlessly click the next briefcase without having to click Continue first.
-            // Check the target first so a stray click can't advance the Proveout round.
-            var next = Cases.FirstOrDefault(c => c.CaseNumber == caseNumber);
-            if (next == null || next.IsOpened || next.IsContestantCase)
-            {
-                return false;
-            }
-            ContinueProveout();
+            return false;
         }
 
         if (Phase is not (GamePhase.OpenCases or GamePhase.Proveout))
@@ -313,29 +322,62 @@ public sealed class DealGameEngine
         }
 
         var target = Cases.FirstOrDefault(c => c.CaseNumber == caseNumber);
-        if (target == null || target.IsOpened) return false;
+        if (target?.IsOpened != false) return false;
 
-        // In normal play, cannot open contestant's case directly; in Proveout (or post-game reveal), allowed when unopened
         if (target.IsContestantCase)
         {
-            if (Phase == GamePhase.Proveout && UnopenedCasesCount == 1)
-            {
-                return OpenCaseImmediate(target);
-            }
-            return false;
+            return Phase == GamePhase.Proveout && UnopenedCasesCount == 1 && OpenCaseImmediate(target);
         }
 
         if (suspenseMode && Phase == GamePhase.OpenCases)
         {
-            PushUndo();
-            StagedCaseNumber = caseNumber;
-            Phase = GamePhase.CaseStaged;
-            _sound?.PlaySuspenseDrumroll();
-            OnStateChanged();
-            return true;
+            return StageCaseForSuspense(caseNumber, enterStagedPhase: true);
         }
 
         return OpenCaseImmediate(target);
+    }
+
+    private bool InteractWhileCaseStaged(int caseNumber, bool suspenseMode)
+    {
+        if (StagedCaseNumber == caseNumber)
+        {
+            return RevealStagedCase();
+        }
+
+        var otherTarget = Cases.FirstOrDefault(c => c.CaseNumber == caseNumber);
+        if (otherTarget == null || otherTarget.IsOpened || otherTarget.IsContestantCase)
+        {
+            return false;
+        }
+
+        return suspenseMode
+            ? StageCaseForSuspense(caseNumber, enterStagedPhase: false)
+            : OpenCaseImmediate(otherTarget);
+    }
+
+    private bool TryAdvanceFromProveoutOfferForCase(int caseNumber)
+    {
+        // Allow host to seamlessly click the next briefcase without having to click Continue first.
+        var next = Cases.FirstOrDefault(c => c.CaseNumber == caseNumber);
+        if (next == null || next.IsOpened || next.IsContestantCase)
+        {
+            return false;
+        }
+        ContinueProveout();
+        return true;
+    }
+
+    private bool StageCaseForSuspense(int caseNumber, bool enterStagedPhase)
+    {
+        PushUndo();
+        StagedCaseNumber = caseNumber;
+        if (enterStagedPhase)
+        {
+            Phase = GamePhase.CaseStaged;
+        }
+        _sound?.PlaySuspenseDrumroll();
+        OnStateChanged();
+        return true;
     }
 
     public bool RevealStagedCase()
@@ -370,21 +412,9 @@ public sealed class DealGameEngine
 
         bool isTopPrize = target.Amount >= BoardTopPrize && BoardTopPrize > 0;
         bool deferSoundsToAnimator = CaseOpened != null;
-
         if (!deferSoundsToAnimator)
         {
-            if (isTopPrize)
-            {
-                _sound?.PlayTopPrizeEliminated();
-            }
-            else if (target.Tier == PrizeTier.High)
-            {
-                _sound?.PlayHighReveal();
-            }
-            else
-            {
-                _sound?.PlayLowReveal();
-            }
+            PlayImmediateCaseRevealSound(target, isTopPrize);
         }
 
         string formatted = CurrencyFormatter.FormatWithLabel(target.Amount, target.CustomLabel, CurrencySymbol);
@@ -393,42 +423,7 @@ public sealed class DealGameEngine
 
         if (Phase == GamePhase.Proveout)
         {
-            CasesRemainingToOpenThisRound = Math.Max(0, CasesRemainingToOpenThisRound - 1);
-            bool triggeredProveoutOffer = false;
-
-            if (UnopenedCasesCount == 0)
-            {
-                Phase = GamePhase.GameOver;
-                AddEvent("PROVEOUT_COMPLETE", "All remaining cases revealed in Proveout mode.");
-            }
-            else if (UnopenedCasesCount == 1)
-            {
-                // Only the contestant's personal case remains — ready to reveal!
-                CasesRemainingToOpenThisRound = 1;
-            }
-            else if (CasesRemainingToOpenThisRound == 0 || UnopenedCasesCount == 2)
-            {
-                PrepareBankerOfferCalculation();
-                decimal whatIfOffer = CurrentBankerOffer ?? 0m;
-                Phase = GamePhase.ProveoutOffer;
-                triggeredProveoutOffer = true;
-
-                OfferHistory.Add(new BankerOfferRecord
-                {
-                    RoundNumber = CurrentRound,
-                    CasesRemaining = UnopenedCasesCount,
-                    SuggestedAmount = SuggestedBankerOffer ?? whatIfOffer,
-                    ActualAmount = whatIfOffer,
-                    ExpectedValue = CurrentExpectedValue,
-                    BankerMessage = CurrentBankerMessage,
-                    Decision = "WHAT IF",
-                    TimestampUtc = DateTime.UtcNow
-                });
-
-                if (!deferSoundsToAnimator) _sound?.PlayOfferReveal();
-                AddEvent("PROVEOUT_OFFER", $"Proveout Round {CurrentRound}: If you had said 'No Deal', your offer would have been {CurrencyFormatter.FormatOffer(whatIfOffer, CurrencySymbol)}.", whatIfOffer);
-            }
-
+            bool triggeredProveoutOffer = AdvanceProveoutAfterCaseOpen(deferSoundsToAnimator);
             CaseOpened?.Invoke(this, new CaseRevealEventArgs(
                 target.CaseNumber, target.Amount, target.CustomLabel, CurrencySymbol,
                 target.Tier, isTopPrize, target.IsContestantCase,
@@ -438,36 +433,97 @@ public sealed class DealGameEngine
             return true;
         }
 
-        CasesRemainingToOpenThisRound = Math.Max(0, CasesRemainingToOpenThisRound - 1);
-
-        bool triggeredBanker = false;
-        int remainingUnopened = UnopenedCasesCount;
-        if (remainingUnopened <= 2)
-        {
-            PrepareBankerOfferCalculation();
-            Phase = GamePhase.BankerCalling;
-            triggeredBanker = true;
-            if (!deferSoundsToAnimator) _sound?.PlayBankerRing();
-            AddEvent("BANKER_RING", "Final 2 cases remain — The Banker is calling with a final offer!");
-        }
-        else if (CasesRemainingToOpenThisRound == 0)
-        {
-            PrepareBankerOfferCalculation();
-            Phase = GamePhase.BankerCalling;
-            triggeredBanker = true;
-            if (!deferSoundsToAnimator) _sound?.PlayBankerRing();
-            AddEvent("BANKER_RING", $"End of Round {CurrentRound} — The Banker is calling!");
-        }
-        else
-        {
-            Phase = GamePhase.OpenCases;
-        }
-
+        bool triggeredBanker = AdvanceStandardPlayAfterCaseOpen(deferSoundsToAnimator);
         CaseOpened?.Invoke(this, new CaseRevealEventArgs(
             target.CaseNumber, target.Amount, target.CustomLabel, CurrencySymbol,
             target.Tier, isTopPrize, target.IsContestantCase, triggeredBanker));
         OnStateChanged();
         return true;
+    }
+
+    private void PlayImmediateCaseRevealSound(CaseSnapshot target, bool isTopPrize)
+    {
+        if (isTopPrize)
+        {
+            _sound?.PlayTopPrizeEliminated();
+        }
+        else if (target.Tier == PrizeTier.High)
+        {
+            _sound?.PlayHighReveal();
+        }
+        else
+        {
+            _sound?.PlayLowReveal();
+        }
+    }
+
+    private bool AdvanceProveoutAfterCaseOpen(bool deferSoundsToAnimator)
+    {
+        CasesRemainingToOpenThisRound = Math.Max(0, CasesRemainingToOpenThisRound - 1);
+
+        if (UnopenedCasesCount == 0)
+        {
+            Phase = GamePhase.GameOver;
+            AddEvent("PROVEOUT_COMPLETE", "All remaining cases revealed in Proveout mode.");
+            return false;
+        }
+
+        if (UnopenedCasesCount == 1)
+        {
+            CasesRemainingToOpenThisRound = 1;
+            return false;
+        }
+
+        if (CasesRemainingToOpenThisRound != 0 && UnopenedCasesCount != 2)
+        {
+            return false;
+        }
+
+        PrepareBankerOfferCalculation();
+        decimal whatIfOffer = CurrentBankerOffer ?? 0m;
+        Phase = GamePhase.ProveoutOffer;
+
+        OfferHistory.Add(new BankerOfferRecord
+        {
+            RoundNumber = CurrentRound,
+            CasesRemaining = UnopenedCasesCount,
+            SuggestedAmount = SuggestedBankerOffer ?? whatIfOffer,
+            ActualAmount = whatIfOffer,
+            ExpectedValue = CurrentExpectedValue,
+            BankerMessage = CurrentBankerMessage,
+            Decision = "WHAT IF",
+            TimestampUtc = DateTime.UtcNow
+        });
+
+        if (!deferSoundsToAnimator) _sound?.PlayOfferReveal();
+        AddEvent("PROVEOUT_OFFER", $"Proveout Round {CurrentRound}: If you had said 'No Deal', your offer would have been {CurrencyFormatter.FormatOffer(whatIfOffer, CurrencySymbol)}.", whatIfOffer);
+        return true;
+    }
+
+    private bool AdvanceStandardPlayAfterCaseOpen(bool deferSoundsToAnimator)
+    {
+        CasesRemainingToOpenThisRound = Math.Max(0, CasesRemainingToOpenThisRound - 1);
+
+        if (UnopenedCasesCount <= 2)
+        {
+            PrepareBankerOfferCalculation();
+            Phase = GamePhase.BankerCalling;
+            if (!deferSoundsToAnimator) _sound?.PlayBankerRing();
+            AddEvent("BANKER_RING", "Final 2 cases remain — The Banker is calling with a final offer!");
+            return true;
+        }
+
+        if (CasesRemainingToOpenThisRound == 0)
+        {
+            PrepareBankerOfferCalculation();
+            Phase = GamePhase.BankerCalling;
+            if (!deferSoundsToAnimator) _sound?.PlayBankerRing();
+            AddEvent("BANKER_RING", $"End of Round {CurrentRound} — The Banker is calling!");
+            return true;
+        }
+
+        Phase = GamePhase.OpenCases;
+        return false;
     }
 
     public bool TriggerBankerCallNow()
@@ -511,7 +567,7 @@ public sealed class DealGameEngine
         Phase = GamePhase.BankerOffer;
 
         // Replace pending offer for same round if DJ adjusts live, otherwise append
-        var existingPending = OfferHistory.LastOrDefault(o => o.Decision == "Pending" && o.RoundNumber == CurrentRound);
+        var existingPending = OfferHistory.LastOrDefault(o => o.Decision == PendingDecision && o.RoundNumber == CurrentRound);
         if (existingPending != null)
         {
             existingPending.ActualAmount = actualOffer;
@@ -528,7 +584,7 @@ public sealed class DealGameEngine
                 ActualAmount = actualOffer,
                 ExpectedValue = CurrentExpectedValue,
                 BankerMessage = message,
-                Decision = "Pending",
+                Decision = PendingDecision,
                 TimestampUtc = DateTime.UtcNow
             });
         }
@@ -550,7 +606,7 @@ public sealed class DealGameEngine
         Outcome = GameOutcome.DealAccepted;
         Phase = GamePhase.GameOver;
 
-        var pending = OfferHistory.LastOrDefault(o => o.Decision == "Pending");
+        var pending = OfferHistory.LastOrDefault(o => o.Decision == PendingDecision);
         if (pending != null) pending.Decision = "DEAL";
 
         _sound?.PlayDealAccepted();
@@ -564,7 +620,7 @@ public sealed class DealGameEngine
         if (Phase != GamePhase.BankerOffer) return false;
 
         PushUndo();
-        var pending = OfferHistory.LastOrDefault(o => o.Decision == "Pending");
+        var pending = OfferHistory.LastOrDefault(o => o.Decision == PendingDecision);
         if (pending != null) pending.Decision = "NO DEAL";
 
         _sound?.PlayNoDeal();
@@ -1001,10 +1057,17 @@ public sealed class DealGameEngine
         foreach (var c in Cases.OrderBy(x => x.CaseNumber))
         {
             string val = CurrencyFormatter.FormatWithLabel(c.Amount, c.CustomLabel, CurrencySymbol);
-            string marker = c.IsContestantCase ? " [CONTESTANT CASE]" : c.IsOpened ? " [OPENED]" : "";
+            string marker = GetCheatSheetCaseMarker(c);
             sb.AppendLine($"Case #{c.CaseNumber,2}:  {val,-24}{marker}");
         }
         return sb.ToString();
+    }
+
+    private static string GetCheatSheetCaseMarker(CaseSnapshot c)
+    {
+        if (c.IsContestantCase) return " [CONTESTANT CASE]";
+        if (c.IsOpened) return " [OPENED]";
+        return string.Empty;
     }
 
     private int GetPicksForRound(int roundNumber)

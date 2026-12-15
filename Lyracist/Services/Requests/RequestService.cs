@@ -1,4 +1,4 @@
-// Edited on Dec 15, 2026 @ 07:11:00 -> Use AsEnumerable instead of ToList before Select projection
+// Edited on Dec 15, 2026 @ 07:47:20 -> Make GetByStatus static (S2325) and use AsEnumerable before Select projection
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -84,7 +84,7 @@ public class RequestService : IRequestService
         RequestsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private List<RequestInfo> GetByStatus(string status)
+    private static List<RequestInfo> GetByStatus(string status)
     {
         using var context = new LyracistDbContext();
         return [.. context.MusicRequests

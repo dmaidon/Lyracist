@@ -1,4 +1,4 @@
-// Edited on Dec 15, 2026 @ 07:13:30 -> Refactor endpoints into focused handlers, use EF.Functions.Collate NOCASE, await CancelAsync, and resolve SonarLint/RCS/CA1859 diagnostics
+// Edited on Dec 15, 2026 @ 07:49:00 -> Extract repeated header/MIME/log/collation constants, use Select in FirstLanUnicastIPv4, await using dbContext, and clean up SonarLint messages
 using System;
 using System.IO;
 using System.Linq;
@@ -61,6 +61,12 @@ public class TabletLyricsServer(
 
     private const string MobilePortalWritePolicy = "mobile-portal-write";
     private const string MobilePortalSearchPolicy = "mobile-portal-search";
+    private const string LogAppName = "Lyracist";
+    private const string HtmlContentType = "text/html";
+    private const string SessionTokenHeader = "X-Session-Token";
+    private const string SessionTokenRequiredMessage = "Session token is required.";
+    private const string SingerNameRequiredMessage = "Singer name is required.";
+    private const string NoCaseCollation = "NOCASE";
 
     // Generous caps on mobile-submitted text: enough for any real request, small enough that a
     // buggy or malicious phone can't bloat the request queue/DB with oversized repeated payloads.
@@ -116,13 +122,13 @@ public class TabletLyricsServer(
 
     private static System.Net.IPAddress? FirstLanUnicastIPv4(System.Net.NetworkInformation.NetworkInterface netInterface)
     {
-        foreach (var ip in netInterface.GetIPProperties().UnicastAddresses)
+        foreach (var address in netInterface.GetIPProperties().UnicastAddresses.Select(ip => ip.Address))
         {
-            if (ip.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) continue;
-            string ipStr = ip.Address.ToString();
+            if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) continue;
+            string ipStr = address.ToString();
             if (!ipStr.StartsWith("127.", StringComparison.Ordinal) && !ipStr.StartsWith("169.254", StringComparison.Ordinal))
             {
-                return ip.Address;
+                return address;
             }
         }
         return null;
@@ -237,13 +243,13 @@ public class TabletLyricsServer(
                 }
                 catch (Exception ex)
                 {
-                    Lyracist.Shared.Globals.LogError("Lyracist", "Tablet Lyrics Kestrel Server error", ex);
+                    Lyracist.Shared.Globals.LogError(LogAppName, "Tablet Lyrics Kestrel Server error", ex);
                 }
             }, token);
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Failed to initialize Tablet Lyrics Server", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Failed to initialize Tablet Lyrics Server", ex);
         }
 
         return Task.CompletedTask;
@@ -317,16 +323,16 @@ public class TabletLyricsServer(
             // Serve index.html directly under /monitor
             app.MapGet("/monitor", async (HttpContext context) =>
             {
-                context.Response.ContentType = "text/html";
+                context.Response.ContentType = HtmlContentType;
                 await context.Response.SendFileAsync(Path.Combine(clientPath, "index.html"));
             });
         }
 
-        app.MapGet("/", () => Results.Content(GetMobilePortalHtml(), "text/html"));
-        app.MapGet("/join", () => Results.Content(GetMobilePortalHtml(), "text/html"));
-        app.MapGet("/request", () => Results.Content(GetMobilePortalHtml(), "text/html"));
-        app.MapGet("/kiosk", () => Results.Content(GetKioskHtml(), "text/html"));
-        app.MapGet("/kiosk.html", () => Results.Content(GetKioskHtml(), "text/html"));
+        app.MapGet("/", () => Results.Content(GetMobilePortalHtml(), HtmlContentType));
+        app.MapGet("/join", () => Results.Content(GetMobilePortalHtml(), HtmlContentType));
+        app.MapGet("/request", () => Results.Content(GetMobilePortalHtml(), HtmlContentType));
+        app.MapGet("/kiosk", () => Results.Content(GetKioskHtml(), HtmlContentType));
+        app.MapGet("/kiosk.html", () => Results.Content(GetKioskHtml(), HtmlContentType));
     }
 
     /// <summary>The mutating actions a singer's phone can take: join, submit a request, rate a performance, spin the Scaryoke wheel.</summary>
@@ -341,7 +347,7 @@ public class TabletLyricsServer(
 
     private IResult HandleJoinRequest(MobileJoinDto dto, HttpContext context)
     {
-        var sessionToken = context.Request.Headers["X-Session-Token"].ToString();
+        var sessionToken = context.Request.Headers[SessionTokenHeader].ToString();
         if (string.IsNullOrWhiteSpace(dto.SingerName))
         {
             return Results.BadRequest(new { error = "Name is required." });
@@ -352,7 +358,7 @@ public class TabletLyricsServer(
         }
         if (string.IsNullOrWhiteSpace(sessionToken))
         {
-            return Results.BadRequest(new { error = "Session token is required." });
+            return Results.BadRequest(new { error = SessionTokenRequiredMessage });
         }
 
         return ValidateSingerToken(dto.SingerName, sessionToken)
@@ -362,10 +368,10 @@ public class TabletLyricsServer(
 
     private IResult HandleMobileSongRequest(MobileRequestDto dto, HttpContext context)
     {
-        var sessionToken = context.Request.Headers["X-Session-Token"].ToString();
+        var sessionToken = context.Request.Headers[SessionTokenHeader].ToString();
         if (string.IsNullOrWhiteSpace(sessionToken))
         {
-            return Results.BadRequest(new { error = "Session token is required." });
+            return Results.BadRequest(new { error = SessionTokenRequiredMessage });
         }
         if (!ValidateSingerToken(dto.SingerName ?? "Anonymous", sessionToken))
         {
@@ -500,7 +506,7 @@ public class TabletLyricsServer(
         }
         else
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", $"Failed to auto-accept {originLabel} request into rotation", queueError!);
+            Lyracist.Shared.Globals.LogError(LogAppName, $"Failed to auto-accept {originLabel} request into rotation", queueError!);
         }
     }
 
@@ -524,21 +530,21 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Failed to save rating from /api/rate", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Failed to save rating from /api/rate", ex);
             return Results.Problem("Failed to save rating.", statusCode: StatusCodes.Status500InternalServerError);
         }
     }
 
     private IResult? ValidateRatingRequest(MobileRatingDto dto, HttpContext context, out string sessionToken)
     {
-        sessionToken = context.Request.Headers["X-Session-Token"].ToString();
+        sessionToken = context.Request.Headers[SessionTokenHeader].ToString();
         if (string.IsNullOrWhiteSpace(sessionToken))
         {
-            return Results.BadRequest(new { error = "Session token is required." });
+            return Results.BadRequest(new { error = SessionTokenRequiredMessage });
         }
         if (string.IsNullOrWhiteSpace(dto.SingerName) || dto.SingerName == "None")
         {
-            return Results.BadRequest(new { error = "Singer name is required." });
+            return Results.BadRequest(new { error = SingerNameRequiredMessage });
         }
         if (ExceedsLength(dto.SingerName, MaxNameLength))
         {
@@ -572,7 +578,7 @@ public class TabletLyricsServer(
         await _ratingLock.WaitAsync();
         try
         {
-            using var dbContext = new Lyracist.Data.LyracistDbContext();
+            await using var dbContext = new Lyracist.Data.LyracistDbContext();
             var dbSinger = await dbContext.Singers.FirstOrDefaultAsync(s => s.Name == singerName);
             if (dbSinger == null)
             {
@@ -616,17 +622,17 @@ public class TabletLyricsServer(
             }
             catch (Exception ex)
             {
-                Lyracist.Shared.Globals.LogError("Lyracist", "Failed to update rotation memory model on dispatcher thread", ex);
+                Lyracist.Shared.Globals.LogError(LogAppName, "Failed to update rotation memory model on dispatcher thread", ex);
             }
         }));
     }
 
     private IResult HandleScaryokeSpin(ScaryokeSpinDto? dto, HttpContext context)
     {
-        var sessionToken = context.Request.Headers["X-Session-Token"].ToString();
+        var sessionToken = context.Request.Headers[SessionTokenHeader].ToString();
         if (string.IsNullOrWhiteSpace(sessionToken))
         {
-            return Results.BadRequest(new { error = "Session token is required." });
+            return Results.BadRequest(new { error = SessionTokenRequiredMessage });
         }
         if (!_karaoke.IsScaryokeMode)
         {
@@ -727,7 +733,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Failed to read logs for /api/logs", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Failed to read logs for /api/logs", ex);
             return Results.Problem("Failed to read logs.", statusCode: StatusCodes.Status500InternalServerError);
         }
     }
@@ -746,14 +752,14 @@ public class TabletLyricsServer(
     {
         if (string.IsNullOrWhiteSpace(dto.Name))
         {
-            return Results.BadRequest(new { error = "Singer name is required." });
+            return Results.BadRequest(new { error = SingerNameRequiredMessage });
         }
 
         string name = Lyracist.Shared.NameFormatting.ProperCase(dto.Name.Trim());
         string pin = dto.Pin?.Trim() ?? string.Empty;
 
         await using var context = new Lyracist.Data.LyracistDbContext();
-        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == name);
+        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, NoCaseCollation) == name);
         if (dbSinger == null)
         {
             dbSinger = new Lyracist.Data.Models.Singer
@@ -786,14 +792,14 @@ public class TabletLyricsServer(
     {
         if (string.IsNullOrWhiteSpace(dto.Name))
         {
-            return Results.BadRequest(new { error = "Singer name is required." });
+            return Results.BadRequest(new { error = SingerNameRequiredMessage });
         }
 
         string name = Lyracist.Shared.NameFormatting.ProperCase(dto.Name.Trim());
         string pin = dto.Pin?.Trim() ?? string.Empty;
 
         await using var context = new Lyracist.Data.LyracistDbContext();
-        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == name);
+        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, NoCaseCollation) == name);
         if (dbSinger == null || dbSinger.PinCode != pin)
         {
             return Results.Json(new { error = "Unauthorized profile update." }, statusCode: StatusCodes.Status401Unauthorized);
@@ -818,7 +824,7 @@ public class TabletLyricsServer(
     {
         if (string.IsNullOrWhiteSpace(dto.Name))
         {
-            return Results.BadRequest(new { error = "Singer name is required." });
+            return Results.BadRequest(new { error = SingerNameRequiredMessage });
         }
 
         string name = Lyracist.Shared.NameFormatting.ProperCase(dto.Name.Trim());
@@ -826,7 +832,7 @@ public class TabletLyricsServer(
         string imageBase64 = dto.Image ?? string.Empty;
 
         await using var context = new Lyracist.Data.LyracistDbContext();
-        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == name);
+        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, NoCaseCollation) == name);
         if (dbSinger == null || dbSinger.PinCode != pin)
         {
             return Results.Json(new { error = "Unauthorized avatar upload." }, statusCode: StatusCodes.Status401Unauthorized);
@@ -882,7 +888,7 @@ public class TabletLyricsServer(
 
         string singerName = name.Trim();
         await using var context = new Lyracist.Data.LyracistDbContext();
-        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == singerName);
+        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, NoCaseCollation) == singerName);
         if (dbSinger == null || string.IsNullOrEmpty(dbSinger.AvatarSource))
         {
             return Results.NotFound();
@@ -1022,7 +1028,7 @@ public class TabletLyricsServer(
             }
             catch (Exception ex)
             {
-                Lyracist.Shared.Globals.LogError("Lyracist", "Error during Tablet Lyrics Server cleanup", ex);
+                Lyracist.Shared.Globals.LogError(LogAppName, "Error during Tablet Lyrics Server cleanup", ex);
             }
             finally
             {
@@ -1166,7 +1172,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Error broadcasting patron buzz alert", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Error broadcasting patron buzz alert", ex);
         }
     }
 
@@ -1180,7 +1186,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Error broadcasting turn alerts setting", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Error broadcasting turn alerts setting", ex);
         }
     }
 
@@ -1213,7 +1219,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Error broadcasting scaryoke availability", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Error broadcasting scaryoke availability", ex);
         }
     }
 
@@ -1227,7 +1233,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Error broadcasting queue", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Error broadcasting queue", ex);
         }
     }
 
@@ -1258,7 +1264,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Error broadcasting active singer", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Error broadcasting active singer", ex);
         }
     }
 
@@ -1277,7 +1283,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Error broadcasting emoji theme", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Error broadcasting emoji theme", ex);
         }
     }
 
@@ -1295,7 +1301,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Error broadcasting next singer", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Error broadcasting next singer", ex);
         }
     }
 
@@ -1320,7 +1326,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Error broadcasting lyrics", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Error broadcasting lyrics", ex);
         }
     }
 
@@ -1346,7 +1352,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Error broadcasting scaryoke spin start", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Error broadcasting scaryoke spin start", ex);
         }
     }
 
@@ -1360,7 +1366,7 @@ public class TabletLyricsServer(
         }
         catch (Exception ex)
         {
-            Lyracist.Shared.Globals.LogError("Lyracist", "Error broadcasting scaryoke spin complete", ex);
+            Lyracist.Shared.Globals.LogError(LogAppName, "Error broadcasting scaryoke spin complete", ex);
         }
     }
 
@@ -1375,7 +1381,10 @@ public class TabletLyricsServer(
         if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46) return true;
         // WebP (RIFF....WEBP)
         if (bytes.Length >= 12 && bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46 &&
-            bytes[8] == 0x57 && bytes[9] == 0x45 && bytes[10] == 0x42 && bytes[11] == 0x50) return true;
+            bytes[8] == 0x57 && bytes[9] == 0x45 && bytes[10] == 0x42 && bytes[11] == 0x50)
+        {
+            return true;
+        }
         return false;
     }
 

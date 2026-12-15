@@ -1,4 +1,4 @@
-// Edited on Dec 14, 2026 @ 12:26:00 -> Delegate OnToggleSingerPausedClicked to MainViewModel.TogglePauseSingerCommand
+// Edited on Dec 15, 2026 @ 07:47:00 -> Discard int.TryParse return value in HandleHandoffUriAsync (CA1806)
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -103,7 +103,7 @@ public partial class MainPage : ContentPage
             var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
             string host = query["host"] ?? "";
             string portStr = query["port"] ?? "5000";
-            int.TryParse(portStr, out int port);
+            _ = int.TryParse(portStr, out int port);
             if (port == 0) port = 5000;
             string pin = query["pin"] ?? "";
 

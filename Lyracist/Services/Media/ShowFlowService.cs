@@ -1,4 +1,4 @@
-// Edited on Oct 7, 2026 @ 19:45:00 -> Wire loudness leveling, cue points, and playback settings to BGM players
+// Edited on Dec 15, 2026 @ 07:47:15 -> Remove unused _rng field, StartAutoAdvanceCountdown method, and simplify TriggerAutoAdvanceNow null-coalescing
 using System;
 using System.Linq;
 using System.Threading;
@@ -34,7 +34,6 @@ public class ShowFlowService : IShowFlowService
     private System.Threading.CancellationTokenSource? _fillInDelayCts;
     private System.Threading.CancellationTokenSource? _endRotationDelayCts;
     private System.Threading.CancellationTokenSource? _unduckTimerCts;
-    private static readonly Random _rng = new();
 
     public bool IsOpeningPlaying => _opening.IsPlaying;
     public bool IsFillInPlaying => _fillIn.IsPlaying;
@@ -461,41 +460,6 @@ public class ShowFlowService : IShowFlowService
 
     public event Action<int, bool>? AutoAdvanceCountdownTick;
     private DispatcherTimer? _autoAdvanceTimer;
-    private int _autoAdvanceSecondsRemaining;
-
-    private void StartAutoAdvanceCountdown()
-    {
-        StopAutoAdvanceCountdown();
-
-        if (!Lyracist.Core.Helpers.AppSettings.EnableAutoAdvance)
-        {
-            return;
-        }
-
-        // Only advance if there are actually singers in rotation
-        if (_rotation.Rotation.Count == 0)
-        {
-            return;
-        }
-
-        _autoAdvanceSecondsRemaining = Lyracist.Core.Helpers.AppSettings.AutoAdvanceCountdownSeconds;
-        AutoAdvanceCountdownTick?.Invoke(_autoAdvanceSecondsRemaining, true);
-
-        _autoAdvanceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _autoAdvanceTimer.Tick += (s, e) =>
-        {
-            _autoAdvanceSecondsRemaining--;
-            if (_autoAdvanceSecondsRemaining <= 0)
-            {
-                TriggerAutoAdvanceNow();
-            }
-            else
-            {
-                AutoAdvanceCountdownTick?.Invoke(_autoAdvanceSecondsRemaining, true);
-            }
-        };
-        _autoAdvanceTimer.Start();
-    }
 
     public void CancelAutoAdvance()
     {
@@ -509,12 +473,7 @@ public class ShowFlowService : IShowFlowService
         // Advance rotation to next singer
         System.Windows.Application.Current.Dispatcher.Invoke(() =>
         {
-            // The current singer is the one marked as IsCurrent
-            var currentSinger = _rotation.Rotation.FirstOrDefault(s => s.IsCurrent);
-            if (currentSinger == null)
-            {
-                currentSinger = _rotation.Rotation.FirstOrDefault();
-            }
+            var currentSinger = _rotation.Rotation.FirstOrDefault(s => s.IsCurrent) ?? _rotation.Rotation.FirstOrDefault();
             if (currentSinger != null)
             {
                 _rotation.DoneSingerCommand.Execute(currentSinger);

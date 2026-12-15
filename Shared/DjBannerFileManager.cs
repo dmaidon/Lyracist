@@ -1,4 +1,4 @@
-// Edited on Nov 28, 2026 @ 18:30:00 -> Use the default request portal port in the connect banner fallback URL
+// Edited on Dec 15, 2026 @ 07:47:10 -> Remove unused EscapeWifiQrValue wrapper (RCS1213)
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -354,8 +354,6 @@ public static class DjBannerFileManager
         using var fs = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Read);
         encoder.Save(fs);
     }
-
-    private static string EscapeWifiQrValue(string value) => WifiHelper.EscapeWifiQrValue(value);
 
     private static System.Windows.Media.Imaging.BitmapImage? GenerateQrBitmap(string payload, System.Windows.Media.Color darkColor, int pixelsPerModule = 40)
     {

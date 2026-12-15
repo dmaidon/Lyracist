@@ -1,4 +1,4 @@
-// Edited on Dec 7, 2026 @ 14:00:00 -> Title screen case number follows the board size
+// Edited on Dec 15, 2026 @ 07:47:05 -> Remove unused WebJsonOptions field (RCS1213)
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -17,10 +17,6 @@ namespace DealOrNoDeal.Services;
 public sealed class DealWebCastServer : IDisposable
 {
     private const string MjpegBoundary = "dondframe";
-    private static readonly JsonSerializerOptions WebJsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
     private readonly Func<AudienceBroadcastPayload> _stateProvider;
     private readonly IRotationRenderer? _captureRenderer;
     private Func<ApplicantPortalInfo>? _applicantInfoProvider;

@@ -1,4 +1,4 @@
-// Edited on Dec 15, 2026 @ 07:16:00 -> Use AsEnumerable, remove redundant Contains before Remove, and refactor RotationViewModel methods to reduce cognitive complexity
+// Edited on Dec 15, 2026 @ 07:49:30 -> Add DefaultLocalSource constant, remove redundant _floatCurrentSingerToTop initializer, and make SavePerformanceHistory static
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -33,7 +33,7 @@ public partial class PendingSong : ObservableObject
     private string _notes = string.Empty;
 
     [ObservableProperty]
-    private string _source = "Local";
+    private string _source = RotationViewModel.DefaultLocalSource;
 
     [ObservableProperty]
     private string _externalLink = string.Empty;
@@ -140,8 +140,10 @@ public partial class RotationViewModel : BaseViewModel
 
     public ObservableCollection<PerformedSong> SessionPerformedSongs { get; } = [];
 
+    public const string DefaultLocalSource = "Local";
+
     [ObservableProperty]
-    private bool _floatCurrentSingerToTop = true;
+    private bool _floatCurrentSingerToTop;
 
     [ObservableProperty]
     private bool _isLastRound;
@@ -531,7 +533,7 @@ public partial class RotationViewModel : BaseViewModel
         string Artist,
         string Key,
         string Notes,
-        string Source = "Local",
+        string Source = DefaultLocalSource,
         string ExternalLink = "",
         string DuetPartner = "",
         bool IsMusic = false,
@@ -539,7 +541,7 @@ public partial class RotationViewModel : BaseViewModel
         bool IsSpecial = false);
 
 #pragma warning disable S107 // Kept for backward compatibility with existing callers; delegates directly to AddSinger(AddSingerRequest)
-    public void AddSinger(string name, string title, string artist, string key, string notes, string source = "Local", string externalLink = "", string duetPartner = "", bool isMusic = false, double tempo = 1.0, bool isSpecial = false)
+    public void AddSinger(string name, string title, string artist, string key, string notes, string source = DefaultLocalSource, string externalLink = "", string duetPartner = "", bool isMusic = false, double tempo = 1.0, bool isSpecial = false)
 #pragma warning restore S107
         => AddSinger(new AddSingerRequest(name, title, artist, key, notes, source, externalLink, duetPartner, isMusic, tempo, isSpecial));
 
@@ -1242,7 +1244,7 @@ public partial class RotationViewModel : BaseViewModel
         public string Key { get; init; } = "0";
         public double Tempo { get; init; } = 1.0;
         public string Notes { get; init; } = string.Empty;
-        public string Source { get; init; } = "Local";
+        public string Source { get; init; } = DefaultLocalSource;
         public string ExternalLink { get; init; } = string.Empty;
         public string DuetPartnerName { get; init; } = string.Empty;
         public bool IsMusic { get; init; }
@@ -1539,7 +1541,7 @@ public partial class RotationViewModel : BaseViewModel
         singer.Key = "0";
         singer.Tempo = 1.0;
         singer.ExternalLink = string.Empty;
-        singer.Source = "Local";
+        singer.Source = DefaultLocalSource;
         return null;
     }
 
@@ -1987,7 +1989,7 @@ public partial class RotationViewModel : BaseViewModel
         _display.UpdateRotation([.. Rotation]);
     }
 
-    private void SavePerformanceHistory(string name, string title, string artist, string key = "0", double tempo = 1.0, string source = "Local", string link = "")
+    private static void SavePerformanceHistory(string name, string title, string artist, string key = "0", double tempo = 1.0, string source = DefaultLocalSource, string link = "")
     {
         if (string.IsNullOrEmpty(name)) return;
         string activeVenue = AppSettings.SelectedVenue;
