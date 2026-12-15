@@ -17,8 +17,8 @@
     <Product>Family Feud — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.0</Version>
-    <AssemblyVersion>26.12.14.15</AssemblyVersion>
-    <FileVersion>26.12.14.15</FileVersion>
+    <AssemblyVersion>26.12.15.16</AssemblyVersion>
+    <FileVersion>26.12.15.16</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <BaseOutputPath>C:\VB26\Release\FamilyFeud</BaseOutputPath>
     <ApplicationIcon>Assets\familyfeud.ico</ApplicationIcon>

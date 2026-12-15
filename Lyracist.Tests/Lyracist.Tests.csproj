@@ -10,8 +10,8 @@
     <IsPackable>false</IsPackable>
     <Version>1.1.1</Version>
     <PackageVersion>1.1.1</PackageVersion>
-    <AssemblyVersion>26.12.14.259</AssemblyVersion>
-    <FileVersion>26.12.14.259</FileVersion>
+    <AssemblyVersion>26.12.15.260</AssemblyVersion>
+    <FileVersion>26.12.15.260</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>
