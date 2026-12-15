@@ -1,4 +1,4 @@
-// Edited on Oct 8, 2026 @ 13:16:00 -> Add SongPathResolver tests for shifted drive and relative folders
+// Edited on Dec 15, 2026 @ 07:30:15 -> Capture return value of Assert.Single directly (xUnit2033)
 using Lyracist.Core.Helpers;
 using Lyracist.Core.Interfaces;
 using Lyracist.Models;
@@ -566,8 +566,7 @@ public class KaraokeRotationRegressionTests
 
         rotationVm.AddSinger("DJ Dave", "Awesome Song", "Awesome Artist", "0", "DJ notes", "Local", "C:\\Music\\song.mp3", isMusic: true);
 
-        Assert.Single(rotationVm.Rotation);
-        var singer = rotationVm.Rotation[0];
+        var singer = Assert.Single(rotationVm.Rotation);
         Assert.Equal("DJ Dave", singer.Name);
         Assert.Equal("Awesome Song", singer.SongTitle);
         Assert.Equal("Awesome Artist", singer.Artist);
@@ -584,8 +583,8 @@ public class KaraokeRotationRegressionTests
 
         rotationVm.AddSinger("Alice", "Party Track", "Cool DJ", "0", "", "Local", "C:\\Music\\party.mp3", isMusic: true);
 
-        Assert.Single(rotationVm.Rotation);
-        Assert.Same(existing, rotationVm.Rotation[0]);
+        var onlySinger = Assert.Single(rotationVm.Rotation);
+        Assert.Same(existing, onlySinger);
         Assert.Equal("Party Track", existing.SongTitle);
         Assert.Equal("Cool DJ", existing.Artist);
         Assert.Equal("C:\\Music\\party.mp3", existing.ExternalLink);
@@ -611,8 +610,7 @@ public class KaraokeRotationRegressionTests
         Assert.Single(rotationVm.Rotation);
         Assert.Equal("Karaoke Song 1", existing.SongTitle);
         Assert.False(existing.IsMusic);
-        Assert.Single(rotationVm.SelectedSingerQueue);
-        var pending = rotationVm.SelectedSingerQueue[0];
+        var pending = Assert.Single(rotationVm.SelectedSingerQueue);
         Assert.Equal("Intermission Music", pending.Title);
         Assert.Equal("DJ Bob", pending.Artist);
         Assert.True(pending.IsMusic);

@@ -1,4 +1,4 @@
-// Edited on Oct 31, 2026 @ 10:44:00 -> Unsubscribe Segments.CollectionChanged on Unloaded to prevent WheelView memory leaks
+// Edited on Dec 15, 2026 @ 07:25:00 -> Return concrete SolidColorBrush from CreateWedgeStrokeBrush helper (CA1859)
 using System;
 using System.Collections.Specialized;
 using System.Windows;
@@ -15,7 +15,7 @@ public partial class WheelView : UserControl
     private static readonly Brush WedgeStrokeBrush = CreateWedgeStrokeBrush();
     private WheelViewModel? _subscribedVm;
 
-    private static Brush CreateWedgeStrokeBrush()
+    private static SolidColorBrush CreateWedgeStrokeBrush()
     {
         var brush = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255));
         brush.Freeze();

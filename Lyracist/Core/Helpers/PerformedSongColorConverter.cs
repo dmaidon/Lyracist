@@ -1,4 +1,4 @@
-// Created on Aug 15, 2026 @ 10:20:00 -> PerformedSongColorConverter supporting 5-color rotation for Dark and Light schemes
+// Edited on Dec 15, 2026 @ 07:22:00 -> Return concrete SolidColorBrush from FrozenBrush helper (CA1859)
 using System;
 using System.Globalization;
 using System.Windows.Data;
@@ -14,7 +14,7 @@ public class PerformedSongColorConverter : IValueConverter
 {
     private readonly record struct RotationPalette(MediaBrush Background, MediaBrush Border, MediaBrush Foreground);
 
-    private static MediaBrush FrozenBrush(string hex)
+    private static SolidColorBrush FrozenBrush(string hex)
     {
         var brush = new SolidColorBrush((MediaColor)MediaColorConverter.ConvertFromString(hex));
         brush.Freeze();

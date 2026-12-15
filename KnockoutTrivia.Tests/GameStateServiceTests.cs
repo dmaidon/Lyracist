@@ -1,4 +1,4 @@
-// Edited on Oct 31, 2026 @ 11:21:30 -> Add test for TriviaDataService ignoring non-trivia databases without Questions table
+// Edited on Dec 15, 2026 @ 07:28:45 -> Capture return value of Assert.Single directly (xUnit2033)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -243,16 +243,16 @@ public class GameStateServiceTests
             await File.WriteAllTextAsync(tempArrayPath, arrayJson, TestContext.Current.CancellationToken);
 
             var wrapperQuestions = await trivia.LoadQuestionsFromPackAsync(tempWrapperPath);
-            Assert.Single(wrapperQuestions);
-            Assert.Equal("Q1", wrapperQuestions[0].Id);
-            Assert.Equal("80s Music", wrapperQuestions[0].Category);
-            Assert.Equal(TriviaDifficulty.Medium, wrapperQuestions[0].Difficulty);
+            var wrapperQ = Assert.Single(wrapperQuestions);
+            Assert.Equal("Q1", wrapperQ.Id);
+            Assert.Equal("80s Music", wrapperQ.Category);
+            Assert.Equal(TriviaDifficulty.Medium, wrapperQ.Difficulty);
 
             var arrayQuestions = await trivia.LoadQuestionsFromPackAsync(tempArrayPath);
-            Assert.Single(arrayQuestions);
-            Assert.Equal("Q2", arrayQuestions[0].Id);
-            Assert.Equal("Science", arrayQuestions[0].Category);
-            Assert.Equal(TriviaDifficulty.Easy, arrayQuestions[0].Difficulty);
+            var arrayQ = Assert.Single(arrayQuestions);
+            Assert.Equal("Q2", arrayQ.Id);
+            Assert.Equal("Science", arrayQ.Category);
+            Assert.Equal(TriviaDifficulty.Easy, arrayQ.Difficulty);
         }
         finally
         {

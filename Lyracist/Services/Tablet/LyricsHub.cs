@@ -1,4 +1,4 @@
-// Edited on Nov 14, 2026 @ 13:33:15 -> Include duetPartnerName, completedCount, estimatedWaitMinutes, and enablePatronTurnAlerts in LyricsHub initial state
+// Edited on Dec 15, 2026 @ 07:20:35 -> Use strongly typed Referer and UserAgent header properties (ASP0015)
 using Microsoft.AspNetCore.SignalR;
 using System;
 using System.Collections.Concurrent;
@@ -42,7 +42,7 @@ public class LyricsHub(RotationViewModel rotation, KaraokeViewModel karaoke) : H
         string singerName = httpContext?.Request.Query["singerName"].ToString() ?? "";
         if (string.IsNullOrWhiteSpace(singerName))
         {
-            var referer = httpContext?.Request.Headers["Referer"].ToString();
+            var referer = httpContext?.Request.Headers.Referer.ToString();
             if (referer != null && referer.Contains("/monitor", StringComparison.OrdinalIgnoreCase))
             {
                 singerName = "Stage Monitor";
@@ -53,7 +53,7 @@ public class LyricsHub(RotationViewModel rotation, KaraokeViewModel karaoke) : H
             }
         }
 
-        string userAgent = httpContext?.Request.Headers["User-Agent"].ToString() ?? "";
+        string userAgent = httpContext?.Request.Headers.UserAgent.ToString() ?? "";
         string deviceType = GetFriendlyDeviceType(userAgent);
         string ipAddress = httpContext?.Connection.RemoteIpAddress?.ToString() ?? "Unknown";
 

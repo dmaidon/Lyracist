@@ -1,4 +1,4 @@
-// Edited on Dec 14, 2026 @ 16:22:00 -> Keep SingerNames synced with dedicated singers database, sorted/filtered cleanly, and refreshed after SaveRotation
+// Edited on Dec 15, 2026 @ 07:16:00 -> Use AsEnumerable, remove redundant Contains before Remove, and refactor RotationViewModel methods to reduce cognitive complexity
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -127,7 +127,9 @@ public partial class RotationViewModel : BaseViewModel
     }
 
     public event Action? RotationStateChanged;
+
     public event Action? RotationCleared;
+
     public event Action? SavedRotationReportCreated;
 
     public ObservableCollection<Singer> Rotation { get; } = [];
@@ -448,7 +450,7 @@ public partial class RotationViewModel : BaseViewModel
             using var context = new Lyracist.Data.LyracistDbContext();
             var list = context.Singers
                 .Select(s => new { s.Name, s.IsDistinctName })
-                .ToList()
+                .AsEnumerable()
                 .Where(s => NameFormatting.IsQualifyingDatabaseSingerName(s.Name, s.IsDistinctName))
                 .Select(s => NameFormatting.CleanSingerName(s.Name))
                 .Where(n => !string.IsNullOrWhiteSpace(n))
@@ -523,268 +525,313 @@ public partial class RotationViewModel : BaseViewModel
                 && list.Any(p => RotationHelpers.IsSameSong(p.Title, p.Artist, title, artist)));
     }
 
+    public sealed record AddSingerRequest(
+        string Name,
+        string Title,
+        string Artist,
+        string Key,
+        string Notes,
+        string Source = "Local",
+        string ExternalLink = "",
+        string DuetPartner = "",
+        bool IsMusic = false,
+        double Tempo = 1.0,
+        bool IsSpecial = false);
+
+#pragma warning disable S107 // Kept for backward compatibility with existing callers; delegates directly to AddSinger(AddSingerRequest)
     public void AddSinger(string name, string title, string artist, string key, string notes, string source = "Local", string externalLink = "", string duetPartner = "", bool isMusic = false, double tempo = 1.0, bool isSpecial = false)
+#pragma warning restore S107
+        => AddSinger(new AddSingerRequest(name, title, artist, key, notes, source, externalLink, duetPartner, isMusic, tempo, isSpecial));
+
+    public void AddSinger(AddSingerRequest req)
     {
-        string cleanedName = NameFormatting.CleanSingerName(name);
-        if (!string.IsNullOrWhiteSpace(cleanedName))
-        {
-            name = cleanedName;
-        }
-        else if (string.Equals(name?.Trim(), "New Singer", StringComparison.OrdinalIgnoreCase))
+        if (!TryNormalizeSingerInput(req.Name, out string name))
         {
             return;
         }
 
-        name = NameFormatting.ProperCase(name);
-        duetPartner = NameFormatting.ProperCase(duetPartner);
-        title = NameFormatting.ProperCase(title);
-        artist = NameFormatting.ProperCase(artist);
+        string duetPartner = NameFormatting.ProperCase(req.DuetPartner);
+        string title = NameFormatting.ProperCase(req.Title);
+        string artist = NameFormatting.ProperCase(req.Artist);
+        var (key, tempo) = RecallSingerKeyAndTempo(name, title, artist, req.Key, req.Tempo, req.IsMusic);
 
-        // Auto-recall key and tempo if not explicitly customized
-        if (!isMusic && (string.IsNullOrWhiteSpace(key) || key == "0") && Math.Abs(tempo - 1.0) < 0.001 && !string.IsNullOrWhiteSpace(title))
+        var normalized = req with
         {
-            var recalled = Lyracist.Services.Database.SingerHistoryService.GetSongHistory(name, title, artist);
-            if (recalled.HasValue)
-            {
-                key = recalled.Value.Key;
-                tempo = recalled.Value.Tempo;
-            }
-            else
-            {
-                try
-                {
-                    using var context = new Lyracist.Data.LyracistDbContext();
-                    var dbSinger = context.Singers.Include(s => s.AudioSettings).FirstOrDefault(s => s.Name == name);
-                    if (dbSinger?.AudioSettings != null)
-                    {
-                        if (dbSinger.AudioSettings.Key != 0)
-                            key = dbSinger.AudioSettings.Key.ToString("+0;-0;0");
-                        if (dbSinger.AudioSettings.Tempo > 0.1 && Math.Abs(dbSinger.AudioSettings.Tempo - 1.0) > 0.01)
-                            tempo = dbSinger.AudioSettings.Tempo;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    AppLogger.LogError(ex, "AddSinger: failed to load singer default key/tempo");
-                }
-            }
-        }
+            Name = name,
+            Title = title,
+            Artist = artist,
+            Key = key,
+            Tempo = tempo,
+            DuetPartner = duetPartner
+        };
 
-        bool isAnonymousMusic = isMusic && (string.IsNullOrWhiteSpace(name) || string.Equals(name, "Music Request", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "Music", StringComparison.OrdinalIgnoreCase));
-        if (isAnonymousMusic)
+        if (TryAddAnonymousMusicRequest(normalized))
         {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                name = "Music Request";
-            }
-            Rotation.Add(new Singer
-            {
-                Name = name,
-                SongTitle = title,
-                Artist = artist,
-                Key = key,
-                Tempo = tempo,
-                Notes = notes,
-                Source = source,
-                ExternalLink = externalLink,
-                DuetPartnerName = duetPartner,
-                Score = 0,
-                AverageRating = 0,
-                RatingCount = 0,
-                TotalSongsSung = 0,
-                IsMusic = true,
-                IsSpecial = isSpecial
-            });
-
-            RotationStateChanged?.Invoke();
-            _display.UpdateRotation([.. Rotation]);
             return;
         }
 
-        // Save to singer song history database with key, tempo, and active venue (without incrementing completed count yet)
         string activeVenue = AppSettings.SelectedVenue;
         System.Threading.Tasks.Task.Run(() =>
+            Lyracist.Services.Database.SingerHistoryService.SaveHistory(
+                normalized.Name, normalized.Title, normalized.Artist, normalized.Source,
+                normalized.ExternalLink, normalized.Key, normalized.Tempo, activeVenue, incrementTimesPerformed: false));
+
+        var stats = LoadExistingSingerStats(normalized.Name);
+
+        if (TryUpdateExistingActiveSinger(normalized, stats) || TryReinstateInactiveSinger(normalized, stats))
         {
-            Lyracist.Services.Database.SingerHistoryService.SaveHistory(name, title, artist, source, externalLink, key, tempo, activeVenue, incrementTimesPerformed: false);
+            return;
+        }
+
+        AddBrandNewRotationSinger(normalized, stats);
+    }
+
+    private static bool TryNormalizeSingerInput(string? rawName, out string normalizedName)
+    {
+        string cleanedName = NameFormatting.CleanSingerName(rawName ?? string.Empty);
+        if (!string.IsNullOrWhiteSpace(cleanedName))
+        {
+            normalizedName = NameFormatting.ProperCase(cleanedName);
+            return true;
+        }
+
+        if (string.Equals(rawName?.Trim(), "New Singer", StringComparison.OrdinalIgnoreCase))
+        {
+            normalizedName = string.Empty;
+            return false;
+        }
+
+        normalizedName = NameFormatting.ProperCase(rawName ?? string.Empty);
+        return true;
+    }
+
+    private static (string Key, double Tempo) RecallSingerKeyAndTempo(string name, string title, string artist, string key, double tempo, bool isMusic)
+    {
+        bool canAutoRecall = !isMusic && (string.IsNullOrWhiteSpace(key) || key == "0") && Math.Abs(tempo - 1.0) < 0.001 && !string.IsNullOrWhiteSpace(title);
+        if (!canAutoRecall)
+        {
+            return (key, tempo);
+        }
+
+        var recalled = Lyracist.Services.Database.SingerHistoryService.GetSongHistory(name, title, artist);
+        if (recalled.HasValue)
+        {
+            return (recalled.Value.Key, recalled.Value.Tempo);
+        }
+
+        return LoadDefaultSingerAudioKeyAndTempo(name, key, tempo);
+    }
+
+    private static (string Key, double Tempo) LoadDefaultSingerAudioKeyAndTempo(string name, string fallbackKey, double fallbackTempo)
+    {
+        try
+        {
+            using var context = new Lyracist.Data.LyracistDbContext();
+            var dbSinger = context.Singers.Include(s => s.AudioSettings).FirstOrDefault(s => s.Name == name);
+            if (dbSinger?.AudioSettings != null)
+            {
+                string key = dbSinger.AudioSettings.Key != 0 ? dbSinger.AudioSettings.Key.ToString("+0;-0;0") : fallbackKey;
+                double tempo = dbSinger.AudioSettings.Tempo > 0.1 && Math.Abs(dbSinger.AudioSettings.Tempo - 1.0) > 0.01
+                    ? dbSinger.AudioSettings.Tempo
+                    : fallbackTempo;
+                return (key, tempo);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.LogError(ex, "AddSinger: failed to load singer default key/tempo");
+        }
+        return (fallbackKey, fallbackTempo);
+    }
+
+    private bool TryAddAnonymousMusicRequest(AddSingerRequest req)
+    {
+        bool isAnonymousMusic = req.IsMusic &&
+            (string.IsNullOrWhiteSpace(req.Name) ||
+             string.Equals(req.Name, "Music Request", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(req.Name, "Music", StringComparison.OrdinalIgnoreCase));
+        if (!isAnonymousMusic)
+        {
+            return false;
+        }
+
+        string displayName = string.IsNullOrWhiteSpace(req.Name) ? "Music Request" : req.Name;
+        Rotation.Add(new Singer
+        {
+            Name = displayName,
+            SongTitle = req.Title,
+            Artist = req.Artist,
+            Key = req.Key,
+            Tempo = req.Tempo,
+            Notes = req.Notes,
+            Source = req.Source,
+            ExternalLink = req.ExternalLink,
+            DuetPartnerName = req.DuetPartner,
+            IsMusic = true,
+            IsSpecial = req.IsSpecial
         });
 
-        int score = 0;
-        double avgRating = 0.0;
-        int ratingCount = 0;
-        int totalSongsSung = 0;
+        RotationStateChanged?.Invoke();
+        _display.UpdateRotation([.. Rotation]);
+        return true;
+    }
+
+    private sealed record SingerDbStats(int Score, double AverageRating, int RatingCount, int TotalSongsSung);
+
+    private static SingerDbStats LoadExistingSingerStats(string name)
+    {
         try
         {
             using var context = new Lyracist.Data.LyracistDbContext();
             var dbSinger = context.Singers.FirstOrDefault(s => s.Name == name);
             if (dbSinger != null)
             {
-                score = dbSinger.Score;
-                avgRating = dbSinger.AverageRating;
-                ratingCount = dbSinger.RatingCount;
-                totalSongsSung = dbSinger.TotalSongsSung;
+                return new SingerDbStats(dbSinger.Score, dbSinger.AverageRating, dbSinger.RatingCount, dbSinger.TotalSongsSung);
             }
         }
         catch (Exception ex)
         {
             AppLogger.LogError(ex, "AddSinger: failed to load existing singer stats from database");
         }
+        return new SingerDbStats(0, 0.0, 0, 0);
+    }
 
-        // First, check if singer already exists in active rotation:
-        var existingSinger = Rotation.FirstOrDefault(s => !s.IsMusic && RotationHelpers.IsSameSingerName(s.Name, name));
-        if (existingSinger != null)
+    private bool TryUpdateExistingActiveSinger(AddSingerRequest req, SingerDbStats stats)
+    {
+        var existingSinger = Rotation.FirstOrDefault(s => !s.IsMusic && RotationHelpers.IsSameSingerName(s.Name, req.Name));
+        if (existingSinger == null)
         {
-            if (!string.IsNullOrWhiteSpace(duetPartner))
-            {
-                existingSinger.DuetPartnerName = duetPartner;
-            }
-            if (isSpecial)
-            {
-                existingSinger.IsSpecial = true;
-                RunRotationOrderChange(() =>
-                    Lyracist.Shared.RotationHelpers.PromoteSpecialSingerToCurrent(Rotation, existingSinger));
-            }
+            return false;
+        }
 
-            if (!string.IsNullOrWhiteSpace(title))
-            {
-                if (string.IsNullOrWhiteSpace(existingSinger.SongTitle))
-                {
-                    existingSinger.SongTitle = title;
-                    existingSinger.Artist = artist;
-                    existingSinger.Key = key;
-                    existingSinger.Tempo = tempo;
-                    existingSinger.Notes = notes;
-                    existingSinger.Source = source;
-                    existingSinger.ExternalLink = externalLink;
-                    existingSinger.Score = score;
-                    existingSinger.AverageRating = avgRating;
-                    existingSinger.RatingCount = ratingCount;
-                    existingSinger.TotalSongsSung = totalSongsSung;
-                    existingSinger.IsMusic = isMusic;
-                }
-                else
-                {
-                    // Buffer/queue the song request for this singer
-                    if (!_pendingSingerSongs.TryGetValue(existingSinger.Name, out var list))
-                    {
-                        list = [];
-                        _pendingSingerSongs[existingSinger.Name] = list;
-                    }
+        if (!string.IsNullOrWhiteSpace(req.DuetPartner))
+        {
+            existingSinger.DuetPartnerName = req.DuetPartner;
+        }
+        if (req.IsSpecial)
+        {
+            existingSinger.IsSpecial = true;
+            RunRotationOrderChange(() => Lyracist.Shared.RotationHelpers.PromoteSpecialSingerToCurrent(Rotation, existingSinger));
+        }
+        if (!string.IsNullOrWhiteSpace(req.Title))
+        {
+            AssignOrQueueSongForExistingSinger(existingSinger, req, stats);
+        }
 
-                    bool alreadyHasSong = RotationHelpers.IsSameSong(existingSinger.SongTitle, existingSinger.Artist, title, artist)
-                        || list.Any(p => RotationHelpers.IsSameSong(p.Title, p.Artist, title, artist));
-                    if (!alreadyHasSong)
-                    {
-                        list.Add(new PendingSong
-                        {
-                            Title = title,
-                            Artist = artist,
-                            Key = key,
-                            Tempo = tempo,
-                            Notes = notes,
-                            Source = source,
-                            ExternalLink = externalLink,
-                            IsMusic = isMusic
-                        });
-                    }
+        ResolveEstimatedPerformanceSeconds();
+        RecalculateAllWaitsAndEstimations();
+        _display.UpdateRotation([.. Rotation]);
+        RotationStateChanged?.Invoke();
+        return true;
+    }
 
-                    if (SelectedSinger != null && RotationHelpers.IsSameSingerName(SelectedSinger.Name, existingSinger.Name))
-                    {
-                        RefreshSelectedSingerQueue();
-                    }
-                }
-            }
-
-            ResolveEstimatedPerformanceSeconds();
-            RecalculateAllWaitsAndEstimations();
-            _display.UpdateRotation([.. Rotation]);
-            RotationStateChanged?.Invoke();
+    private void AssignOrQueueSongForExistingSinger(Singer existingSinger, AddSingerRequest req, SingerDbStats stats)
+    {
+        if (string.IsNullOrWhiteSpace(existingSinger.SongTitle))
+        {
+            ApplyRequestAndStatsToSinger(existingSinger, req, stats);
             return;
         }
 
-        // Second, check if singer is in the inactive list and reinstate them:
-        var inactiveSinger = InactiveSingers.FirstOrDefault(s => !s.IsMusic && RotationHelpers.IsSameSingerName(s.Name, name));
-        if (inactiveSinger != null)
+        if (!_pendingSingerSongs.TryGetValue(existingSinger.Name, out var list))
         {
-            inactiveSinger.IsInactive = false;
-            inactiveSinger.SongTitle = title;
-            inactiveSinger.Artist = artist;
-            inactiveSinger.Key = key;
-            inactiveSinger.Tempo = tempo;
-            inactiveSinger.Notes = notes;
-            inactiveSinger.Source = source;
-            inactiveSinger.ExternalLink = externalLink;
-            inactiveSinger.DuetPartnerName = duetPartner;
-            inactiveSinger.Score = score;
-            inactiveSinger.AverageRating = avgRating;
-            inactiveSinger.RatingCount = ratingCount;
-            inactiveSinger.TotalSongsSung = totalSongsSung;
-            inactiveSinger.IsMusic = isMusic;
-            inactiveSinger.IsSpecial = isSpecial;
-
-            InvalidateUndo(inactiveSinger);
-            InactiveSingers.Remove(inactiveSinger);
-            RotationHelpers.InsertNewSinger(Rotation, inactiveSinger);
-            Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
-            RefreshLinkedPartnerNames();
-            Lyracist.Shared.RotationHelpers.EnsureRotationStartFlag(Rotation);
-            Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
-            ResolveEstimatedPerformanceSeconds();
-            RecalculateAllWaitsAndEstimations();
-
-            RotationStateChanged?.Invoke();
-            _display.UpdateRotation([.. Rotation]);
-            return;
+            list = [];
+            _pendingSingerSongs[existingSinger.Name] = list;
         }
 
-        Lyracist.Services.Database.SingerHistoryService.RestoreSinger(name);
-
-        // Save to database as a persistent Singer if qualifying
-        if (NameFormatting.IsQualifyingDatabaseSingerName(name))
+        bool alreadyHasSong = RotationHelpers.IsSameSong(existingSinger.SongTitle, existingSinger.Artist, req.Title, req.Artist)
+            || list.Any(p => RotationHelpers.IsSameSong(p.Title, p.Artist, req.Title, req.Artist));
+        if (!alreadyHasSong)
         {
-            System.Threading.Tasks.Task.Run(() =>
+            list.Add(new PendingSong
             {
-                try
-                {
-                    using var context = new Lyracist.Data.LyracistDbContext();
-                    var dbSinger = context.Singers.FirstOrDefault(s => s.Name == name);
-                    if (dbSinger == null)
-                    {
-                        dbSinger = new Lyracist.Data.Models.Singer { Name = name, JoinDate = System.DateTime.UtcNow };
-                        context.Singers.Add(dbSinger);
-                        context.SaveChanges();
-                        Lyracist.Data.LyracistDbContext.EnsureAndSyncDedicatedSingersDatabase(mainDbIsAuthoritativeForProfiles: true);
-
-                        // Reload names
-                        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
-                        {
-                            LoadSingerNames();
-                        });
-                    }
-                }
-                catch (Exception ex)
-                {
-                    AppLogger.LogError(ex, "AddSinger: failed to persist new singer to database");
-                }
+                Title = req.Title,
+                Artist = req.Artist,
+                Key = req.Key,
+                Tempo = req.Tempo,
+                Notes = req.Notes,
+                Source = req.Source,
+                ExternalLink = req.ExternalLink,
+                IsMusic = req.IsMusic
             });
+        }
+
+        if (SelectedSinger != null && RotationHelpers.IsSameSingerName(SelectedSinger.Name, existingSinger.Name))
+        {
+            RefreshSelectedSingerQueue();
+        }
+    }
+
+    private static void ApplyRequestAndStatsToSinger(Singer singer, AddSingerRequest req, SingerDbStats stats)
+    {
+        singer.SongTitle = req.Title;
+        singer.Artist = req.Artist;
+        singer.Key = req.Key;
+        singer.Tempo = req.Tempo;
+        singer.Notes = req.Notes;
+        singer.Source = req.Source;
+        singer.ExternalLink = req.ExternalLink;
+        singer.Score = stats.Score;
+        singer.AverageRating = stats.AverageRating;
+        singer.RatingCount = stats.RatingCount;
+        singer.TotalSongsSung = stats.TotalSongsSung;
+        singer.IsMusic = req.IsMusic;
+    }
+
+    private bool TryReinstateInactiveSinger(AddSingerRequest req, SingerDbStats stats)
+    {
+        var inactiveSinger = InactiveSingers.FirstOrDefault(s => !s.IsMusic && RotationHelpers.IsSameSingerName(s.Name, req.Name));
+        if (inactiveSinger == null)
+        {
+            return false;
+        }
+
+        inactiveSinger.IsInactive = false;
+        inactiveSinger.DuetPartnerName = req.DuetPartner;
+        inactiveSinger.IsSpecial = req.IsSpecial;
+        ApplyRequestAndStatsToSinger(inactiveSinger, req, stats);
+
+        InvalidateUndo(inactiveSinger);
+        InactiveSingers.Remove(inactiveSinger);
+        RotationHelpers.InsertNewSinger(Rotation, inactiveSinger);
+        Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
+        RefreshLinkedPartnerNames();
+        Lyracist.Shared.RotationHelpers.EnsureRotationStartFlag(Rotation);
+        Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
+        ResolveEstimatedPerformanceSeconds();
+        RecalculateAllWaitsAndEstimations();
+
+        RotationStateChanged?.Invoke();
+        _display.UpdateRotation([.. Rotation]);
+        return true;
+    }
+
+    private void AddBrandNewRotationSinger(AddSingerRequest req, SingerDbStats stats)
+    {
+        Lyracist.Services.Database.SingerHistoryService.RestoreSinger(req.Name);
+
+        if (NameFormatting.IsQualifyingDatabaseSingerName(req.Name))
+        {
+            PersistQualifyingSingerInBackground(req.Name);
         }
 
         var newSinger = new Singer
         {
-            Name = name,
-            SongTitle = title,
-            Artist = artist,
-            Key = key,
-            Tempo = tempo,
-            Notes = notes,
-            Source = source,
-            ExternalLink = externalLink,
-            DuetPartnerName = duetPartner,
-            Score = score,
-            AverageRating = avgRating,
-            RatingCount = ratingCount,
-            TotalSongsSung = totalSongsSung,
-            IsMusic = isMusic,
-            IsSpecial = isSpecial
+            Name = req.Name,
+            SongTitle = req.Title,
+            Artist = req.Artist,
+            Key = req.Key,
+            Tempo = req.Tempo,
+            Notes = req.Notes,
+            Source = req.Source,
+            ExternalLink = req.ExternalLink,
+            DuetPartnerName = req.DuetPartner,
+            Score = stats.Score,
+            AverageRating = stats.AverageRating,
+            RatingCount = stats.RatingCount,
+            TotalSongsSung = stats.TotalSongsSung,
+            IsMusic = req.IsMusic,
+            IsSpecial = req.IsSpecial
         };
         RotationHelpers.InsertNewSinger(Rotation, newSinger);
         Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
@@ -795,16 +842,36 @@ public partial class RotationViewModel : BaseViewModel
         RotationStateChanged?.Invoke();
         _display.UpdateRotation([.. Rotation]);
 
-        // Existing and reinstated singers returned above, so reaching here means a name that is new to
-        // tonight's rotation (the service also skips anyone it already welcomed earlier tonight).
-        if (!isMusic && !isSpecial)
+        if (!req.IsMusic && !req.IsSpecial)
         {
             WelcomeScreenService.Instance.Enabled = AppSettings.WelcomeScreenEnabled;
             WelcomeScreenService.Instance.Seconds = AppSettings.WelcomeScreenSeconds;
             WelcomeScreenService.Instance.TargetMonitorDevice = AppSettings.WelcomeScreenMonitor;
             WelcomeScreenService.Instance.SelectedDesign = AppSettings.WelcomeScreenDesign;
-            WelcomeScreenService.Instance.TryWelcome(name);
+            WelcomeScreenService.Instance.TryWelcome(req.Name);
         }
+    }
+
+    private void PersistQualifyingSingerInBackground(string name)
+    {
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                using var context = new Lyracist.Data.LyracistDbContext();
+                if (context.Singers.Any(s => s.Name == name)) return;
+
+                context.Singers.Add(new Lyracist.Data.Models.Singer { Name = name, JoinDate = System.DateTime.UtcNow });
+                context.SaveChanges();
+                Lyracist.Data.LyracistDbContext.EnsureAndSyncDedicatedSingersDatabase(mainDbIsAuthoritativeForProfiles: true);
+
+                System.Windows.Application.Current?.Dispatcher.Invoke(LoadSingerNames);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogError(ex, "AddSinger: failed to persist new singer to database");
+            }
+        });
     }
 
     [RelayCommand]
@@ -832,95 +899,89 @@ public partial class RotationViewModel : BaseViewModel
         IsNewSingerSpecial = false;
     }
 
-
     [RelayCommand]
     private async Task RemoveSinger()
     {
-        if (SelectedSinger != null)
+        if (SelectedSinger == null) return;
+
+        var removed = SelectedSinger;
+        string name = removed.Name;
+        bool wasCurrent = removed.IsCurrent;
+
+        PromoteNextAndDetachRemovedSinger(removed, wasCurrent);
+
+        if (string.Equals(name, _mediaEngine.ActiveSingerName, StringComparison.OrdinalIgnoreCase))
         {
-            var removed = SelectedSinger;
-            string name = removed.Name;
-            string title = removed.SongTitle;
-            string artist = removed.Artist;
-
-            bool wasCurrent = removed.IsCurrent;
-            Singer? nextCurrent = null;
-
-            if (wasCurrent)
-            {
-                // Honors a manual Next override and never picks (and thereby un-pauses) a paused singer.
-                nextCurrent = Lyracist.Shared.RotationHelpers.FindNextEligibleSinger(Rotation, removed, isLastRound: IsLastRound);
-            }
-
-            if (removed.IsRotationStart)
-            {
-                Lyracist.Shared.RotationHelpers.HandleSingerRetiredOrRemoved(Rotation, removed);
-            }
-
-            // Promote before removing: Rotation.Remove below fires CollectionChanged synchronously,
-            // which KaraokeViewModel resyncs off of. If nobody were IsCurrent yet at that instant, its
-            // resync would race our own promotion and pick a different singer (first-in-list-order)
-            // before this method's own UpdateNextSingerHighlight call ran, leaving two singers
-            // simultaneously flagged current.
-            if (wasCurrent && nextCurrent != null)
-            {
-                RunRotationOrderChange(() =>
-                    Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, nextCurrent, FloatCurrentSingerToTop, isLastRound: IsLastRound));
-            }
-
-            InvalidateUndo(removed);
-            Rotation.Remove(removed);
-            Lyracist.Shared.RotationHelpers.UnlinkSinger(Rotation, removed);
-            RefreshLinkedPartnerNames();
-            if (PendingLinkSinger == removed) PendingLinkSinger = null;
-            Lyracist.Shared.RotationHelpers.EnsureRotationStartFlag(Rotation);
-            SelectedSinger = null;
-
-            if (wasCurrent)
-            {
-                Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
-            }
-
-            // If this performer is currently singing, stop playback
-            if (string.Equals(name, _mediaEngine.ActiveSingerName, StringComparison.OrdinalIgnoreCase))
-            {
-                await _mediaEngine.Stop();
-            }
-
-            // Log performance history in database
-            SavePerformanceHistory(name, title, artist, removed.Key, removed.Tempo, removed.Source, removed.ExternalLink);
-            RecordPerformedSong(name, title, artist, removed.Key, removed.DuetPartnerName, removed.Tempo);
-
-            // Check if there is a pending song for this singer!
-            if (_pendingSingerSongs.TryGetValue(name, out var list) && list.Count > 0)
-            {
-                var nextSong = list[0];
-                list.RemoveAt(0);
-
-                // Add the singer back to the end of the rotation with the next song
-                Rotation.Add(new Singer
-                {
-                    Name = name,
-                    SongTitle = nextSong.Title,
-                    Artist = nextSong.Artist,
-                    Key = nextSong.Key,
-                    Tempo = nextSong.Tempo,
-                    Notes = nextSong.Notes,
-                    Source = nextSong.Source,
-                    ExternalLink = nextSong.ExternalLink,
-                    IsMusic = nextSong.IsMusic
-                });
-            }
-
-            if (SelectedSinger != null && SelectedSinger.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-            {
-                RefreshSelectedSingerQueue();
-            }
-
-            RecalculateAllWaitsAndEstimations();
-            RotationStateChanged?.Invoke();
-            _display.UpdateRotation([.. Rotation]);
+            await _mediaEngine.Stop();
         }
+
+        SavePerformanceHistory(name, removed.SongTitle, removed.Artist, removed.Key, removed.Tempo, removed.Source, removed.ExternalLink);
+        RecordPerformedSong(name, removed.SongTitle, removed.Artist, removed.Key, removed.DuetPartnerName, removed.Tempo);
+
+        RequeueNextPendingSongIfAny(name);
+
+        if (SelectedSinger != null && SelectedSinger.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+        {
+            RefreshSelectedSingerQueue();
+        }
+
+        RecalculateAllWaitsAndEstimations();
+        RotationStateChanged?.Invoke();
+        _display.UpdateRotation([.. Rotation]);
+    }
+
+    private void PromoteNextAndDetachRemovedSinger(Singer removed, bool wasCurrent)
+    {
+        Singer? nextCurrent = wasCurrent
+            ? Lyracist.Shared.RotationHelpers.FindNextEligibleSinger(Rotation, removed, isLastRound: IsLastRound)
+            : null;
+
+        if (removed.IsRotationStart)
+        {
+            Lyracist.Shared.RotationHelpers.HandleSingerRetiredOrRemoved(Rotation, removed);
+        }
+
+        // Promote before removing: Rotation.Remove below fires CollectionChanged synchronously,
+        // which KaraokeViewModel resyncs off of.
+        if (wasCurrent && nextCurrent != null)
+        {
+            RunRotationOrderChange(() =>
+                Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, nextCurrent, FloatCurrentSingerToTop, isLastRound: IsLastRound));
+        }
+
+        InvalidateUndo(removed);
+        Rotation.Remove(removed);
+        Lyracist.Shared.RotationHelpers.UnlinkSinger(Rotation, removed);
+        RefreshLinkedPartnerNames();
+        if (PendingLinkSinger == removed) PendingLinkSinger = null;
+        Lyracist.Shared.RotationHelpers.EnsureRotationStartFlag(Rotation);
+        SelectedSinger = null;
+
+        if (wasCurrent)
+        {
+            Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
+        }
+    }
+
+    private void RequeueNextPendingSongIfAny(string singerName)
+    {
+        if (!_pendingSingerSongs.TryGetValue(singerName, out var list) || list.Count == 0) return;
+
+        var nextSong = list[0];
+        list.RemoveAt(0);
+
+        Rotation.Add(new Singer
+        {
+            Name = singerName,
+            SongTitle = nextSong.Title,
+            Artist = nextSong.Artist,
+            Key = nextSong.Key,
+            Tempo = nextSong.Tempo,
+            Notes = nextSong.Notes,
+            Source = nextSong.Source,
+            ExternalLink = nextSong.ExternalLink,
+            IsMusic = nextSong.IsMusic
+        });
     }
 
     [RelayCommand]
@@ -1221,7 +1282,7 @@ public partial class RotationViewModel : BaseViewModel
 
             string cleanName = NameFormatting.CleanSingerName(name);
             using var context = new Lyracist.Data.LyracistDbContext();
-            var dbSinger = context.Singers.FirstOrDefault(s => s.Name.ToLower() == cleanName.ToLower());
+            var dbSinger = context.Singers.FirstOrDefault(s => string.Equals(s.Name, cleanName, StringComparison.OrdinalIgnoreCase));
             var dbSong = context.Songs.FirstOrDefault(s => s.Title == title && s.Artist == artist);
             if (dbSinger == null || dbSong == null) return;
 
@@ -1246,10 +1307,7 @@ public partial class RotationViewModel : BaseViewModel
         OnPropertyChanged(nameof(CanUndoLastFinish));
 
         var singer = snap.Singer;
-        if (InactiveSingers.Contains(singer))
-        {
-            InactiveSingers.Remove(singer);
-        }
+        InactiveSingers.Remove(singer);
 
         if (snap.PoppedPendingSong != null)
         {
@@ -1317,142 +1375,154 @@ public partial class RotationViewModel : BaseViewModel
         _display.UpdateRotation([.. Rotation]);
     }
 
+    private FinishedTurnSnapshot CaptureTurnSnapshot(Singer singer, int previousIdx, bool isMusic, bool isSpecial, PendingSong? poppedPending = null, PerformedSong? recordedSession = null) => new()
+    {
+        Singer = singer,
+        PreviousIndex = previousIdx,
+        SongTitle = singer.SongTitle,
+        Artist = singer.Artist,
+        Key = singer.Key,
+        Tempo = singer.Tempo,
+        Notes = singer.Notes,
+        Source = singer.Source,
+        ExternalLink = singer.ExternalLink,
+        DuetPartnerName = singer.DuetPartnerName,
+        IsMusic = isMusic,
+        IsSpecial = isSpecial,
+        HasSungInLastRound = singer.HasSungInLastRound,
+        CompletedCount = singer.CompletedCount,
+        TotalSongsSung = singer.TotalSongsSung,
+        ScaryokeCategory = singer.ScaryokeCategory,
+        ScaryokeColor = singer.ScaryokeColor,
+        PoppedPendingSong = poppedPending,
+        RecordedSessionSong = recordedSession
+    };
+
     [RelayCommand]
     private void DoneSinger(Singer singer)
     {
         if (singer == null) return;
 
         int previousIdx = Math.Max(0, Rotation.IndexOf(singer));
-
         if (singer.IsMusic)
         {
-            _lastFinishedTurn = new FinishedTurnSnapshot
-            {
-                Singer = singer,
-                PreviousIndex = previousIdx,
-                SongTitle = singer.SongTitle,
-                Artist = singer.Artist,
-                Key = singer.Key,
-                Tempo = singer.Tempo,
-                Notes = singer.Notes,
-                Source = singer.Source,
-                ExternalLink = singer.ExternalLink,
-                DuetPartnerName = singer.DuetPartnerName,
-                IsMusic = true,
-                IsSpecial = singer.IsSpecial,
-                HasSungInLastRound = singer.HasSungInLastRound,
-                CompletedCount = singer.CompletedCount,
-                TotalSongsSung = singer.TotalSongsSung,
-                ScaryokeCategory = singer.ScaryokeCategory,
-                ScaryokeColor = singer.ScaryokeColor
-            };
-            OnPropertyChanged(nameof(CanUndoLastFinish));
-
-            RunRotationOrderChange(() =>
-                Lyracist.Shared.RotationHelpers.AdvanceRotationAfterFinished(Rotation, singer, FloatCurrentSingerToTop, isLastRound: IsLastRound));
-            Rotation.Remove(singer);
-            Lyracist.Shared.RotationHelpers.UnlinkSinger(Rotation, singer);
-            if (PendingLinkSinger == singer) PendingLinkSinger = null;
-            Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
-            RefreshLinkedPartnerNames();
-            ResolveEstimatedPerformanceSeconds();
-            RecalculateAllWaitsAndEstimations();
-            RotationStateChanged?.Invoke();
-            _display.UpdateRotation([.. Rotation]);
+            CompleteMusicItemTurn(singer, previousIdx);
             return;
         }
 
-        string name = singer.Name;
-        string title = singer.SongTitle;
-        string artist = singer.Artist;
-        string priorKey = singer.Key;
-        double priorTempo = singer.Tempo;
-        string priorNotes = singer.Notes;
-        string priorSource = singer.Source;
-        string priorExternalLink = singer.ExternalLink;
-        string priorDuet = singer.DuetPartnerName;
-        bool priorSpecial = singer.IsSpecial;
-        bool priorHasSungLastRound = singer.HasSungInLastRound;
-        int priorCompletedCount = singer.CompletedCount;
-        int priorTotalSongsSung = singer.TotalSongsSung;
-        string? priorScaryokeCategory = singer.ScaryokeCategory;
-        string? priorScaryokeColor = singer.ScaryokeColor;
-
+        var priorSnap = CaptureTurnSnapshot(singer, previousIdx, isMusic: false, isSpecial: singer.IsSpecial);
         if (IsLastRound)
         {
             singer.HasSungInLastRound = true;
         }
 
-        // 1. Increment completed count (cap at 10) and total songs sung
         singer.CompletedCount = Math.Min(singer.CompletedCount + 1, 10);
         singer.TotalSongsSung++;
 
-        // 2. Log performance history in database and session history
-        SavePerformanceHistory(name, title, artist, singer.Key, singer.Tempo, singer.Source, singer.ExternalLink);
-        RecordPerformedSong(name, title, artist, singer.Key, singer.DuetPartnerName, singer.Tempo);
+        SavePerformanceHistory(singer.Name, singer.SongTitle, singer.Artist, singer.Key, singer.Tempo, singer.Source, singer.ExternalLink);
+        RecordPerformedSong(singer.Name, singer.SongTitle, singer.Artist, singer.Key, singer.DuetPartnerName, singer.Tempo);
         PerformedSong? recordedSession = SessionPerformedSongs.LastOrDefault();
 
-        // Clear duet partner and Scaryoke category challenge for subsequent rounds/songs in rotation
         singer.DuetPartnerName = string.Empty;
         singer.ScaryokeCategory = null;
         singer.ScaryokeColor = null;
 
-        // Advance rotation to next active singer relative to singer
         RunRotationOrderChange(() =>
             Lyracist.Shared.RotationHelpers.AdvanceRotationAfterFinished(Rotation, singer, FloatCurrentSingerToTop, isLastRound: IsLastRound));
 
-        // If the singer was a one-time special performer, automatically mark them inactive and transfer to InactiveSingers
-        if (priorSpecial || singer.IsSpecial)
+        if (priorSnap.IsSpecial || singer.IsSpecial)
         {
-            _lastFinishedTurn = new FinishedTurnSnapshot
-            {
-                Singer = singer,
-                PreviousIndex = previousIdx,
-                SongTitle = title,
-                Artist = artist,
-                Key = priorKey,
-                Tempo = priorTempo,
-                Notes = priorNotes,
-                Source = priorSource,
-                ExternalLink = priorExternalLink,
-                DuetPartnerName = priorDuet,
-                IsMusic = false,
-                IsSpecial = true,
-                HasSungInLastRound = priorHasSungLastRound,
-                CompletedCount = priorCompletedCount,
-                TotalSongsSung = priorTotalSongsSung,
-                ScaryokeCategory = priorScaryokeCategory,
-                ScaryokeColor = priorScaryokeColor,
-                RecordedSessionSong = recordedSession
-            };
-            OnPropertyChanged(nameof(CanUndoLastFinish));
-
-            Rotation.Remove(singer);
-            if (!InactiveSingers.Contains(singer))
-            {
-                InactiveSingers.Add(singer);
-            }
-            Lyracist.Shared.RotationHelpers.UnlinkSinger(Rotation, singer);
-            if (PendingLinkSinger == singer) PendingLinkSinger = null;
-            Lyracist.Shared.RotationHelpers.EnsureRotationStartFlag(Rotation);
-            Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
-            RefreshLinkedPartnerNames();
-            ResolveEstimatedPerformanceSeconds();
-            RecalculateAllWaitsAndEstimations();
-            RotationStateChanged?.Invoke();
-            _display.UpdateRotation([.. Rotation]);
+            RetireSpecialPerformerAfterDone(singer, priorSnap, recordedSession);
             return;
         }
 
-        // 3. Check for pending songs
-        PendingSong? poppedPending = null;
-        if (_pendingSingerSongs.TryGetValue(name, out var list) && list.Count > 0)
+        PendingSong? poppedPending = AdvanceOrClearSingerSong(singer);
+        _lastFinishedTurn = CloneSnapshotWithOutcome(priorSnap, isSpecial: false, poppedPending, recordedSession);
+        OnPropertyChanged(nameof(CanUndoLastFinish));
+
+        if (SelectedSinger != null && SelectedSinger.Name.Equals(singer.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            RefreshSelectedSingerQueue();
+        }
+
+        Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
+        RefreshLinkedPartnerNames();
+        ResolveEstimatedPerformanceSeconds();
+        Lyracist.Shared.RotationHelpers.RecalculateEstimatedWaits(Rotation, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: AppSettings.DefaultSongLengthMinutes * 60.0, enabled: AppSettings.ShowEstimatedWaitTime);
+
+        RotationStateChanged?.Invoke();
+        _display.UpdateRotation([.. Rotation]);
+    }
+
+    private static FinishedTurnSnapshot CloneSnapshotWithOutcome(FinishedTurnSnapshot prior, bool isSpecial, PendingSong? poppedPending, PerformedSong? recordedSession) => new()
+    {
+        Singer = prior.Singer,
+        PreviousIndex = prior.PreviousIndex,
+        SongTitle = prior.SongTitle,
+        Artist = prior.Artist,
+        Key = prior.Key,
+        Tempo = prior.Tempo,
+        Notes = prior.Notes,
+        Source = prior.Source,
+        ExternalLink = prior.ExternalLink,
+        DuetPartnerName = prior.DuetPartnerName,
+        IsMusic = prior.IsMusic,
+        IsSpecial = isSpecial,
+        HasSungInLastRound = prior.HasSungInLastRound,
+        CompletedCount = prior.CompletedCount,
+        TotalSongsSung = prior.TotalSongsSung,
+        ScaryokeCategory = prior.ScaryokeCategory,
+        ScaryokeColor = prior.ScaryokeColor,
+        PoppedPendingSong = poppedPending,
+        RecordedSessionSong = recordedSession
+    };
+
+    private void CompleteMusicItemTurn(Singer singer, int previousIdx)
+    {
+        _lastFinishedTurn = CaptureTurnSnapshot(singer, previousIdx, isMusic: true, isSpecial: singer.IsSpecial);
+        OnPropertyChanged(nameof(CanUndoLastFinish));
+
+        RunRotationOrderChange(() =>
+            Lyracist.Shared.RotationHelpers.AdvanceRotationAfterFinished(Rotation, singer, FloatCurrentSingerToTop, isLastRound: IsLastRound));
+        Rotation.Remove(singer);
+        Lyracist.Shared.RotationHelpers.UnlinkSinger(Rotation, singer);
+        if (PendingLinkSinger == singer) PendingLinkSinger = null;
+        Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
+        RefreshLinkedPartnerNames();
+        ResolveEstimatedPerformanceSeconds();
+        RecalculateAllWaitsAndEstimations();
+        RotationStateChanged?.Invoke();
+        _display.UpdateRotation([.. Rotation]);
+    }
+
+    private void RetireSpecialPerformerAfterDone(Singer singer, FinishedTurnSnapshot priorSnap, PerformedSong? recordedSession)
+    {
+        _lastFinishedTurn = CloneSnapshotWithOutcome(priorSnap, isSpecial: true, poppedPending: null, recordedSession);
+        OnPropertyChanged(nameof(CanUndoLastFinish));
+
+        Rotation.Remove(singer);
+        if (!InactiveSingers.Contains(singer))
+        {
+            InactiveSingers.Add(singer);
+        }
+        Lyracist.Shared.RotationHelpers.UnlinkSinger(Rotation, singer);
+        if (PendingLinkSinger == singer) PendingLinkSinger = null;
+        Lyracist.Shared.RotationHelpers.EnsureRotationStartFlag(Rotation);
+        Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
+        RefreshLinkedPartnerNames();
+        ResolveEstimatedPerformanceSeconds();
+        RecalculateAllWaitsAndEstimations();
+        RotationStateChanged?.Invoke();
+        _display.UpdateRotation([.. Rotation]);
+    }
+
+    private PendingSong? AdvanceOrClearSingerSong(Singer singer)
+    {
+        if (_pendingSingerSongs.TryGetValue(singer.Name, out var list) && list.Count > 0)
         {
             var nextSong = list[0];
-            poppedPending = nextSong;
             list.RemoveAt(0);
 
-            // Update to next song
             singer.SongTitle = nextSong.Title;
             singer.Artist = nextSong.Artist;
             singer.Key = nextSong.Key;
@@ -1461,59 +1531,16 @@ public partial class RotationViewModel : BaseViewModel
             singer.Source = nextSong.Source;
             singer.ExternalLink = nextSong.ExternalLink;
             singer.IsMusic = nextSong.IsMusic;
-        }
-        else
-        {
-            // Clear song
-            singer.SongTitle = string.Empty;
-            singer.Artist = string.Empty;
-            singer.Key = "0";
-            singer.Tempo = 1.0;
-            singer.ExternalLink = string.Empty;
-            singer.Source = "Local";
+            return nextSong;
         }
 
-        _lastFinishedTurn = new FinishedTurnSnapshot
-        {
-            Singer = singer,
-            PreviousIndex = previousIdx,
-            SongTitle = title,
-            Artist = artist,
-            Key = priorKey,
-            Tempo = priorTempo,
-            Notes = priorNotes,
-            Source = priorSource,
-            ExternalLink = priorExternalLink,
-            DuetPartnerName = priorDuet,
-            IsMusic = false,
-            IsSpecial = false,
-            HasSungInLastRound = priorHasSungLastRound,
-            CompletedCount = priorCompletedCount,
-            TotalSongsSung = priorTotalSongsSung,
-            ScaryokeCategory = priorScaryokeCategory,
-            ScaryokeColor = priorScaryokeColor,
-            PoppedPendingSong = poppedPending,
-            RecordedSessionSong = recordedSession
-        };
-        OnPropertyChanged(nameof(CanUndoLastFinish));
-
-        if (SelectedSinger != null && SelectedSinger.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-        {
-            RefreshSelectedSingerQueue();
-        }
-
-        // Linked Singers stays linked all night (no auto-unlink) - EnforceLinkedAdjacency exempts a
-        // pair while either half IsCurrent, so this won't drag the finished singer back up next to a
-        // partner who was just promoted to perform next; once neither is current anymore (both have
-        // had their turn), it re-unites them for their next joint turn.
-        Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
-        RefreshLinkedPartnerNames();
-
-        ResolveEstimatedPerformanceSeconds();
-        Lyracist.Shared.RotationHelpers.RecalculateEstimatedWaits(Rotation, isLastRound: IsLastRound, defaultEstimatedPerformanceSeconds: AppSettings.DefaultSongLengthMinutes * 60.0, enabled: AppSettings.ShowEstimatedWaitTime);
-
-        RotationStateChanged?.Invoke();
-        _display.UpdateRotation([.. Rotation]);
+        singer.SongTitle = string.Empty;
+        singer.Artist = string.Empty;
+        singer.Key = "0";
+        singer.Tempo = 1.0;
+        singer.ExternalLink = string.Empty;
+        singer.Source = "Local";
+        return null;
     }
 
     /// <summary>
@@ -1616,7 +1643,7 @@ public partial class RotationViewModel : BaseViewModel
             var durationLookup = context.Songs
                 .Where(s => titles.Contains(s.Title) && s.Duration > 0)
                 .Select(s => new { s.Title, s.Artist, s.Duration })
-                .ToList()
+                .AsEnumerable()
                 .GroupBy(s => (s.Title, s.Artist))
                 .ToDictionary(g => g.Key, g => g.First().Duration);
 
@@ -1696,50 +1723,9 @@ public partial class RotationViewModel : BaseViewModel
         bool pausing = !singer.IsPaused;
         bool wasCurrent = pausing && singer.IsCurrent;
 
-        RunRotationOrderChange(() =>
-        {
-            if (pausing && singer.IsRotationStart)
-            {
-                Lyracist.Shared.RotationHelpers.HandleSingerRetiredOrRemoved(Rotation, singer);
-            }
-
-            Singer? nextCurrent = wasCurrent ? Lyracist.Shared.RotationHelpers.FindNextEligibleSinger(Rotation, singer, isLastRound: IsLastRound) : null;
-
-            singer.IsPaused = pausing;
-
-            if (wasCurrent)
-            {
-                singer.IsCurrent = false;
-
-                // Promote before moving: Move fires CollectionChanged, which KaraokeViewModel resyncs off of.
-                if (nextCurrent != null)
-                {
-                    Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, nextCurrent, FloatCurrentSingerToTop, isLastRound: IsLastRound);
-                }
-
-                // Send the paused former-current singer to the end of the active rotation.
-                if (FloatCurrentSingerToTop)
-                {
-                    int oldIndex = Rotation.IndexOf(singer);
-                    if (oldIndex >= 0 && oldIndex < Rotation.Count - 1)
-                    {
-                        Rotation.Move(oldIndex, Rotation.Count - 1);
-                    }
-                }
-            }
-            else if (!pausing && !singer.IsSkipped && (!IsLastRound || !singer.HasSungInLastRound)
-                     && Lyracist.Shared.RotationHelpers.GetCurrentSinger(Rotation) == null)
-            {
-                Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, singer, FloatCurrentSingerToTop, isLastRound: IsLastRound);
-            }
-
-            Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
-            Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
-        });
-
+        RunRotationOrderChange(() => ApplyPauseStateTransition(singer, pausing, wasCurrent));
         RefreshLinkedPartnerNames();
 
-        // If they are currently singing and we paused them, pause the music
         if (singer.IsPaused && string.Equals(singer.Name, _mediaEngine.ActiveSingerName, StringComparison.OrdinalIgnoreCase))
         {
             await _mediaEngine.Pause();
@@ -1748,6 +1734,53 @@ public partial class RotationViewModel : BaseViewModel
         RotationStateChanged?.Invoke();
         _display.UpdateRotation([.. Rotation]);
     }
+
+    private void ApplyPauseStateTransition(Singer singer, bool pausing, bool wasCurrent)
+    {
+        if (pausing && singer.IsRotationStart)
+        {
+            Lyracist.Shared.RotationHelpers.HandleSingerRetiredOrRemoved(Rotation, singer);
+        }
+
+        Singer? nextCurrent = wasCurrent
+            ? Lyracist.Shared.RotationHelpers.FindNextEligibleSinger(Rotation, singer, isLastRound: IsLastRound)
+            : null;
+
+        singer.IsPaused = pausing;
+
+        if (wasCurrent)
+        {
+            DemotePausedCurrentSinger(singer, nextCurrent);
+        }
+        else if (CanPromoteUnpausedSinger(singer, pausing))
+        {
+            Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, singer, FloatCurrentSingerToTop, isLastRound: IsLastRound);
+        }
+
+        Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
+        Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
+    }
+
+    private void DemotePausedCurrentSinger(Singer singer, Singer? nextCurrent)
+    {
+        singer.IsCurrent = false;
+        if (nextCurrent != null)
+        {
+            Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, nextCurrent, FloatCurrentSingerToTop, isLastRound: IsLastRound);
+        }
+
+        if (!FloatCurrentSingerToTop) return;
+
+        int oldIndex = Rotation.IndexOf(singer);
+        if (oldIndex >= 0 && oldIndex < Rotation.Count - 1)
+        {
+            Rotation.Move(oldIndex, Rotation.Count - 1);
+        }
+    }
+
+    private bool CanPromoteUnpausedSinger(Singer singer, bool pausing) =>
+        !pausing && !singer.IsSkipped && (!IsLastRound || !singer.HasSungInLastRound)
+        && Lyracist.Shared.RotationHelpers.GetCurrentSinger(Rotation) == null;
 
     [RelayCommand]
     private void ToggleSkipSinger(Singer singer)
@@ -1794,67 +1827,69 @@ public partial class RotationViewModel : BaseViewModel
 
         if (singer.IsInactive)
         {
-            singer.IsInactive = false;
-            InactiveSingers.Remove(singer);
-            Rotation.Add(singer);
-            Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
-            RefreshLinkedPartnerNames();
-            Lyracist.Shared.RotationHelpers.EnsureRotationStartFlag(Rotation);
-            Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
+            ReactivateSingerFromInactiveList(singer);
         }
         else
         {
-            bool wasCurrent = singer.IsCurrent;
-            Singer? nextCurrent = null;
-
-            if (wasCurrent)
-            {
-                // Honors a manual Next override and never picks (and thereby un-pauses) a paused singer.
-                nextCurrent = Lyracist.Shared.RotationHelpers.FindNextEligibleSinger(Rotation, singer, isLastRound: IsLastRound);
-            }
-
-            if (singer.IsRotationStart)
-            {
-                Lyracist.Shared.RotationHelpers.HandleSingerRetiredOrRemoved(Rotation, singer);
-            }
-
-            singer.IsInactive = true;
-
-            // Promote before removing from Rotation below (which fires CollectionChanged
-            // synchronously, resynced by KaraokeViewModel) — see RemoveSinger for why the order matters.
-            if (wasCurrent)
-            {
-                singer.IsCurrent = false;
-                if (nextCurrent != null)
-                {
-                    RunRotationOrderChange(() =>
-                        Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, nextCurrent, FloatCurrentSingerToTop, isLastRound: IsLastRound));
-                }
-            }
-
-            InvalidateUndo(singer);
-            Rotation.Remove(singer);
-            if (PendingLinkSinger == singer) PendingLinkSinger = null;
-            Lyracist.Shared.RotationHelpers.EnsureRotationStartFlag(Rotation);
-            Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
-            RefreshLinkedPartnerNames();
-            InactiveSingers.Add(singer);
-
-            // If they are currently singing and we set them inactive, stop playback
-            if (string.Equals(singer.Name, _mediaEngine.ActiveSingerName, StringComparison.OrdinalIgnoreCase))
-            {
-                await _mediaEngine.Stop();
-            }
-
-            if (wasCurrent)
-            {
-                Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
-            }
+            await DeactivateActiveSingerAsync(singer);
         }
 
         RecalculateAllWaitsAndEstimations();
         RotationStateChanged?.Invoke();
         _display.UpdateRotation([.. Rotation]);
+    }
+
+    private void ReactivateSingerFromInactiveList(Singer singer)
+    {
+        singer.IsInactive = false;
+        InactiveSingers.Remove(singer);
+        Rotation.Add(singer);
+        Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
+        RefreshLinkedPartnerNames();
+        Lyracist.Shared.RotationHelpers.EnsureRotationStartFlag(Rotation);
+        Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
+    }
+
+    private async Task DeactivateActiveSingerAsync(Singer singer)
+    {
+        bool wasCurrent = singer.IsCurrent;
+        Singer? nextCurrent = wasCurrent
+            ? Lyracist.Shared.RotationHelpers.FindNextEligibleSinger(Rotation, singer, isLastRound: IsLastRound)
+            : null;
+
+        if (singer.IsRotationStart)
+        {
+            Lyracist.Shared.RotationHelpers.HandleSingerRetiredOrRemoved(Rotation, singer);
+        }
+
+        singer.IsInactive = true;
+        if (wasCurrent)
+        {
+            singer.IsCurrent = false;
+            if (nextCurrent != null)
+            {
+                RunRotationOrderChange(() =>
+                    Lyracist.Shared.RotationHelpers.SetCurrentSinger(Rotation, nextCurrent, FloatCurrentSingerToTop, isLastRound: IsLastRound));
+            }
+        }
+
+        InvalidateUndo(singer);
+        Rotation.Remove(singer);
+        if (PendingLinkSinger == singer) PendingLinkSinger = null;
+        Lyracist.Shared.RotationHelpers.EnsureRotationStartFlag(Rotation);
+        Lyracist.Shared.RotationHelpers.EnforceLinkedAdjacency(Rotation);
+        RefreshLinkedPartnerNames();
+        InactiveSingers.Add(singer);
+
+        if (string.Equals(singer.Name, _mediaEngine.ActiveSingerName, StringComparison.OrdinalIgnoreCase))
+        {
+            await _mediaEngine.Stop();
+        }
+
+        if (wasCurrent)
+        {
+            Lyracist.Shared.RotationHelpers.UpdateNextSingerHighlight(Rotation, isLastRound: IsLastRound);
+        }
     }
 
     [RelayCommand]
@@ -1961,65 +1996,12 @@ public partial class RotationViewModel : BaseViewModel
         {
             try
             {
-                // Persist to SingerHistory & Singers with Key, Tempo, and Venue (only for qualifying 1st & last or distinct names)
                 Lyracist.Services.Database.SingerHistoryService.RecordCompletedPerformance(
-                    name,
-                    title,
-                    artist,
-                    activeVenue,
-                    key,
-                    tempo,
-                    source,
-                    link,
-                    incrementTotalSongs: true);
+                    name, title, artist, activeVenue, key, tempo, source, link, incrementTotalSongs: true);
 
-                if (!Lyracist.Services.Database.SingerHistoryService.IsEligibleDatabaseSinger(name))
+                if (Lyracist.Services.Database.SingerHistoryService.IsEligibleDatabaseSinger(name))
                 {
-                    return;
-                }
-
-                string cleanName = NameFormatting.CleanSingerName(name);
-                using var context = new Lyracist.Data.LyracistDbContext();
-                var dbSinger = context.Singers.FirstOrDefault(s => s.Name.ToLower() == cleanName.ToLower());
-                if (dbSinger != null)
-                {
-                    // Find corresponding song to get SongId, or create a transient one
-                    var dbSong = context.Songs.FirstOrDefault(s => s.Title == title && s.Artist == artist);
-                    if (dbSong == null && !string.IsNullOrEmpty(title))
-                    {
-                        dbSong = new Lyracist.Data.Models.Song
-                        {
-                            Title = title,
-                            Artist = artist,
-                            IsKaraoke = true,
-                            FilePath = "External"
-                        };
-                        context.Songs.Add(dbSong);
-                        context.SaveChanges();
-                    }
-
-                    if (dbSong != null)
-                    {
-                        int parsedKey = 0;
-                        if (!string.IsNullOrWhiteSpace(key))
-                        {
-                            string cleanKey = key.TrimStart('+');
-                            int.TryParse(cleanKey, out parsedKey);
-                        }
-
-                        var entry = new Lyracist.Data.Models.RotationEntry
-                        {
-                            SingerId = dbSinger.SingerId,
-                            SongId = dbSong.SongId,
-                            Status = "Finished",
-                            RequestedKey = parsedKey,
-                            RequestedTempo = tempo <= 0 ? 1.0 : tempo,
-                            TimestampAdded = System.DateTime.UtcNow
-                        };
-                        context.RotationEntries.Add(entry);
-                    }
-
-                    context.SaveChanges();
+                    PersistFinishedRotationEntry(name, title, artist, key, tempo);
                 }
             }
             catch (Exception ex)
@@ -2028,4 +2010,48 @@ public partial class RotationViewModel : BaseViewModel
             }
         });
     }
+
+    private static void PersistFinishedRotationEntry(string name, string title, string artist, string key, double tempo)
+    {
+        string cleanName = NameFormatting.CleanSingerName(name);
+        using var context = new Lyracist.Data.LyracistDbContext();
+        var dbSinger = context.Singers.FirstOrDefault(s => EF.Functions.Collate(s.Name, "NOCASE") == cleanName);
+        if (dbSinger == null) return;
+
+        var dbSong = EnsureSongEntityForHistory(context, title, artist);
+        if (dbSong != null)
+        {
+            context.RotationEntries.Add(new Lyracist.Data.Models.RotationEntry
+            {
+                SingerId = dbSinger.SingerId,
+                SongId = dbSong.SongId,
+                Status = "Finished",
+                RequestedKey = ParseRequestedKey(key),
+                RequestedTempo = tempo <= 0 ? 1.0 : tempo,
+                TimestampAdded = System.DateTime.UtcNow
+            });
+            context.SaveChanges();
+        }
+    }
+
+    private static Lyracist.Data.Models.Song? EnsureSongEntityForHistory(Lyracist.Data.LyracistDbContext context, string title, string artist)
+    {
+        var dbSong = context.Songs.FirstOrDefault(s => s.Title == title && s.Artist == artist);
+        if (dbSong == null && !string.IsNullOrEmpty(title))
+        {
+            dbSong = new Lyracist.Data.Models.Song
+            {
+                Title = title,
+                Artist = artist,
+                IsKaraoke = true,
+                FilePath = "External"
+            };
+            context.Songs.Add(dbSong);
+            context.SaveChanges();
+        }
+        return dbSong;
+    }
+
+    private static int ParseRequestedKey(string? key) =>
+        !string.IsNullOrWhiteSpace(key) && int.TryParse(key.TrimStart('+'), out int parsedKey) ? parsedKey : 0;
 }

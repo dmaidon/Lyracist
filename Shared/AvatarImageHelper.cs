@@ -1,4 +1,4 @@
-// Edited on Oct 2, 2026 @ 14:10:00 -> Add RotateRawCopy, DeleteRawCopy, and PurgeStaleRawCopies for the raw_ editing copies
+// Edited on Dec 15, 2026 @ 07:19:05 -> Use ArgumentNullException.ThrowIfNull in RenderCroppedAvatarBitmap
 using System;
 using System.IO;
 using System.Windows;
@@ -278,8 +278,7 @@ public static class AvatarImageHelper
         double cropDiameter = 280,
         int outputDimension = 512)
     {
-        if (source == null)
-            throw new ArgumentNullException(nameof(source));
+        ArgumentNullException.ThrowIfNull(source);
 
         double safeZoom = Math.Max(0.1, zoom);
         double baseScale = Math.Max(cropDiameter / source.PixelWidth, cropDiameter / source.PixelHeight);

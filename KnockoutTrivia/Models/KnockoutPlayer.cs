@@ -1,4 +1,4 @@
-// Edited on Oct 31, 2026 @ 10:35:00 -> Add TotalResponseTimeMs and CorrectAnswersCount for speed tie-breaking and stats
+// Edited on Dec 15, 2026 @ 07:25:10 -> Return concrete SolidColorBrush from CreateFrozenBrush helper (CA1859)
 using System;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -105,7 +105,7 @@ public partial class KnockoutPlayer : ObservableObject
     private static readonly Brush DangerBrush = CreateFrozenBrush(249, 115, 22);
     private static readonly Brush EliminatedBrush = CreateFrozenBrush(239, 68, 68);
 
-    private static Brush CreateFrozenBrush(byte r, byte g, byte b)
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
     {
         var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
         brush.Freeze();

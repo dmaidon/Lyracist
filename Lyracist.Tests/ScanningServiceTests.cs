@@ -1,4 +1,4 @@
-// Edited on Oct 11, 2026 @ 13:35:00 -> Add tests for standalone noartist.db persistence across scans
+// Edited on Dec 15, 2026 @ 07:27:10 -> Call GC.SuppressFinalize in ScanningServiceTests.Dispose (CA1816)
 using System;
 using System.IO;
 using System.Linq;
@@ -49,6 +49,7 @@ public class ScanningServiceTests : IDisposable
         catch { }
         NoArtistStore.OverrideDbPath = null;
         try { Directory.Delete(_tempDir, true); } catch { }
+        GC.SuppressFinalize(this);
     }
 
     private static async Task ScanAsync(params string[] dirs)

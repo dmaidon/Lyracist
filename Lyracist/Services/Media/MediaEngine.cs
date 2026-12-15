@@ -1,4 +1,4 @@
-// Edited on Nov 28, 2026 @ 09:50:15 -> Suppress CS4014 on fire-and-forget Dispatcher.BeginInvoke in MediaEngine
+// Edited on Dec 15, 2026 @ 07:20:40 -> Use WaitAsync timeout instead of Task.WhenAny+Task.Delay (CA2027) and discard TryParse return (CA1806)
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -149,7 +149,14 @@ public class MediaEngine : Lyracist.Core.Interfaces.IMediaEngine, IDisposable
     {
         _pitchChangeCts?.Cancel();
         _recoveryCts?.Cancel();
-        await Task.WhenAny(_reloadTask, Task.Delay(3000));
+        try
+        {
+            await _reloadTask.WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        catch (TimeoutException)
+        {
+            // Timed out waiting for decoder reload; proceed without blocking indefinitely.
+        }
     }
 
     public double Treble
@@ -729,7 +736,7 @@ public class MediaEngine : Lyracist.Core.Interfaces.IMediaEngine, IDisposable
         if (!string.IsNullOrWhiteSpace(ActivePerformerKey) && ActivePerformerKey != "0")
         {
             string clean = ActivePerformerKey.TrimStart('+');
-            int.TryParse(clean, out performerKeyOffset);
+            _ = int.TryParse(clean, out performerKeyOffset);
         }
         double performerTempo = ActivePerformerTempo > 0.1 ? ActivePerformerTempo : 1.0;
 

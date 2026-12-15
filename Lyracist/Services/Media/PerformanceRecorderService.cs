@@ -1,4 +1,4 @@
-// Edited on Oct 8, 2026 @ 09:30:00 -> Review fixes: finalize WAV before encoding, resume-safe takes, unique take names, local-date folders, ffmpeg exit-code/stderr handling, device disposal, orphan WAV recovery
+// Edited on Dec 15, 2026 @ 07:20:45 -> Use WaitAsync timeout in StopAsync instead of Task.WhenAny+Task.Delay (CA2027)
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -641,7 +641,14 @@ public class PerformanceRecorderService : IPerformanceRecorderService, IDisposab
             try
             {
                 _capture.StopRecording();
-                await Task.WhenAny(_stopped.Task, Task.Delay(timeoutMs)).ConfigureAwait(false);
+                try
+                {
+                    await _stopped.Task.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs)).ConfigureAwait(false);
+                }
+                catch (TimeoutException)
+                {
+                    // Proceed to Cleanup if device stop callback timed out.
+                }
             }
             catch (Exception ex)
             {

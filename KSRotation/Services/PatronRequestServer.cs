@@ -1,4 +1,4 @@
-// Edited on Nov 27, 2026 @ 13:06:30 -> Add POST /api/originals/upload for indie artist original backing track submissions
+// Edited on Dec 15, 2026 @ 07:22:25 -> Explicitly pass CancellationToken.None / cancellationToken in PatronRequestServer (CA2016)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -212,7 +212,7 @@ namespace KSRotation.Services
                         {
                             _connectionLimiter.Release();
                         }
-                    });
+                    }, CancellationToken.None);
                 }
                 catch (Exception ex)
                 {
@@ -1544,7 +1544,7 @@ namespace KSRotation.Services
             string fullPath = OriginalUploadStore.GetUniquePath(originalsDir, effectiveArtist, song, ext);
             await using (var file = new FileStream(fullPath, FileMode.CreateNew))
             {
-                await file.WriteAsync(trackBytes);
+                await file.WriteAsync(trackBytes, token);
             }
             RecordOriginalUpload(clientIp);
             await OriginalUploadStore.AddToLibraryAsync(fullPath, requestTitle, effectiveArtist);

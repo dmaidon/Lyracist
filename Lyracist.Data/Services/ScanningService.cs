@@ -1,4 +1,4 @@
-// Edited on Oct 30, 2026 @ 12:05:00 -> Ensure schema columns and tables before querying Songs during directory scans
+// Edited on Dec 15, 2026 @ 07:20:30 -> Explicitly pass CancellationToken.None / cancellationToken to EF async calls to resolve CA2016
 using Lyracist.Data.Models;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
@@ -462,7 +462,7 @@ namespace Lyracist.Data.Services
                     // One transaction per batch covers both the EF SaveChanges and the FTS
                     // upserts (IndexSongsBatch joins the ambient transaction when one exists),
                     // instead of an implicit commit for every single row.
-                    await using var transaction = await _context.Database.BeginTransactionAsync();
+                    await using var transaction = await _context.Database.BeginTransactionAsync(CancellationToken.None);
 
                     foreach (var song in songsToUpdate)
                     {
@@ -474,10 +474,10 @@ namespace Lyracist.Data.Services
                         entry.Property(s => s.NeedsRepair).IsModified = true;
                     }
 
-                    await _context.SaveChangesAsync();
+                    await _context.SaveChangesAsync(CancellationToken.None);
                     await searchService.IndexSongsBatch(songsToReindex);
 
-                    await transaction.CommitAsync();
+                    await transaction.CommitAsync(CancellationToken.None);
 
                     var resolvedFilePaths = songsToUpdate
                         .Where(s => !string.IsNullOrEmpty(s.Artist) && s.Artist != UnknownArtist)
@@ -581,7 +581,7 @@ namespace Lyracist.Data.Services
                 await Task.WhenAll(tasks);
 
                 _context.Songs.UpdateRange(batch);
-                await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync(CancellationToken.None);
 
                 // Synchronize probed batch with standalone noartist.db:
                 // Tracks that could not resolve an artist are saved to noartist.db so they persist across DB clears.
@@ -625,7 +625,7 @@ namespace Lyracist.Data.Services
                 });
             }
 
-            int unknownArtistCount = await _context.Songs.CountAsync(s => s.NeedsRepair || s.Artist == "Unknown Artist" || s.Artist == null || s.Artist == "");
+            int unknownArtistCount = await _context.Songs.CountAsync(s => s.NeedsRepair || s.Artist == "Unknown Artist" || s.Artist == null || s.Artist == "", cancellationToken);
             if (unknownArtistCount > 0)
             {
                 Lyracist.Shared.Globals.LogInfo("Lyracist", $"Metadata scan complete. {unknownArtistCount:N0} track(s) remain with 'Unknown Artist' (flagged as Needs Repair in LyracistDbEditor).");

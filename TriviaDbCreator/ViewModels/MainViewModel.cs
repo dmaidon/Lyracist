@@ -1,4 +1,4 @@
-// Edited on Oct 31, 2026 @ 13:22:00 -> Fix banner file lock with unlocked BitmapSource, sync deleted/renamed question IDs, add unsaved-changes guard, difficulty filter, and CSV import
+// Edited on Dec 15, 2026 @ 07:22:30 -> Return concrete BitmapImage from LoadBannerBitmap helper (CA1859)
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -477,7 +477,7 @@ public partial class MainViewModel : ObservableObject
         BannerImage = LoadBannerBitmap(banner);
     }
 
-    private static BitmapSource? LoadBannerBitmap(string? path)
+    private static BitmapImage? LoadBannerBitmap(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
 

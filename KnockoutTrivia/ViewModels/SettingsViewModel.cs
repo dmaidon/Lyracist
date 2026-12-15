@@ -1,4 +1,4 @@
-// Edited on Oct 31, 2026 @ 10:52:00 -> Add ImportPackCommand and AvailableCategories filter synchronization
+// Edited on Dec 15, 2026 @ 07:25:55 -> Call GC.SuppressFinalize in SettingsViewModel.Dispose (CA1816)
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -367,6 +367,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         {
             obs.PropertyChanged -= OnGameStatePropertyChanged;
         }
+        GC.SuppressFinalize(this);
     }
 }
 

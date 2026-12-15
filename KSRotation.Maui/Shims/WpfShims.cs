@@ -1,4 +1,4 @@
-// Edited on Nov 24, 2026 @ 09:55:00 -> Add SetRotationShader to DisplayWindowService shim for MAUI
+// Edited on Dec 15, 2026 @ 07:27:15 -> Mark LineInSpectrumService partial for WinRT AOT compatibility (CsWinRT1028)
 using System;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
@@ -228,7 +228,7 @@ namespace KSRotation.Services
         public static string Normalize(string? style) => Default;
     }
 
-    public sealed class LineInSpectrumService : IDisposable
+    public sealed partial class LineInSpectrumService : IDisposable
     {
         public static LineInSpectrumService Instance { get; } = new();
         public const string DefaultDeviceId = "";

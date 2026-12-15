@@ -1,4 +1,4 @@
-<!-- Edited on Dec 10, 2026 @ 10:35:00 -> Update NuGet packages to latest net10.0-compatible versions and lock MAUI < 11.0.0 -->
+<!-- Edited on Dec 15, 2026 @ 07:11:45 -> Suppress CS0618 from generated WinUI XamlTypeInfo.g.cs on MauiWinUIApplication -->
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
@@ -11,7 +11,7 @@
 		<Nullable>enable</Nullable>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<DefineConstants>MAUI;$(DefineConstants)</DefineConstants>
-		<NoWarn>$(NoWarn);CA1416;CA1422;0436;CsWinRT1032;MVVMTK0045</NoWarn>
+		<NoWarn>$(NoWarn);CA1416;CA1422;0436;CS0618;CsWinRT1032;MVVMTK0045</NoWarn>
 
 		<!-- Enable XAML source generation for faster build times and improved performance. -->
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>

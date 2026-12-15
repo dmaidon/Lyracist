@@ -1,4 +1,4 @@
-// Edited on Dec 4, 2026 @ 13:04:00 -> Add GenerateQrCodeDataUri and secondary-monitor auto-open helper for Phone Sign-Up Audience announcement
+// Edited on Dec 15, 2026 @ 07:23:40 -> Use concrete Chromecast service types and AudienceWindow return in private helpers (CA1859)
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -21,8 +21,8 @@ namespace DealOrNoDeal.Services;
 public sealed class DealDisplayManager : IDisposable
 {
     private readonly AudienceDisplayViewModel _audienceVm;
-    private readonly IChromecastDiscoveryService _chromecastDiscovery;
-    private readonly IChromecastSender _chromecastSender;
+    private readonly ChromecastDiscoveryService _chromecastDiscovery;
+    private readonly ChromecastSender _chromecastSender;
     private readonly CastingService _castingService;
     private readonly DealWebCastServer _webCastServer;
     private readonly Dictionary<string, AudienceWindow> _monitorWindows = new(StringComparer.OrdinalIgnoreCase);
@@ -446,7 +446,7 @@ public sealed class DealDisplayManager : IDisposable
         else dispatcher.Invoke(Close);
     }
 
-    private ICaptureSource? GetCaptureSource()
+    private AudienceWindow? GetCaptureSource()
     {
         var active = _monitorWindows.Values.FirstOrDefault(w => w.IsLoaded);
         if (active != null) return active;

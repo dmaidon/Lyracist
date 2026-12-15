@@ -1,4 +1,4 @@
-// Edited on Nov 24, 2026 @ 10:47:00 -> Support semi-transparent shader backdrop on WelcomeOverlayHost sign-up invite
+// Edited on Dec 15, 2026 @ 07:08:20 -> Log monitor enumeration exception in GetScreenChoices instead of empty catch clause
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -170,9 +170,9 @@ public sealed class WelcomeScreenService
                     $"Monitor {m.Index + 1} ({m.Width}x{m.Height}){(m.IsPrimary ? " [Primary]" : "")}"));
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Monitor enumeration failing just leaves the default choice.
+            System.Diagnostics.Debug.WriteLine($"WelcomeScreenService.GetScreenChoices failed: {ex.Message}");
         }
         return choices;
     }

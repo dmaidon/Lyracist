@@ -1,4 +1,4 @@
-// Edited on Nov 28, 2026 @ 19:00:00 -> Share slips generate logic, add Enter/Esc keys, drop direct lyracist_settings.json venue read
+// Edited on Dec 15, 2026 @ 07:19:40 -> Use concrete List<string> parameter in CreateVenuePickerBox helper
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -580,7 +580,7 @@ namespace Lyracist.Shared
             return venues;
         }
 
-        private static (Grid Container, TextBox Input) CreateVenuePickerBox(string initialText, IReadOnlyList<string> venues, double height = 30)
+        private static (Grid Container, TextBox Input) CreateVenuePickerBox(string initialText, List<string> venues, double height = 30)
         {
             var container = new Grid();
             var tb = CreateDialogTextBox(initialText, height);

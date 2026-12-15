@@ -1,3 +1,4 @@
+# Edited on Dec 15, 2026 @ 07:31:30 -> Explicitly disable noisy IDE, Naming, and Roslynator suggestion messages in Error List
 root = true
 
 [*.cs]
@@ -18,14 +19,45 @@ dotnet_diagnostic.CA1716.severity = none
 dotnet_diagnostic.SYSLIB1054.severity = none
 dotnet_diagnostic.CA1866.severity = none
 
-# Disable all IDE style and refactoring messages (IDE0000 - IDE9999)
+# Disable all IDE style, naming, and refactoring suggestion messages (IDE0000 - IDE9999)
+# Explicitly listing rule IDs ensures Visual Studio's in-process workspace analyzer respects them
+# even when rule categories (like Naming for IDE1006) differ from "Style".
 dotnet_analyzer_diagnostic.category-Style.severity = none
+dotnet_analyzer_diagnostic.category-Naming.severity = none
+dotnet_analyzer_diagnostic.category-CodeQuality.severity = none
+dotnet_analyzer_diagnostic.category-Formatting.severity = none
+dotnet_analyzer_diagnostic.category-Simplification.severity = none
+dotnet_analyzer_diagnostic.category-Readability.severity = none
 dotnet_diagnostic.IDE0005.severity = none
+dotnet_diagnostic.IDE0017.severity = none
+dotnet_diagnostic.IDE0018.severity = none
+dotnet_diagnostic.IDE0019.severity = none
+dotnet_diagnostic.IDE0028.severity = none
+dotnet_diagnostic.IDE0031.severity = none
+dotnet_diagnostic.IDE0037.severity = none
+dotnet_diagnostic.IDE0039.severity = none
+dotnet_diagnostic.IDE0042.severity = none
 dotnet_diagnostic.IDE0044.severity = none
 dotnet_diagnostic.IDE0051.severity = none
 dotnet_diagnostic.IDE0052.severity = none
+dotnet_diagnostic.IDE0056.severity = none
+dotnet_diagnostic.IDE0057.severity = none
+dotnet_diagnostic.IDE0059.severity = none
 dotnet_diagnostic.IDE0060.severity = none
+dotnet_diagnostic.IDE0063.severity = none
+dotnet_diagnostic.IDE0074.severity = none
+dotnet_diagnostic.IDE0079.severity = none
+dotnet_diagnostic.IDE0083.severity = none
 dotnet_diagnostic.IDE0090.severity = none
+dotnet_diagnostic.IDE0130.severity = none
+dotnet_diagnostic.IDE0270.severity = none
 dotnet_diagnostic.IDE0290.severity = none
 dotnet_diagnostic.IDE0300.severity = none
+dotnet_diagnostic.IDE0301.severity = none
+dotnet_diagnostic.IDE0305.severity = none
+dotnet_diagnostic.IDE0306.severity = none
+dotnet_diagnostic.IDE0330.severity = none
+dotnet_diagnostic.IDE0350.severity = none
+dotnet_diagnostic.IDE1006.severity = none
+
 

@@ -1,4 +1,4 @@
-﻿// Edited on Nov 24, 2026 @ 11:22:30 -> Support IsShaderOnlyModeActive to hide rotation and show full-screen shader during music breaks
+// Edited on Dec 15, 2026 @ 07:22:15 -> Return concrete Grid from ProjectionPanelFor helper (CA1859)
 using KSRotation.Models;
 using Lyracist.Models;
 using Lyracist.Services.Display;
@@ -497,7 +497,7 @@ public partial class RotationWindow : Window, ICaptureSource
         FestivalPanel, SlotReelsPanel, JukeboxPanel, JumbotronPanel, TheaterPanel
     ];
 
-    private FrameworkElement ProjectionPanelFor(string? view) => view switch
+    private Grid ProjectionPanelFor(string? view) => view switch
     {
         "Star Wars Crawl" => CrawlPanel,
         "Vegas Marquee" => MarqueePanel,

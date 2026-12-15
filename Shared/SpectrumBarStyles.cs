@@ -1,4 +1,4 @@
-// Created on Oct 3, 2026 @ 15:50:00 -> Shared synth bar color themes (moved from Lyracist LyricsWindow so KSRotation offers the same styles)
+// Edited on Dec 15, 2026 @ 07:19:35 -> Return concrete LinearGradientBrush from RainbowBar helper
 using System;
 using System.Windows;
 using System.Windows.Media;
@@ -43,7 +43,7 @@ public static class SpectrumBarStyles
         };
     }
 
-    private static Brush RainbowBar(int barIndex, int totalBars)
+    private static LinearGradientBrush RainbowBar(int barIndex, int totalBars)
     {
         double hue = totalBars > 1 ? barIndex / (double)(totalBars - 1) * 300.0 : 0;
         return new LinearGradientBrush

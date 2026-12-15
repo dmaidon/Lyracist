@@ -1,4 +1,4 @@
-// Edited on Oct 29, 2026 @ 04:05:00 -> Add Labor Day and Veterans Day holiday themes, rename New Year's display label, and add Auto date windows
+// Edited on Dec 15, 2026 @ 07:08:15 -> Add XML summary element to HolidayTheme record documentation comment
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,6 +16,7 @@ namespace KSRotation.Models
         Rise
     }
 
+    /// <summary>Visual and ambient particle configuration for a seasonal or holiday rotation theme.</summary>
     /// <param name="Key">Stable id persisted in settings.</param>
     /// <param name="VignetteColor">Edge tint as #AARRGGBB.</param>
     /// <param name="FogColor">Ground-fog tint as #RRGGBB (empty for no fog).</param>

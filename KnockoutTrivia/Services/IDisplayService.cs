@@ -1,4 +1,4 @@
-// Edited on Aug 28, 2026 @ 11:14:00 -> Fixed multi-monitor DPI scaling and window positioning using WindowPositioner and Screen.AllScreens
+// Edited on Dec 15, 2026 @ 07:25:15 -> Index list directly instead of FirstOrDefault() in GetMonitor (CA1826)
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -46,7 +46,7 @@ public class DisplayService : IDisplayService
         {
             return list[index];
         }
-        return list.FirstOrDefault(m => m.IsPrimary) ?? list.FirstOrDefault();
+        return list.FirstOrDefault(m => m.IsPrimary) ?? (list.Count > 0 ? list[0] : null);
     }
 
     public bool PositionWindow(Window window, int monitorIndex, string? deviceName = null, bool fillArea = true)

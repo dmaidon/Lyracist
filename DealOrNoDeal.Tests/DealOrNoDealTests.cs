@@ -1,4 +1,4 @@
-// Edited on Dec 11, 2026 @ 08:21:00 -> Test Final Two two-step reveal (open contestant's choice first, hide leftover button until opened, then open leftover case)
+// Edited on Dec 15, 2026 @ 07:28:30 -> Capture return value of Assert.Single directly (xUnit2033)
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -1078,8 +1078,8 @@ public sealed class DealOrNoDealTests : IDisposable
         audienceVm.SyncFromEngine(engine, settings, AudienceSceneMode.Auto);
 
         Assert.Equal("$118.60", audienceVm.FormattedBankerOffer);
-        Assert.Single(audienceVm.PreviousOffers);
-        Assert.Equal("$45.25", audienceVm.PreviousOffers[0].FormattedAmount);
+        var onlyPrevOffer = Assert.Single(audienceVm.PreviousOffers);
+        Assert.Equal("$45.25", onlyPrevOffer.FormattedAmount);
 
         // Accept Round 2 DEAL ($118.60) -> FinalResult shows full offer history (RD 1 + RD 2 ✓) on Audience & BrowserCast
         Assert.True(engine.AcceptDeal());
@@ -1615,8 +1615,8 @@ public sealed class DealOrNoDealTests : IDisposable
 
             // 2. While game #1 is still InProgress, ReadAndConsumeForAi consumes completed games ONLY and leaves the live game untouched!
             var firstConsume = aiService.ReadAndConsumeForAi(includeInProgress: false);
-            Assert.Single(firstConsume);
-            Assert.Equal("recent_keep", firstConsume[0].SessionId);
+            var consumedDoc = Assert.Single(firstConsume);
+            Assert.Equal("recent_keep", consumedDoc.SessionId);
             Assert.False(File.Exists(recentFile));
             Assert.True(File.Exists(sessionFile));
 
@@ -1640,8 +1640,8 @@ public sealed class DealOrNoDealTests : IDisposable
             Assert.Equal("Mulligan", midGameDoc.EffectiveBankerPersonality);
             Assert.True(midGameDoc.IsMulliganLocked);
             Assert.Equal(6, midGameDoc.CasesOpenedCount);
-            Assert.Single(midGameDoc.OfferRounds);
-            Assert.Equal(12.50m, midGameDoc.OfferRounds[0].HostOverrideDelta);
+            var singleOfferRound = Assert.Single(midGameDoc.OfferRounds);
+            Assert.Equal(12.50m, singleOfferRound.HostOverrideDelta);
 
             // Accept the Deal -> game completes and updates JSON with FinalPayout & IsCompleted = true
             Assert.True(engine.AcceptDeal());

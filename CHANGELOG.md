@@ -1,9 +1,18 @@
-<!-- Edited on Dec 14, 2026 @ 16:30:30 -> Document KSRotation & Lyracist performer autocomplete synchronization across singers.db, saved reports, duet partners, and dj.html -->
-Last Edit: Dec 14, 2026 - **KSRotation, KSRotation.Maui & Lyracist (`KSRotation`, `KSRotation.Maui`, `Lyracist`, `Shared/RotationHelpers.cs`)**: **Performer Name Autocomplete Synchronization Across `Data/singers.db`, Saved Rotation Reports (`Reports/*.csv`), `SaveRotation`, Duet Partner Column & Remote DJ Tablet (`dj.html`), Plus Remote DJ Tablet Rotation Order Integrity Fixes (Cyclic `Step Next ▶` / `◀ Previous`, `FloatCurrentSingerToTop` Move Guards, Independent `⚓` Anchor & Serialized Action Queue)**.
+<!-- Edited on Dec 15, 2026 @ 07:35:00 -> Document solution-wide compiler, Roslynator, SonarLint, and analyzer cleanup across Lyracist suite -->
+Last Edit: Dec 15, 2026 - **Suite-Wide Compiler, Analyzer, Roslynator & SonarLint Cleanliness (`Lyracist`, `Lyracist.Trivia.Core`, `Lyracist.Trivia`, `Lyracist.Data`, `KSRotation`, `KSRotation.Maui`, `KnockoutTrivia`, `DealOrNoDeal`, `PubBingo`, `TriviaDbCreator`, `Shared`, `.editorconfig`)**: **Resolved `CS8799` Partial Method Modifier Errors, All 52 Roslynator/SonarLint/MAUI Warnings, and All 116 `.NET`/`xUnit`/`ASP.NET`/`CsWinRT` Analyzer Messages Across the Solution**.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-15
+
+### Fixed
+
+- **Solution-Wide Error List Cleanliness — Compiler, Roslynator (`RCS*`), SonarLint (`S*`), MAUI (`CS0618` / `CsWinRT1028`) & Roslyn Analyzer (`CA*` / `xUnit2033` / `ASP0015` / `IDE*`) Cleanup**:
+  - **Fixed `CS8799` & `CS8618` in `Lyracist/ViewModels/RotationViewModel.cs`**: Removed explicit `private` modifiers on `OnIsLastRoundChanged`, `OnFloatCurrentSingerToTopChanged`, `OnSelectedSingerChanged`, and `OnNewSingerNameChanged` to match `[ObservableProperty]` partial declarations, and marked `FinishedTurnSnapshot.Singer` `required`.
+  - **Resolved All 52 IDE Warnings**: Added missing `<summary>` XML doc elements (`RCS1139`), replaced culture-sensitive `.ToLower()` EF Core comparisons with `EF.Functions.Collate(..., "NOCASE")` and explicit `StringComparison` (`RCS1155`), replaced empty `catch (Exception)` blocks with `Debug.WriteLine` diagnostics (`RCS1075`), refactored high-cognitive-complexity methods (`S3776`) in `TriviaGameEngine`, `TabletLyricsServer`, `RotationViewModel`, and `WelcomeScreenTests` into focused helper methods, replaced intermediate `.ToList().Select(...)` materializations with `.AsEnumerable()` (`S2971`), awaited `_cts.CancelAsync()` (`S6966`), extracted nested ternaries (`S3358`), replaced `Thread.Sleep` in `WelcomeScreenTests` with `SpinWait.SpinUntil` (`S2925`), and preserved `$(NoWarn)` in `KSRotation.csproj` / suppressed generated WinUI `CS0618` in `KSRotation.Maui.csproj`.
+  - **Resolved All 116 `.NET`, `xUnit`, `ASP.NET` & `CsWinRT` Messages + Silenced Noisy `IDE*` Workspace Suggestions**: Fixed `CA1859` concrete helper types, `CA1816` `GC.SuppressFinalize(this)` calls, `CA2016` explicit `CancellationToken` forwarding, `CA2027` `Task.WaitAsync` timeouts (replacing `Task.WhenAny` + `Task.Delay`), `CA1865`/`CA1847` char `StartsWith`/`Contains` overloads, `CA1806` explicit return discards, `ASP0015` typed `Headers.Referer`/`Headers.UserAgent`, `CsWinRT1028` `partial` modifiers for WinRT AOT types, and `xUnit2033` `Assert.Single` return-value captures across all test projects, and updated `.editorconfig` to silence noisy `IDE*` style/naming workspace suggestions.
 
 ## [Unreleased] - 2026-12-14
 

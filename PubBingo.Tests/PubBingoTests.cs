@@ -1,4 +1,4 @@
-// Created on Dec 9, 2026 @ 12:38:00 -> Unit tests for 1-75 BingoGameEngine, Pattern Catalog, Database, and Host ViewModels
+// Edited on Dec 15, 2026 @ 07:30:40 -> Capture return value of Assert.Single directly (xUnit2033)
 using System.IO;
 using PubBingo.Models;
 using PubBingo.Services;
@@ -195,8 +195,8 @@ public sealed class PubBingoTests : IDisposable
         hostVm.WinnerNameInput = "bar mike gilmore";
         hostVm.ConfirmBingoWinnerCommand.Execute(null);
         Assert.True(hostVm.IsGameOver);
-        Assert.Single(db.GetGameHistory());
-        Assert.Equal("Bar Mike Gilmore", db.GetGameHistory()[0].WinnerName);
+        var savedRecord = Assert.Single(db.GetGameHistory());
+        Assert.Equal("Bar Mike Gilmore", savedRecord.WinnerName);
 
         hostVm.UndoLastActionCommand.Execute(null);
         Assert.False(hostVm.IsGameOver);

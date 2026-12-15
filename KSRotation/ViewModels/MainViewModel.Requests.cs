@@ -1,4 +1,4 @@
-// Edited on Dec 14, 2026 @ 16:17:00 -> Record performer and duet partner names to KnownSingers on Accepted requests and serve knownSingers to the PIN-authorized DJ only
+// Edited on Dec 15, 2026 @ 07:23:30 -> Return concrete BitmapImage on non-MAUI target in GenerateQRCode (CA1859)
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KSRotation.Models;
@@ -369,7 +369,11 @@ namespace KSRotation.ViewModels
             return GetLocalIPAddress();
         }
 
+#if !MAUI
+        private static BitmapImage? GenerateQRCode(string text, byte[]? darkColorRgb = null, byte[]? lightColorRgb = null)
+#else
         private static ImageSource? GenerateQRCode(string text, byte[]? darkColorRgb = null, byte[]? lightColorRgb = null)
+#endif
         {
             if (string.IsNullOrEmpty(text)) return null;
 

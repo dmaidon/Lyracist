@@ -1,4 +1,4 @@
-// Edited on Oct 2, 2026 @ 09:30:00 -> Add retry in InspectZipForProvider cleanup to prevent transient file lock issues on Windows
+// Edited on Dec 15, 2026 @ 07:30:25 -> Capture return value of Assert.Single directly (xUnit2033)
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -1065,8 +1065,8 @@ public class StoreImportTests
         };
 
         service.Enqueue(item);
-        Assert.Single(service.ActiveNotifications);
-        Assert.Equal("Test Notification", service.ActiveNotifications[0].Title);
+        var active = Assert.Single(service.ActiveNotifications);
+        Assert.Equal("Test Notification", active.Title);
 
         service.Dismiss(item.Id);
         Assert.Empty(service.ActiveNotifications);
@@ -1087,8 +1087,7 @@ public class StoreImportTests
             trimmed: true,
             waveform: true);
 
-        Assert.Single(service.ActiveNotifications);
-        var toast = service.ActiveNotifications[0];
+        var toast = Assert.Single(service.ActiveNotifications);
 
         Assert.Equal(StoreNotificationType.TrackImported, toast.Type);
         Assert.Equal("Track Imported", toast.Title);
@@ -1110,9 +1109,9 @@ public class StoreImportTests
         service.ClearAll();
 
         service.ShowNormalizationComplete("Song A", "Artist A");
-        Assert.Single(service.ActiveNotifications);
-        Assert.Equal("Audio normalized: Artist A - Song A", service.ActiveNotifications[0].Message);
-        Assert.Equal(StoreNotificationType.NormalizationComplete, service.ActiveNotifications[0].Type);
+        var normToast = Assert.Single(service.ActiveNotifications);
+        Assert.Equal("Audio normalized: Artist A - Song A", normToast.Message);
+        Assert.Equal(StoreNotificationType.NormalizationComplete, normToast.Type);
 
         service.ShowSilenceTrimmed("Song B", "Artist B");
         Assert.Equal(2, service.ActiveNotifications.Count);

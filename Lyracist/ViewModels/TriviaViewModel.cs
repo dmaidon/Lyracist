@@ -1,4 +1,4 @@
-// Edited on Oct 30, 2026 @ 09:27:30 -> Guard UpdateSelectedPacksPreview during active game, sync monitor/port in ApplySettings, marshal MonitorsChanged, and guard CloseTriviaDisplay thread access
+// Edited on Dec 15, 2026 @ 07:08:40 -> Add XML summary tags to AutoRunTimingSummary documentation comment
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -38,10 +38,12 @@ public partial class TriviaViewModel : BaseViewModel, IDisposable
     [ObservableProperty]
     private TriviaSettings _settings;
 
+    /// <summary>
     /// Live summary of the auto-run timing (shown under the "Auto-Run Game" toggle) so the
     /// header always reflects the game master's actual configured timings instead of a
     /// hardcoded "15s answer • 5s fade • 5s reveal" that goes stale the moment they're changed
     /// (e.g. from the Lyracist.Trivia app, since all three apps share the same settings file).
+    /// </summary>
     public string AutoRunTimingSummary =>
         $"{Settings.DefaultQuestionSeconds}s answer • {Settings.AnswerEliminationIntervalSeconds}s fade • {Settings.PostRevealDelaySeconds}s reveal";
 

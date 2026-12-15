@@ -1,4 +1,4 @@
-// Edited on Nov 29, 2026 @ 07:33:00 -> Document 3rd-Party KJ Software Migration Importer in User Manuals (DOCX & PDF)
+// Edited on Dec 15, 2026 @ 07:10:30 -> Avoid empty catch clause and use char overload in string.Contains
 using System;
 using System.IO;
 using Lyracist.Data.Services;
@@ -1845,9 +1845,10 @@ Section: Special Singer (One-Time Performance) (Updated Sep 18, 2026)
                             }
                         }
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
                         // File may be locked by an external reader/Word during test execution
+                        System.Diagnostics.Debug.WriteLine($"DOCX manual update skipped: {ex.Message}");
                     }
                 }
 
@@ -2245,7 +2246,7 @@ Section: Device Switching, Live Session Handoff & Architecture Flow (Updated Sep
                                     foreach (var line in updateText.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                                     {
                                         if (line.StartsWith("Section:")) continue;
-                                        bool isDiagramLine = line.Contains("+--") || line.Contains("|") || line.Contains("===") || line.Contains("-->");
+                                        bool isDiagramLine = line.Contains("+--") || line.Contains('|') || line.Contains("===") || line.Contains("-->");
                                         var runProps = new DocumentFormat.OpenXml.Wordprocessing.RunProperties(
                                             new DocumentFormat.OpenXml.Wordprocessing.FontSize() { Val = isDiagramLine ? "18" : "22" }
                                         );
@@ -2293,7 +2294,7 @@ Section: Device Switching, Live Session Handoff & Architecture Flow (Updated Sep
                                 foreach (var line in updateText.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                                 {
                                     if (line.StartsWith("Section:")) continue;
-                                    bool isDiagram = line.Contains("+--") || line.Contains("|") || line.Contains("===") || line.Contains("-->");
+                                    bool isDiagram = line.Contains("+--") || line.Contains('|') || line.Contains("===") || line.Contains("-->");
                                     var font = isDiagram ? monoFont : bodyFont;
                                     var brush = isDiagram ? PdfSharp.Drawing.XBrushes.Navy : PdfSharp.Drawing.XBrushes.Black;
                                     double lineHeight = isDiagram ? 9.5 : 12;

@@ -1,4 +1,4 @@
-// Created on Oct 6, 2026 @ 10:24:30 -> Add unit tests for SingleInstanceHelper
+// Edited on Dec 15, 2026 @ 07:27:00 -> Call GC.SuppressFinalize in SingleInstanceHelperTests.Dispose (CA1816)
 using System;
 using System.Threading;
 using Lyracist.Shared;
@@ -13,6 +13,7 @@ public class SingleInstanceHelperTests : IDisposable
     public void Dispose()
     {
         SingleInstanceHelper.Cleanup();
+        GC.SuppressFinalize(this);
     }
 
     [Fact]

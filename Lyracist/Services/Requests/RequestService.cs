@@ -1,4 +1,4 @@
-// Edited on Aug 27, 2026 @ 07:07:00 -> Use Lyracist.Shared.NameFormatting
+// Edited on Dec 15, 2026 @ 07:11:00 -> Use AsEnumerable instead of ToList before Select projection
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,7 +8,6 @@ using Lyracist.Data;
 using Lyracist.Data.Models;
 using Lyracist.Models;
 using Lyracist.Shared;
-
 
 namespace Lyracist.Services.Requests;
 
@@ -23,6 +22,7 @@ public class RequestService : IRequestService
     public event EventHandler? RequestsChanged;
 
     public List<RequestInfo> GetPending() => GetByStatus(RequestStatuses.Pending);
+
     public List<RequestInfo> GetApproved() => GetByStatus(RequestStatuses.Approved);
 
     public List<RequestInfo> GetHistory()
@@ -33,7 +33,7 @@ public class RequestService : IRequestService
             .Where(r => r.Status == RequestStatuses.Played || r.Status == RequestStatuses.Rejected || r.Status == RequestStatuses.Queued)
             .OrderByDescending(r => r.Timestamp)
             .Take(200)
-            .ToList()
+            .AsEnumerable()
             .Select(Map)];
     }
 
@@ -43,7 +43,7 @@ public class RequestService : IRequestService
         using var context = new LyracistDbContext();
 
         string name = NameFormatting.ProperCase(string.IsNullOrWhiteSpace(singerName) ? "Anonymous" : singerName.Trim());
-        var singer = context.Singers.FirstOrDefault(s => s.Name.ToLower() == name.ToLower())
+        var singer = context.Singers.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase))
                      ?? context.Singers.Add(new Data.Models.Singer { Name = name }).Entity;
 
         var request = new MusicRequest
@@ -66,8 +66,11 @@ public class RequestService : IRequestService
     }
 
     public void Approve(int requestId) => SetStatus(requestId, RequestStatuses.Approved);
+
     public void Reject(int requestId) => SetStatus(requestId, RequestStatuses.Rejected);
+
     public void MarkPlayed(int requestId) => SetStatus(requestId, RequestStatuses.Played);
+
     public void MarkQueued(int requestId) => SetStatus(requestId, RequestStatuses.Queued);
 
     private void SetStatus(int requestId, string status)
@@ -88,7 +91,7 @@ public class RequestService : IRequestService
             .Include(r => r.Singer)
             .Where(r => r.Status == status)
             .OrderBy(r => r.Timestamp)
-            .ToList()
+            .AsEnumerable()
             .Select(Map)];
     }
 

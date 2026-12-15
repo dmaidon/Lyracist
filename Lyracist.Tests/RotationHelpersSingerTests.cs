@@ -1,4 +1,4 @@
-// Edited on Dec 14, 2026 @ 12:35:30 -> Add unit tests for StepNextSinger, StepPreviousSinger, and floatCurrentToTop MoveSingerUp/Down guards
+// Edited on Dec 15, 2026 @ 07:30:20 -> Capture return value of Assert.Single directly (xUnit2033)
 using Lyracist.Models;
 using Lyracist.Shared;
 
@@ -1002,8 +1002,8 @@ public class RotationHelpersSingerTests
 
         RotationHelpers.InsertNewSinger(singers, dave);
 
-        Assert.Single(singers);
-        Assert.Equal(dave, singers[0]);
+        var singleSinger = Assert.Single(singers);
+        Assert.Equal(dave, singleSinger);
         Assert.True(dave.IsCurrent);
         Assert.True(dave.IsSpecial);
     }

@@ -1,4 +1,4 @@
-// Edited on Oct 22, 2026 @ 10:25:00 -> Use MMMddyy date format for report filenames and metadata
+// Edited on Dec 15, 2026 @ 07:27:20 -> Mark RotationReportGenerator and PdfLayoutManager partial for WinRT AOT compatibility (CsWinRT1028)
 using KSRotation.Models;
 using SkiaSharp;
 using System;
@@ -14,7 +14,7 @@ namespace KSRotation.Services
     /// Generates the night's rotation report as PDF and CSV files. Contains no platform-specific
     /// delivery logic (email, file-open) so it can be shared between KSRotation and KSRotation.Maui.
     /// </summary>
-    public static class RotationReportGenerator
+    public static partial class RotationReportGenerator
     {
         private static string ReportDirectoryPath => AppPaths.ReportsDirectoryPath;
 
@@ -291,7 +291,7 @@ namespace KSRotation.Services
             return text.Length <= maxLength ? text : $"{text.AsSpan(0, maxLength - 3)}...";
         }
 
-        private sealed class PdfLayoutManager : IDisposable
+        private sealed partial class PdfLayoutManager : IDisposable
         {
             private readonly SKDocument _document;
             private SKCanvas _canvas = null!;

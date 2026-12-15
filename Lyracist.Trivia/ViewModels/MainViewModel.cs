@@ -1,4 +1,4 @@
-// Edited on Oct 31, 2026 @ 09:17:30 -> Read AppVersion dynamically from executing assembly version instead of hardcoded string
+// Edited on Dec 15, 2026 @ 07:10:15 -> Log exceptions in QR generation and Dispose instead of empty catch clauses
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -683,9 +683,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             image.Freeze();
             QrCodeImage = image;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // QR generation failure ignored
+            System.Diagnostics.Debug.WriteLine($"GenerateQrCode failed: {ex.Message}");
         }
     }
 
@@ -1388,12 +1388,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         MonitorEnumerator.MonitorsChanged -= _monitorsChangedHandler;
-        try { _preGameTimer.Stop(); } catch (Exception) { /* Ignored */ }
-        try { _preGameTimer.Dispose(); } catch (Exception) { /* Ignored */ }
-        try { _saveSettingsDebounceTimer.Stop(); } catch (Exception) { /* Ignored */ }
-        try { _saveSettingsDebounceTimer.Dispose(); } catch (Exception) { /* Ignored */ }
-        try { _wifiDebounceTimer.Stop(); } catch (Exception) { /* Ignored */ }
-        try { _wifiDebounceTimer.Dispose(); } catch (Exception) { /* Ignored */ }
+        try { _preGameTimer.Stop(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+        try { _preGameTimer.Dispose(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+        try { _saveSettingsDebounceTimer.Stop(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+        try { _saveSettingsDebounceTimer.Dispose(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+        try { _wifiDebounceTimer.Stop(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+        try { _wifiDebounceTimer.Dispose(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
         PersistSettingsToFile();
         _webServer.Dispose();
         _engine.Dispose();

@@ -1,4 +1,4 @@
-// Created on Oct 6, 2026 @ 10:16:00 -> Provide single-instance enforcement and window restoration for all suite applications
+// Edited on Dec 15, 2026 @ 07:19:00 -> Explicitly discard GetWindowThreadProcessId return value to resolve CA1806
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -278,9 +278,9 @@ public static class SingleInstanceHelper
     {
         IntPtr found = IntPtr.Zero;
 
-        EnumWindows((hWnd, _) =>
+        EnumWindows((hWnd, lParam) =>
         {
-            GetWindowThreadProcessId(hWnd, out uint pid);
+            _ = GetWindowThreadProcessId(hWnd, out uint pid);
             if (pid == (uint)processId && IsWindowVisible(hWnd))
             {
                 if (GetWindowTextLength(hWnd) > 0)

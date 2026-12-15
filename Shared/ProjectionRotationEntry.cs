@@ -1,4 +1,4 @@
-// Created on Sep 22, 2026 @ 10:30:00 -> Add ProjectionRotationEntry for the automatic screen-rotation schedule
+// Edited on Dec 15, 2026 @ 07:27:25 -> Mark ProjectionRotationEntry partial for WinRT AOT compatibility (CsWinRT1028)
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -14,7 +14,7 @@ namespace Lyracist.Shared;
 /// via CommunityToolkit.Mvvm's ObservableObject) so this plain data type stays dependency-free and
 /// safe to link into every consuming project, including KSRotation.Maui.
 /// </summary>
-public class ProjectionRotationEntry : INotifyPropertyChanged
+public partial class ProjectionRotationEntry : INotifyPropertyChanged
 {
     private bool _isEnabled;
     private int _durationSeconds = 30;

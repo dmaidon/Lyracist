@@ -1,4 +1,4 @@
-// Edited on Oct 31, 2026 @ 10:38:00 -> Defer SuperStreak until batch evaluation finishes, guard RecordPlayerAnswer, add speed bonus/tie-break, category filter, RevivePlayer, and sound service hooks
+// Edited on Dec 15, 2026 @ 07:25:30 -> Call GC.SuppressFinalize in GameStateService.Dispose (CA1816)
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -1041,5 +1041,6 @@ public class GameStateService : ObservableObject, IGameStateService, IDisposable
         _disposed = true;
         StopTimer();
         _autoAdvanceTimer?.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

@@ -1,4 +1,4 @@
-// Created on Sep 6, 2026 @ 12:15:00 -> ViewModel for Track Preview Player with 5s audio, waveform, spectrogram, video, and dual-audio channels
+// Edited on Dec 15, 2026 @ 07:22:10 -> Call GC.SuppressFinalize in TrackPreviewViewModel.Dispose (CA1816)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -453,5 +453,6 @@ public partial class TrackPreviewViewModel : ObservableObject, IDisposable
             }
         }
         _tempFiles.Clear();
+        GC.SuppressFinalize(this);
     }
 }

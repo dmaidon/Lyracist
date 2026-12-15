@@ -1,4 +1,4 @@
-// Created on Oct 7, 2026 @ 15:30:00 -> Tests for the directory-removal logic shared by Lyracist and LyracistDbEditor
+// Edited on Dec 15, 2026 @ 07:27:05 -> Call GC.SuppressFinalize in LibraryMaintenanceServiceTests.Dispose (CA1816)
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -30,6 +30,7 @@ public class LibraryMaintenanceServiceTests : IDisposable
             context.SaveChanges();
         }
         catch { }
+        GC.SuppressFinalize(this);
     }
 
     private async Task<int> AddSongAsync(string path)

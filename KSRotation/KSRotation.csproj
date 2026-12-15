@@ -1,4 +1,4 @@
-<!-- Edited on Dec 10, 2026 @ 10:35:00 -> Update FlashCap to 1.14.0 and SkiaSharp to 4.159.0 -->
+<!-- Edited on Dec 15, 2026 @ 07:11:50 -> Preserve $(NoWarn) from Directory.Build.props in Debug and Release PropertyGroups -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -32,11 +32,11 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <NoWarn>1701;1702;0436</NoWarn>
+    <NoWarn>$(NoWarn);1701;1702;0436</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
-    <NoWarn>1701;1702;0436</NoWarn>
+    <NoWarn>$(NoWarn);1701;1702;0436</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

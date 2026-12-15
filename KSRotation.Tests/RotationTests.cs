@@ -1,4 +1,4 @@
-// Edited on Dec 14, 2026 @ 16:25:00 -> Add unit tests for KnownSingers database/report synchronization, duet partner recording, Special Guest filtering, and Test Mode isolation
+// Edited on Dec 15, 2026 @ 07:30:00 -> Capture return value of Assert.Single directly (xUnit2033)
 using KSRotation.Models;
 using KSRotation.Services;
 using Lyracist.Shared;
@@ -2363,8 +2363,7 @@ public class NewSingerCleanupTests
 
         vm.AddSingerCommand.Execute(null);
 
-        Assert.Single(vm.Singers);
-        var added = vm.Singers[0];
+        var added = Assert.Single(vm.Singers);
         Assert.Equal("New Singer", added.Name);
         Assert.True(added.IsNewPlaceholder);
     }
@@ -2678,9 +2677,9 @@ public class SingerDatabaseQualificationTests
             barMike, "Friends In Low Places", "Garth Brooks", "The Rusty Anchor");
 
         var initialHistory = Lyracist.Services.Database.SingerHistoryService.GetHistory(barMike);
-        Assert.Single(initialHistory);
-        Assert.Equal(2, initialHistory[0].TimesPerformed);
-        Assert.Equal("Shenanigans, The Rusty Anchor", initialHistory[0].Venue);
+        var initialEntry = Assert.Single(initialHistory);
+        Assert.Equal(2, initialEntry.TimesPerformed);
+        Assert.Equal("Shenanigans, The Rusty Anchor", initialEntry.Venue);
 
         Lyracist.Services.Database.SingerHistoryService.RecordCompletedPerformance(
             barMikeGilmore, "Friends In Low Places", "Garth Brooks", "Neon Lounge");
@@ -2688,16 +2687,16 @@ public class SingerDatabaseQualificationTests
         Lyracist.Services.Database.SingerHistoryService.MergeHistory(barMike, barMikeGilmore);
 
         var mergedHistory = Lyracist.Services.Database.SingerHistoryService.GetHistory(barMikeGilmore);
-        Assert.Single(mergedHistory);
-        Assert.Equal(3, mergedHistory[0].TimesPerformed);
-        Assert.Equal("Neon Lounge, Shenanigans, The Rusty Anchor", mergedHistory[0].Venue);
+        var mergedEntry = Assert.Single(mergedHistory);
+        Assert.Equal(3, mergedEntry.TimesPerformed);
+        Assert.Equal("Neon Lounge, Shenanigans, The Rusty Anchor", mergedEntry.Venue);
 
         var (uniqueSongs, totalPerformances, consolidatedVenues) = SingerHistoryPrinter.CalculateSummaryStats("Shenanigans", mergedHistory);
         Assert.Equal(1, uniqueSongs);
         Assert.Equal(3, totalPerformances);
         Assert.Equal("Shenanigans, Neon Lounge, The Rusty Anchor", consolidatedVenues);
 
-        Lyracist.Services.Database.SingerHistoryService.DeleteHistoryEntry(mergedHistory[0].SingerHistoryId);
+        Lyracist.Services.Database.SingerHistoryService.DeleteHistoryEntry(mergedEntry.SingerHistoryId);
     }
 
     [Fact]
@@ -2847,11 +2846,11 @@ public class SingerDatabaseQualificationTests
 
             // 1. "Green Door" (with "Shakin' Stevens" + blank "") must be consolidated into a SINGLE entry with 2x and both venues!
             var greenDoorRows = history.Where(h => string.Equals(h.SongTitle, "Green Door", StringComparison.OrdinalIgnoreCase)).ToList();
-            Assert.Single(greenDoorRows);
-            Assert.Equal("Shakin' Stevens", greenDoorRows[0].Artist);
-            Assert.Equal(2, greenDoorRows[0].TimesPerformed);
-            Assert.Contains("Plan B", greenDoorRows[0].Venue, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("Castaways", greenDoorRows[0].Venue, StringComparison.OrdinalIgnoreCase);
+            var greenDoor = Assert.Single(greenDoorRows);
+            Assert.Equal("Shakin' Stevens", greenDoor.Artist);
+            Assert.Equal(2, greenDoor.TimesPerformed);
+            Assert.Contains("Plan B", greenDoor.Venue, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Castaways", greenDoor.Venue, StringComparison.OrdinalIgnoreCase);
 
             // 2. "Downtown" has two rows due to artist spelling ("Petula Clarke" vs "Petula Clark").
             // Editing "Petula Clarke" -> "Petula Clark" via UpdateHistoryEntry must automatically merge the two rows into 1 row (2x) and update the CSV!
@@ -2872,11 +2871,11 @@ public class SingerDatabaseQualificationTests
 
             var updatedHistory = Lyracist.Services.Database.SingerHistoryService.GetHistory(singerName);
             var downtownRows = updatedHistory.Where(h => string.Equals(h.SongTitle, "Downtown", StringComparison.OrdinalIgnoreCase)).ToList();
-            Assert.Single(downtownRows);
-            Assert.Equal("Petula Clark", downtownRows[0].Artist);
-            Assert.Equal(2, downtownRows[0].TimesPerformed);
-            Assert.Contains("Plan B", downtownRows[0].Venue, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("Castaways", downtownRows[0].Venue, StringComparison.OrdinalIgnoreCase);
+            var downtown = Assert.Single(downtownRows);
+            Assert.Equal("Petula Clark", downtown.Artist);
+            Assert.Equal(2, downtown.TimesPerformed);
+            Assert.Contains("Plan B", downtown.Venue, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Castaways", downtown.Venue, StringComparison.OrdinalIgnoreCase);
 
             // Re-syncing from reports must NOT bring back "Petula Clarke" because the CSV was updated too!
             Lyracist.Services.Database.SingerHistoryService.SyncFromSavedReportsAndCleanup(tempDir);

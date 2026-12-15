@@ -1,4 +1,4 @@
-// Created on Oct 26, 2026 @ 07:01:00 -> Tests for Scaryoke spin history persistence, dupe prevention, and clearing on rotation reset
+// Edited on Dec 15, 2026 @ 07:30:05 -> Capture return value of Assert.Single directly (xUnit2033)
 using ScaryokeWheel;
 using Xunit;
 
@@ -41,11 +41,11 @@ public class ScaryokeSpinHistoryTests
 
         settings.RecordSpin("80s Hits");
 
-        Assert.Single(settings.SpinHistory);
-        Assert.Equal("80s Hits", settings.SpinHistory[0]);
+        var landed = Assert.Single(settings.SpinHistory);
+        Assert.Equal("80s Hits", landed);
 
         // Simulating second spin: verify the last landed can be checked to prevent duplicate
-        bool isDuplicate = string.Equals(settings.SpinHistory[0], "80s Hits", StringComparison.OrdinalIgnoreCase);
+        bool isDuplicate = string.Equals(landed, "80s Hits", StringComparison.OrdinalIgnoreCase);
         Assert.True(isDuplicate);
 
         settings.ClearSpinHistory();

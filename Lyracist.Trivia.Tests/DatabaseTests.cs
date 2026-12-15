@@ -1,4 +1,4 @@
-// Edited on Aug 20, 2026 @ 13:58:00 -> Updated pack count and distribution tests for expanded packs
+// Edited on Dec 15, 2026 @ 07:30:30 -> Capture return value of Assert.Single directly (xUnit2033)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -45,12 +45,12 @@ public class DatabaseTests : IDisposable
         _db.SaveQuestion(question);
 
         var loaded = _db.GetAllQuestions();
-        Assert.Single(loaded);
-        Assert.Equal("TEST-001", loaded[0].Id);
-        Assert.Equal("Rock & Roll", loaded[0].Category);
-        Assert.Equal("Who sang 'Bohemian Rhapsody'?", loaded[0].Prompt);
-        Assert.Equal(4, loaded[0].Options.Count);
-        Assert.Equal("Queen", loaded[0].Options[0]);
+        var item = Assert.Single(loaded);
+        Assert.Equal("TEST-001", item.Id);
+        Assert.Equal("Rock & Roll", item.Category);
+        Assert.Equal("Who sang 'Bohemian Rhapsody'?", item.Prompt);
+        Assert.Equal(4, item.Options.Count);
+        Assert.Equal("Queen", item.Options[0]);
     }
 
     [Fact]

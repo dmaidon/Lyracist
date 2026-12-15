@@ -1,4 +1,4 @@
-// Edited on Dec 6, 2026 @ 09:54:00 -> Initialize DealGameEngine.DramaticProveoutOffers from persisted DealSettings
+// Edited on Dec 15, 2026 @ 07:23:35 -> Use concrete DealDatabaseService parameter in RunUpdateCheckAsync (CA1859)
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
@@ -226,7 +226,7 @@ public partial class App : Application
     }
 
     private async Task RunUpdateCheckAsync(
-        IDealDatabaseService db,
+        DealDatabaseService db,
         DealSettings settings,
         bool isManual,
         AboutViewModel? aboutVm,

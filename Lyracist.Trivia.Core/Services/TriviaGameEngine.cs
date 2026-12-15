@@ -1,4 +1,4 @@
-// Edited on Oct 30, 2026 @ 09:15:00 -> Reject eliminated answer submissions, expose elimination countdown in snapshot, refresh leaderboard on answer, and fix VoidCurrentQuestion & RegisterPlayer team update
+// Edited on Dec 15, 2026 @ 07:08:00 -> Add summary to MaxPlayerNameLength, extract nested ternary in GetSnapshot, and reduce cognitive complexity of SubmitAnswer & ProcessTick
 using Lyracist.Trivia.Core.Models;
 using System.Collections.Concurrent;
 using System.Timers;
@@ -119,12 +119,9 @@ public class TriviaGameEngine : IDisposable
         int pruned = 0;
         foreach (var p in _players.Values)
         {
-            if (!p.IsConnected && p.LastSeenAt < cutoff)
+            if (!p.IsConnected && p.LastSeenAt < cutoff && _players.TryRemove(p.Name, out _))
             {
-                if (_players.TryRemove(p.Name, out _))
-                {
-                    pruned++;
-                }
+                pruned++;
             }
         }
         if (pruned > 0)
@@ -143,6 +140,7 @@ public class TriviaGameEngine : IDisposable
         LeaderboardUpdated?.Invoke(this, GetPlayers());
     }
 
+    /// <summary>
     /// Matches the mobile join form's maxlength="24" on both the name and team inputs - that
     /// attribute is client-side only, so this is the actual enforcement point. Callers that
     /// look a player up by name (TriviaWebServer's join/submit/state handlers) must run the raw
@@ -150,6 +148,7 @@ public class TriviaGameEngine : IDisposable
     /// name always resolves to the same truncated key RegisterPlayer stores it under - otherwise
     /// a stale untruncated name from a client that never learned about the truncation would
     /// silently fail to match its own player.
+    /// </summary>
     public const int MaxPlayerNameLength = 24;
 
     public static string NormalizePlayerName(string? name)
@@ -216,8 +215,9 @@ public class TriviaGameEngine : IDisposable
         lock (_stateLock)
         {
             int remSecs = State == TriviaGameState.EliminatingAnswers ? _eliminationCountdownSeconds : RemainingSeconds;
+            int eliminationInterval = Settings.AnswerEliminationIntervalSeconds > 0 ? Settings.AnswerEliminationIntervalSeconds : 5;
             int totSecs = State == TriviaGameState.EliminatingAnswers
-                ? (Settings.AnswerEliminationIntervalSeconds > 0 ? Settings.AnswerEliminationIntervalSeconds : 5)
+                ? eliminationInterval
                 : TotalCountdownSeconds;
 
             return new EngineSnapshot(
@@ -369,48 +369,9 @@ public class TriviaGameEngine : IDisposable
     {
         lock (_stateLock)
         {
-            // Answers are open for the full question countdown AND the post-countdown fade
-            // (EliminatingAnswers) - a late answer submitted once options have started fading
-            // is scored against however many options are still visible at that moment, via
-            // ScoreAnswer/GetTierPercent below. This is what makes the 70%/40% tiers reachable
-            // at all, since fading no longer happens until the game master's full question time
-            // has elapsed.
-            if (IsPaused || (State != TriviaGameState.QuestionActive && State != TriviaGameState.EliminatingAnswers))
+            if (!TryValidateAnswerSubmission(playerName, optionIndex, questionId, out var q, out var player))
             {
                 return false;
-            }
-
-            var q = CurrentSession.CurrentQuestion;
-            if (q == null) return false;
-
-            if (!string.IsNullOrEmpty(questionId) && !string.Equals(q.Id, questionId, StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            if (optionIndex < 0 || optionIndex >= q.Options.Count || EliminatedAnswerIndices.Contains(optionIndex))
-            {
-                return false;
-            }
-
-            // Only players who joined (and weren't kicked) can answer. This used to quietly
-            // register any unknown name, which let a kicked player straight back in and let a
-            // scripted client add unlimited leaderboard entries, bypassing the join rate limit.
-            if (!_players.TryGetValue(playerName, out var player))
-            {
-                return false;
-            }
-
-            // HasAnsweredCurrentQuestion is the authoritative per-question guard; the _questionAnswers
-            // check below is a backstop for state restored/replayed across a pause or reconnect.
-            if (player.HasAnsweredCurrentQuestion)
-            {
-                return false; // Already submitted
-            }
-
-            if (_questionAnswers.TryGetValue(AnswerKey(q), out var savedMap) && savedMap.ContainsKey(player.Name))
-            {
-                return false; // Already recorded for this question
             }
 
             player.LastAnswerIndex = optionIndex;
@@ -421,43 +382,111 @@ public class TriviaGameEngine : IDisposable
             player.LastSeenAt = DateTime.UtcNow;
 
             ScoreAnswer(player, q);
+            RecordSubmittedAnswer(player, q);
+            AdvanceOrNotifyAfterSubmission();
 
-            if (!_questionAnswers.TryGetValue(AnswerKey(q), out var answerDict))
-            {
-                answerDict = new Dictionary<string, PlayerQuestionAnswer>(StringComparer.OrdinalIgnoreCase);
-                _questionAnswers[AnswerKey(q)] = answerDict;
-            }
-            answerDict[player.Name] = new PlayerQuestionAnswer(
-                player.LastAnswerIndex,
-                player.LastResponseTimeMs,
-                player.LastPointsEarned,
-                player.VisibleOptionsAtSubmission,
-                player.RemainingSecondsAtSubmission,
-                player.StreakBeforeAnswer,
-                player.MaxStreakBeforeAnswer,
-                player.LastAnswerIndex == q.CorrectAnswerIndex);
+            return true;
+        }
+    }
 
-            // If everyone connected has now answered, skip straight ahead instead of waiting
-            // out the remaining clock/fade.
-            var activePlayers = _players.Values.Where(p => p.IsConnected).ToList();
-            if (activePlayers.Count > 0 && activePlayers.All(p => p.HasAnsweredCurrentQuestion))
+    private bool TryValidateAnswerSubmission(
+        string playerName,
+        int optionIndex,
+        string? questionId,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TriviaQuestion? question,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TriviaPlayer? player)
+    {
+        question = null;
+        player = null;
+
+        // Answers are open for the full question countdown AND the post-countdown fade
+        // (EliminatingAnswers) - a late answer submitted once options have started fading
+        // is scored against however many options are still visible at that moment, via
+        // ScoreAnswer/GetTierPercent below. This is what makes the 70%/40% tiers reachable
+        // at all, since fading no longer happens until the game master's full question time
+        // has elapsed.
+        if (IsPaused || (State != TriviaGameState.QuestionActive && State != TriviaGameState.EliminatingAnswers))
+        {
+            return false;
+        }
+
+        var q = CurrentSession.CurrentQuestion;
+        if (q == null) return false;
+
+        if (!string.IsNullOrEmpty(questionId) && !string.Equals(q.Id, questionId, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (optionIndex < 0 || optionIndex >= q.Options.Count || EliminatedAnswerIndices.Contains(optionIndex))
+        {
+            return false;
+        }
+
+        // Only players who joined (and weren't kicked) can answer. This used to quietly
+        // register any unknown name, which let a kicked player straight back in and let a
+        // scripted client add unlimited leaderboard entries, bypassing the join rate limit.
+        if (!_players.TryGetValue(playerName, out var resolvedPlayer))
+        {
+            return false;
+        }
+
+        // HasAnsweredCurrentQuestion is the authoritative per-question guard; the _questionAnswers
+        // check below is a backstop for state restored/replayed across a pause or reconnect.
+        if (resolvedPlayer.HasAnsweredCurrentQuestion)
+        {
+            return false;
+        }
+
+        if (_questionAnswers.TryGetValue(AnswerKey(q), out var savedMap) && savedMap.ContainsKey(resolvedPlayer.Name))
+        {
+            return false;
+        }
+
+        question = q;
+        player = resolvedPlayer;
+        return true;
+    }
+
+    private void RecordSubmittedAnswer(TriviaPlayer player, TriviaQuestion q)
+    {
+        string key = AnswerKey(q);
+        if (!_questionAnswers.TryGetValue(key, out var answerDict))
+        {
+            answerDict = new Dictionary<string, PlayerQuestionAnswer>(StringComparer.OrdinalIgnoreCase);
+            _questionAnswers[key] = answerDict;
+        }
+        answerDict[player.Name] = new PlayerQuestionAnswer(
+            player.LastAnswerIndex,
+            player.LastResponseTimeMs,
+            player.LastPointsEarned,
+            player.VisibleOptionsAtSubmission,
+            player.RemainingSecondsAtSubmission,
+            player.StreakBeforeAnswer,
+            player.MaxStreakBeforeAnswer,
+            player.LastAnswerIndex == q.CorrectAnswerIndex);
+    }
+
+    private void AdvanceOrNotifyAfterSubmission()
+    {
+        // If everyone connected has now answered, skip straight ahead instead of waiting
+        // out the remaining clock/fade.
+        var activePlayers = _players.Values.Where(p => p.IsConnected).ToList();
+        if (activePlayers.Count > 0 && activePlayers.All(p => p.HasAnsweredCurrentQuestion))
+        {
+            if (State == TriviaGameState.QuestionActive)
             {
-                if (State == TriviaGameState.QuestionActive)
-                {
-                    StartAnswerElimination();
-                    LeaderboardUpdated?.Invoke(this, GetPlayers());
-                }
-                else
-                {
-                    CompleteRevealAnswer();
-                }
+                StartAnswerElimination();
+                LeaderboardUpdated?.Invoke(this, GetPlayers());
             }
             else
             {
-                LeaderboardUpdated?.Invoke(this, GetPlayers());
+                CompleteRevealAnswer();
             }
-
-            return true;
+        }
+        else
+        {
+            LeaderboardUpdated?.Invoke(this, GetPlayers());
         }
     }
 
@@ -999,83 +1028,92 @@ public class TriviaGameEngine : IDisposable
             switch (State)
             {
                 case TriviaGameState.QuestionActive:
-                    // All 4 options stay visible for the full question time - no fading until
-                    // the game master's configured time is fully up. Progressive elimination
-                    // (and the tiered 70%/40% scoring that comes with it) only starts once we
-                    // move into EliminatingAnswers below.
-                    RemainingSeconds--;
-                    TimerTick?.Invoke(this, RemainingSeconds);
-
-                    if (RemainingSeconds <= 0)
-                    {
-                        StartAnswerElimination();
-                    }
+                    TickQuestionActive();
                     break;
 
                 case TriviaGameState.EliminatingAnswers:
-                    _eliminationCountdownSeconds--;
-                    TimerTick?.Invoke(this, _eliminationCountdownSeconds);
-
-                    if (_eliminationCountdownSeconds <= 0)
-                    {
-                        if (_pendingWrongIndices.Count > 0)
-                        {
-                            EliminatedAnswerIndices.Add(_pendingWrongIndices[0]);
-                            _pendingWrongIndices.RemoveAt(0);
-                            AnswersEliminated?.Invoke(this, [.. EliminatedAnswerIndices]);
-
-                            if (_pendingWrongIndices.Count > 0)
-                            {
-                                _eliminationCountdownSeconds = Settings.AnswerEliminationIntervalSeconds > 0 ? Settings.AnswerEliminationIntervalSeconds : 5;
-                            }
-                            else
-                            {
-                                CompleteRevealAnswer();
-                            }
-                        }
-                        else
-                        {
-                            CompleteRevealAnswer();
-                        }
-                    }
+                    TickEliminatingAnswers();
                     break;
 
                 case TriviaGameState.RevealAnswer:
-                    if (Settings.AutoAdvanceQuestions)
-                    {
-                        _postRevealCountdownSeconds--;
-                        if (_postRevealCountdownSeconds <= 0)
-                        {
-                            AdvanceToNextQuestion();
-                        }
-                    }
+                    TickAutoAdvanceCountdown(ref _postRevealCountdownSeconds);
                     break;
 
                 case TriviaGameState.RoundLeaderboard:
-                    if (Settings.AutoAdvanceQuestions)
-                    {
-                        _leaderboardCountdownSeconds--;
-                        if (_leaderboardCountdownSeconds <= 0)
-                        {
-                            AdvanceToNextQuestion();
-                        }
-                    }
+                    TickAutoAdvanceCountdown(ref _leaderboardCountdownSeconds);
                     break;
 
                 case TriviaGameState.GameComplete:
-                    if (IntermissionSecondsRemaining > 0)
-                    {
-                        IntermissionSecondsRemaining--;
-                        IntermissionTick?.Invoke(this, IntermissionSecondsRemaining);
-
-                        if (IntermissionSecondsRemaining <= 0)
-                        {
-                            _tickTimer.Stop();
-                            IntermissionCompleted?.Invoke(this, EventArgs.Empty);
-                        }
-                    }
+                    TickIntermission();
                     break;
             }
+        }
+    }
+
+    private void TickQuestionActive()
+    {
+        // All 4 options stay visible for the full question time - no fading until
+        // the game master's configured time is fully up. Progressive elimination
+        // (and the tiered 70%/40% scoring that comes with it) only starts once we
+        // move into EliminatingAnswers below.
+        RemainingSeconds--;
+        TimerTick?.Invoke(this, RemainingSeconds);
+
+        if (RemainingSeconds <= 0)
+        {
+            StartAnswerElimination();
+        }
+    }
+
+    private void TickEliminatingAnswers()
+    {
+        _eliminationCountdownSeconds--;
+        TimerTick?.Invoke(this, _eliminationCountdownSeconds);
+
+        if (_eliminationCountdownSeconds > 0) return;
+
+        if (_pendingWrongIndices.Count == 0)
+        {
+            CompleteRevealAnswer();
+            return;
+        }
+
+        EliminatedAnswerIndices.Add(_pendingWrongIndices[0]);
+        _pendingWrongIndices.RemoveAt(0);
+        AnswersEliminated?.Invoke(this, [.. EliminatedAnswerIndices]);
+
+        if (_pendingWrongIndices.Count > 0)
+        {
+            _eliminationCountdownSeconds = Settings.AnswerEliminationIntervalSeconds > 0 ? Settings.AnswerEliminationIntervalSeconds : 5;
+        }
+        else
+        {
+            CompleteRevealAnswer();
+        }
+    }
+
+    private void TickAutoAdvanceCountdown(ref int countdownSeconds)
+    {
+        if (!Settings.AutoAdvanceQuestions) return;
+
+        countdownSeconds--;
+        if (countdownSeconds <= 0)
+        {
+            AdvanceToNextQuestion();
+        }
+    }
+
+    private void TickIntermission()
+    {
+        if (IntermissionSecondsRemaining <= 0) return;
+
+        IntermissionSecondsRemaining--;
+        IntermissionTick?.Invoke(this, IntermissionSecondsRemaining);
+
+        if (IntermissionSecondsRemaining <= 0)
+        {
+            _tickTimer.Stop();
+            IntermissionCompleted?.Invoke(this, EventArgs.Empty);
         }
     }
 

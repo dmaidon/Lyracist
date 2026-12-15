@@ -1,4 +1,4 @@
-// Edited on Oct 4, 2026 @ 09:57:00 -> Add unit tests for Pre-Show welcome screen suppression and sequenced release
+// Edited on Dec 15, 2026 @ 07:11:15 -> Replace Thread.Sleep with SpinWait and extract helper methods to reduce cognitive complexity
 using System.IO;
 using System.Windows.Threading;
 using System.Windows;
@@ -246,7 +246,8 @@ public class WelcomeScreenTests
         Assert.True(service.TryWelcome("Charlie PreShow"));
 
         // Wait 250 ms to ensure nothing fired while pre-show was active
-        Thread.Sleep(250);
+        bool firedEarly = SpinWait.SpinUntil(() => { lock (seen) return seen.Count > 0; }, TimeSpan.FromMilliseconds(250));
+        Assert.False(firedEarly);
         lock (seen)
         {
             Assert.Empty(seen);
@@ -332,46 +333,7 @@ public class WelcomeScreenTests
         {
             try
             {
-                BitmapSource? qr = null;
-                if (withQr)
-                {
-                    var pixels = new byte[64 * 64 * 4];
-                    for (int i = 0; i < pixels.Length; i += 4) { byte v = (byte)(((i / 4) / 8 + (i / 4) / 64 / 8) % 2 == 0 ? 0 : 255); pixels[i] = pixels[i + 1] = pixels[i + 2] = v; pixels[i + 3] = 255; }
-                    qr = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
-                    qr.Freeze();
-                }
-
-                BitmapSource? wifiQr = null;
-                if (withWifi)
-                {
-                    var pixels = new byte[64 * 64 * 4];
-                    for (int i = 0; i < pixels.Length; i += 4) { byte v = (byte)(((i / 4) / 8 + (i / 4) / 64 / 8) % 2 == 0 ? 255 : 0); pixels[i] = pixels[i + 1] = pixels[i + 2] = v; pixels[i + 3] = 255; }
-                    wifiQr = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
-                    wifiQr.Freeze();
-                }
-
-                using var visual = WelcomeScreenDesigns.BuildSignUpInvite(
-                    qr,
-                    withQr ? "http://192.168.1.50:8080" : null,
-                    wifiQr,
-                    withWifi ? "TheVenueWiFi" : null,
-                    withWifi ? "Secret123" : null);
-                var root = visual.Root;
-                root.Measure(new Size(1920, 1080));
-                root.Arrange(new Rect(0, 0, 1920, 1080));
-                root.UpdateLayout();
-                var bitmap = new RenderTargetBitmap(1920, 1080, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(root);
-
-                string? previewDir = Environment.GetEnvironmentVariable("WELCOME_PREVIEW_DIR");
-                if (!string.IsNullOrEmpty(previewDir))
-                {
-                    Directory.CreateDirectory(previewDir);
-                    var encoder = new PngBitmapEncoder();
-                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                    using var stream = File.Create(Path.Combine(previewDir, $"invite_qr{withQr}_wifi{withWifi}.png"));
-                    encoder.Save(stream);
-                }
+                RenderSignUpInviteOnSta(withQr, withWifi);
             }
             catch (Exception ex)
             {
@@ -383,6 +345,52 @@ public class WelcomeScreenTests
         thread.Join();
 
         Assert.Null(failure);
+    }
+
+    private static void RenderSignUpInviteOnSta(bool withQr, bool withWifi)
+    {
+        BitmapSource? qr = withQr ? CreateCheckerboardQrBitmap(invert: false) : null;
+        BitmapSource? wifiQr = withWifi ? CreateCheckerboardQrBitmap(invert: true) : null;
+
+        using var visual = WelcomeScreenDesigns.BuildSignUpInvite(
+            qr,
+            withQr ? "http://192.168.1.50:8080" : null,
+            wifiQr,
+            withWifi ? "TheVenueWiFi" : null,
+            withWifi ? "Secret123" : null);
+        var root = visual.Root;
+        root.Measure(new Size(1920, 1080));
+        root.Arrange(new Rect(0, 0, 1920, 1080));
+        root.UpdateLayout();
+        var bitmap = new RenderTargetBitmap(1920, 1080, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+
+        string? previewDir = Environment.GetEnvironmentVariable("WELCOME_PREVIEW_DIR");
+        if (!string.IsNullOrEmpty(previewDir))
+        {
+            Directory.CreateDirectory(previewDir);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var stream = File.Create(Path.Combine(previewDir, $"invite_qr{withQr}_wifi{withWifi}.png"));
+            encoder.Save(stream);
+        }
+    }
+
+    private static BitmapSource CreateCheckerboardQrBitmap(bool invert)
+    {
+        var pixels = new byte[64 * 64 * 4];
+        byte evenVal = invert ? (byte)255 : (byte)0;
+        byte oddVal = invert ? (byte)0 : (byte)255;
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            int pixelIndex = i / 4;
+            byte v = ((pixelIndex / 8 + pixelIndex / 64 / 8) % 2 == 0) ? evenVal : oddVal;
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = v;
+            pixels[i + 3] = 255;
+        }
+        var bitmap = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
+        bitmap.Freeze();
+        return bitmap;
     }
 
     [Fact]

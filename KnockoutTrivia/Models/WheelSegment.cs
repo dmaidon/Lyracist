@@ -1,4 +1,4 @@
-// Edited on Oct 30, 2026 @ 09:20:00 -> Freeze default SegmentBrush on WheelSegment
+// Edited on Dec 15, 2026 @ 07:25:05 -> Return concrete SolidColorBrush from CreateDefaultBrush helper (CA1859)
 using System.Windows.Media;
 
 namespace KnockoutTrivia.Models;
@@ -7,7 +7,7 @@ public class WheelSegment
 {
     private static readonly Brush DefaultBrush = CreateDefaultBrush();
 
-    private static Brush CreateDefaultBrush()
+    private static SolidColorBrush CreateDefaultBrush()
     {
         var brush = new SolidColorBrush(Color.FromRgb(16, 185, 129));
         brush.Freeze();

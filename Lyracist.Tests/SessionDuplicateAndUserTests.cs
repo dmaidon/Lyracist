@@ -1,4 +1,4 @@
-// Edited on Nov 14, 2026 @ 10:21:30 -> Use qualifying First & Last singer names in SingerHistoryService_MergeHistory test
+// Edited on Dec 15, 2026 @ 07:30:10 -> Capture return value of Assert.Single directly (xUnit2033)
 using System;
 using System.IO;
 using System.Linq;
@@ -144,9 +144,7 @@ public class SessionDuplicateAndUserTests
         Assert.True(success);
 
         var remainingSingers = await dbService.GetAllSingers();
-        Assert.Single(remainingSingers);
-
-        var updatedTarget = remainingSingers.First();
+        var updatedTarget = Assert.Single(remainingSingers);
         Assert.Equal("Primary Account", updatedTarget.Name);
         Assert.Equal(350, updatedTarget.Score); // 150 + 200
         Assert.Equal(5, updatedTarget.TotalSongsSung); // 2 + 3

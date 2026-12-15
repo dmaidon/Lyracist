@@ -1,4 +1,4 @@
-// Edited on Oct 7, 2026 @ 19:43:00 -> Add per-track loudness leveling, automix crossfade, cue points, and smart shuffle
+// Edited on Dec 15, 2026 @ 07:08:35 -> Add XML summary element to Play documentation comment
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -230,6 +230,7 @@ public class BackgroundMusicPlayer : IDisposable
         }
     }
 
+    /// <summary>Starts looping playback of the loaded background music playlist.</summary>
     /// <param name="startTrackPath">
     /// When provided and found in the loaded playlist, playback starts at that
     /// track instead of wherever the internal (possibly shuffled) index points.

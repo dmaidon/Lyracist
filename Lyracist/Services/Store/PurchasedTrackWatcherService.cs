@@ -1,4 +1,4 @@
-// Edited on Sep 6, 2026 @ 13:03:00 -> Trigger StoreNotificationService toast notifications for imports and audio processing
+// Edited on Dec 15, 2026 @ 07:22:05 -> Call GC.SuppressFinalize in PurchasedTrackWatcherService.Dispose (CA1816)
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -1045,5 +1045,6 @@ public class PurchasedTrackWatcherService : IDisposable
                 _watcher = null;
             }
         }
+        GC.SuppressFinalize(this);
     }
 }

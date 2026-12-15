@@ -1,5 +1,4 @@
-// Edited on Nov 29, 2026 -> Fix OpenKJ schema, play-count totals, source dates, karaoke-only catalog, placeholder names, error reporting, background analyze/import
-// Created on Nov 29, 2026 @ 07:24:00 -> Shared WPF 3rd-Party KJ Software Migration Wizard Dialog & Importer for Lyracist, KSRotation, and LyracistDbEditor
+// Edited on Dec 15, 2026 @ 07:19:30 -> Use char StartsWith overloads and concrete List<string> parameters on private helpers
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -618,7 +617,7 @@ namespace Lyracist.Data.Services
             string head = ReadFileHead(filePath, 4096);
             string trimmedHead = head.TrimStart();
 
-            if (trimmedHead.StartsWith("<", StringComparison.Ordinal))
+            if (trimmedHead.StartsWith('<'))
             {
                 if (trimmedHead.Contains("<VirtualDJ_Database", StringComparison.OrdinalIgnoreCase) ||
                     trimmedHead.Contains("<Song FilePath=", StringComparison.OrdinalIgnoreCase))
@@ -1061,7 +1060,7 @@ namespace Lyracist.Data.Services
         private static void ParseKarmaFile(string filePath, KjMigrationPreview preview)
         {
             string head = ReadFileHead(filePath, 1024).TrimStart();
-            if (head.StartsWith("<", StringComparison.Ordinal))
+            if (head.StartsWith('<'))
             {
                 try
                 {
@@ -1171,7 +1170,7 @@ namespace Lyracist.Data.Services
                         continue;
                     }
 
-                    if (line.StartsWith("#", StringComparison.Ordinal)) continue;
+                    if (line.StartsWith('#')) continue;
 
                     string path = line;
                     string title = pendingTitle ?? string.Empty;
@@ -1195,7 +1194,7 @@ namespace Lyracist.Data.Services
         private static void ParseGenericDelimitedOrJsonFile(string filePath, KjMigrationPreview preview)
         {
             string head = ReadFileHead(filePath, 1024).TrimStart();
-            if (head.StartsWith("[", StringComparison.Ordinal) || head.StartsWith("{", StringComparison.Ordinal))
+            if (head.StartsWith('[') || head.StartsWith('{'))
             {
                 ParseJsonMigrationFile(filePath, preview);
                 return;
@@ -1403,7 +1402,7 @@ namespace Lyracist.Data.Services
             return result;
         }
 
-        private static int FindHeaderIndex(IReadOnlyList<string> headers, params string[] candidates)
+        private static int FindHeaderIndex(List<string> headers, params string[] candidates)
         {
             for (int i = 0; i < headers.Count; i++)
             {
@@ -1418,7 +1417,7 @@ namespace Lyracist.Data.Services
             return -1;
         }
 
-        private static string GetCol(IReadOnlyList<string> cols, int index)
+        private static string GetCol(List<string> cols, int index)
         {
             return index >= 0 && index < cols.Count ? cols[index].Trim() : string.Empty;
         }

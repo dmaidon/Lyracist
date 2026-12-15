@@ -1,4 +1,4 @@
-// Created on Aug 29, 2026 @ 10:43:00 -> WheelService and BannerService unit tests
+// Edited on Dec 15, 2026 @ 07:28:40 -> Capture return value of Assert.Single directly (xUnit2033)
 using System.Collections.Generic;
 using System.Linq;
 using KnockoutTrivia.Models;
@@ -48,8 +48,8 @@ public class WheelAndBannerServiceTests
 
         var segments = wheelService.BuildWheelSegments(new[] { superStreakPlayer, opponent }, superStreakPlayer);
 
-        Assert.Single(segments);
-        Assert.Contains("BONUS REWARD", segments[0].PlayerName);
+        var singleSegment = Assert.Single(segments);
+        Assert.Contains("BONUS REWARD", singleSegment.PlayerName);
     }
 
     [Fact]

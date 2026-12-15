@@ -1,4 +1,4 @@
-// Created on Aug 29, 2026 @ 10:48:30 -> SimulatorService unit tests for bot spawning, answers, and super streaks
+// Edited on Dec 15, 2026 @ 07:28:35 -> Capture return value of Assert.Single directly (xUnit2033)
 using System.Linq;
 using System.Threading.Tasks;
 using KnockoutTrivia.Models;
@@ -43,8 +43,8 @@ public class SimulatorServiceTests
 
         sim.ClearBots();
         Assert.Equal(0, sim.BotCount);
-        Assert.Single(game.Players);
-        Assert.Equal("RealHuman", game.Players[0].Name);
+        var remaining = Assert.Single(game.Players);
+        Assert.Equal("RealHuman", remaining.Name);
     }
 
     [Fact]

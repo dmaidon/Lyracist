@@ -1,4 +1,4 @@
-// Edited on Oct 30, 2026 @ 09:32:30 -> Add unit tests for eliminated option rejection, elimination countdown snapshot, zero-point void rollback, and team name updates
+// Edited on Dec 15, 2026 @ 07:30:35 -> Capture return value of Assert.Single directly (xUnit2033)
 using System;
 using System.Collections.Generic;
 using Lyracist.Trivia.Core.Models;
@@ -235,8 +235,8 @@ public class GameEngineTests
         engine.StartAnswerElimination();
 
         Assert.Equal(TriviaGameState.EliminatingAnswers, engine.State);
-        Assert.Single(engine.EliminatedAnswerIndices);
-        Assert.NotEqual(1, engine.EliminatedAnswerIndices[0]); // Correct answer is NOT eliminated
+        int eliminatedIdx = Assert.Single(engine.EliminatedAnswerIndices);
+        Assert.NotEqual(1, eliminatedIdx); // Correct answer is NOT eliminated
     }
 
     [Fact]

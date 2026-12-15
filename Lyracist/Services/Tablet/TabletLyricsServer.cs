@@ -1,4 +1,4 @@
-// Edited on Nov 14, 2026 @ 13:35:00 -> Add patron phone turn alert settings, recent buzz events, and SignalR buzz broadcast
+// Edited on Dec 15, 2026 @ 07:13:30 -> Refactor endpoints into focused handlers, use EF.Functions.Collate NOCASE, await CancelAsync, and resolve SonarLint/RCS/CA1859 diagnostics
 using System;
 using System.IO;
 using System.Linq;
@@ -65,6 +65,7 @@ public class TabletLyricsServer(
     // Generous caps on mobile-submitted text: enough for any real request, small enough that a
     // buggy or malicious phone can't bloat the request queue/DB with oversized repeated payloads.
     private const int MaxNameLength = 100;
+
     private const int MaxTitleOrArtistLength = 200;
     private const int MaxNotesLength = 500;
     private const int MaxShortFieldLength = 50;
@@ -82,31 +83,47 @@ public class TabletLyricsServer(
                 return endPoint.Address;
             }
         }
-        catch
+        catch (Exception ex)
         {
-            try
+            System.Diagnostics.Debug.WriteLine($"GetLocalLanIp UDP probe fallback: {ex.Message}");
+            return FindActiveAdapterIPv4();
+        }
+        return null;
+    }
+
+    private static System.Net.IPAddress? FindActiveAdapterIPv4()
+    {
+        try
+        {
+            foreach (var netInterface in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
             {
-                foreach (var netInterface in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    if (netInterface.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up &&
-                        (netInterface.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211 ||
-                         netInterface.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Ethernet))
-                    {
-                        foreach (var ip in netInterface.GetIPProperties().UnicastAddresses)
-                        {
-                            if (ip.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-                            {
-                                var ipStr = ip.Address.ToString();
-                                if (!ipStr.StartsWith("127.") && !ipStr.StartsWith("169.254"))
-                                {
-                                    return ip.Address;
-                                }
-                            }
-                        }
-                    }
-                }
+                if (!IsEligibleLanInterface(netInterface)) continue;
+                var candidate = FirstLanUnicastIPv4(netInterface);
+                if (candidate != null) return candidate;
             }
-            catch { }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FindActiveAdapterIPv4 failed: {ex.Message}");
+        }
+        return null;
+    }
+
+    private static bool IsEligibleLanInterface(System.Net.NetworkInformation.NetworkInterface netInterface) =>
+        netInterface.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up &&
+        (netInterface.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211 ||
+         netInterface.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Ethernet);
+
+    private static System.Net.IPAddress? FirstLanUnicastIPv4(System.Net.NetworkInformation.NetworkInterface netInterface)
+    {
+        foreach (var ip in netInterface.GetIPProperties().UnicastAddresses)
+        {
+            if (ip.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) continue;
+            string ipStr = ip.Address.ToString();
+            if (!ipStr.StartsWith("127.", StringComparison.Ordinal) && !ipStr.StartsWith("169.254", StringComparison.Ordinal))
+            {
+                return ip.Address;
+            }
         }
         return null;
     }
@@ -254,9 +271,8 @@ public class TabletLyricsServer(
         builder.Services.AddSingleton(_occasions);
         builder.Services.AddSingleton(_karaoke);
 
-        // Per-IP rate limiting so a single phone (buggy or malicious) can't flood the
-        // request queue, DB, or catalog search. Write-style actions get a tight window;
-        // catalog search gets a looser one to comfortably fit the client's 300ms debounce.
+        // Per-IP rate limiting prevents a single device from flooding the request queue, DB, or catalog search.
+        // Write actions use a tighter window; catalog search uses a looser window matching the client's 300ms debounce.
         builder.Services.AddRateLimiter(rateLimiterOptions =>
         {
             rateLimiterOptions.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -316,388 +332,332 @@ public class TabletLyricsServer(
     /// <summary>The mutating actions a singer's phone can take: join, submit a request, rate a performance, spin the Scaryoke wheel.</summary>
     private void MapMobileWriteEndpoints(WebApplication app)
     {
-        // Mobile portal: join endpoint to claim performer stage name
-        app.MapPost("/api/join", (MobileJoinDto dto, HttpContext context) =>
+        app.MapPost("/api/join", HandleJoinRequest).RequireRateLimiting(MobilePortalWritePolicy);
+        app.MapPost("/api/requests", HandleMobileSongRequest).RequireRateLimiting(MobilePortalWritePolicy);
+        app.MapPost("/api/request", HandleKioskSongRequest).RequireRateLimiting(MobilePortalWritePolicy);
+        app.MapPost("/api/rate", HandleRatePerformanceAsync).RequireRateLimiting(MobilePortalWritePolicy);
+        app.MapPost("/api/scaryoke/spin", HandleScaryokeSpin).RequireRateLimiting(MobilePortalWritePolicy);
+    }
+
+    private IResult HandleJoinRequest(MobileJoinDto dto, HttpContext context)
+    {
+        var sessionToken = context.Request.Headers["X-Session-Token"].ToString();
+        if (string.IsNullOrWhiteSpace(dto.SingerName))
         {
-            var sessionToken = context.Request.Headers["X-Session-Token"].ToString();
-            if (string.IsNullOrWhiteSpace(dto.SingerName))
-            {
-                return Results.BadRequest(new { error = "Name is required." });
-            }
-            if (ExceedsLength(dto.SingerName, MaxNameLength))
-            {
-                return Results.BadRequest(new { error = $"Name must be {MaxNameLength} characters or fewer." });
-            }
-            if (string.IsNullOrWhiteSpace(sessionToken))
-            {
-                return Results.BadRequest(new { error = "Session token is required." });
-            }
-
-            if (ValidateSingerToken(dto.SingerName, sessionToken))
-            {
-                return Results.Ok(new { success = true });
-            }
-            else
-            {
-                return Results.Conflict(new { error = "This name has already been claimed by another device." });
-            }
-        }).RequireRateLimiting(MobilePortalWritePolicy);
-
-        // Mobile portal: song request submission from singers' phones.
-        app.MapPost("/api/requests", (MobileRequestDto dto, HttpContext context) =>
+            return Results.BadRequest(new { error = "Name is required." });
+        }
+        if (ExceedsLength(dto.SingerName, MaxNameLength))
         {
-            var sessionToken = context.Request.Headers["X-Session-Token"].ToString();
-            if (string.IsNullOrWhiteSpace(sessionToken))
-            {
-                return Results.BadRequest(new { error = "Session token is required." });
-            }
-            if (!ValidateSingerToken(dto.SingerName ?? "Anonymous", sessionToken))
-            {
-                return Results.Conflict(new { error = "This name has already been claimed by another device." });
-            }
-
-            if (string.IsNullOrWhiteSpace(dto.Title))
-            {
-                return Results.BadRequest(new { error = "Title is required." });
-            }
-
-            if (ExceedsLength(dto.SingerName, MaxNameLength) ||
-                ExceedsLength(dto.Title, MaxTitleOrArtistLength) ||
-                ExceedsLength(dto.Artist, MaxTitleOrArtistLength) ||
-                ExceedsLength(dto.Notes, MaxNotesLength) ||
-                ExceedsLength(dto.Source, MaxShortFieldLength) ||
-                ExceedsLength(dto.Key, MaxShortFieldLength) ||
-                ExceedsLength(dto.RequestType, MaxShortFieldLength))
-            {
-                return Results.BadRequest(new { error = "One or more fields exceed the maximum allowed length." });
-            }
-
-            if (!Lyracist.Core.Helpers.AppSettings.IsRequestSubmissionAllowed(out string scheduleReason))
-            {
-                return Results.BadRequest(new { error = scheduleReason });
-            }
-
-            if (Lyracist.Core.Helpers.AppSettings.BlockDuplicateSongsInSession)
-            {
-                if (_rotation.IsSongInCurrentSession(dto.Title ?? string.Empty, dto.Artist ?? string.Empty))
-                {
-                    return Results.BadRequest(new { error = $"\"{dto.Title}\" has already been performed or queued in this session. Duplicate songs are blocked by the DJ." });
-                }
-            }
-
-            var request = _requests.AddRequest(
-                dto.SingerName ?? "Anonymous",
-                dto.Title ?? string.Empty,
-                dto.Artist ?? string.Empty,
-                dto.Source ?? "Portal",
-                dto.RequestType ?? "Karaoke",
-                dto.Key ?? "0",
-                dto.Notes ?? string.Empty);
-
-            if (Lyracist.Core.Helpers.AppSettings.AutoAcceptRequests)
-            {
-                // Mirrors RequestsViewModel.Approve(): Music requests just move to the Approved
-                // queue, Karaoke requests send the singer straight into the rotation. Rotation
-                // mutation must happen on the UI dispatcher thread, unlike the DB-only Approve call.
-                if (request.RequestType == "Music")
-                {
-                    _requests.Approve(request.Id);
-                    request.Status = RequestStatuses.Approved;
-                }
-                else
-                {
-                    // Block (synchronously, on this Kestrel worker thread - not the UI thread)
-                    // until the rotation mutation actually completes, instead of firing it via
-                    // BeginInvoke and immediately claiming "Queued" in the response. Otherwise a
-                    // failure here (caught below) would leave the DB at "Pending" while the
-                    // client was already told it succeeded.
-                    bool queued = false;
-                    Exception? queueError = null;
-                    System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        try
-                        {
-                            _rotation.AddSinger(request.SingerName, request.Title, request.Artist, request.Key, request.Notes, request.Source);
-                            _requests.MarkQueued(request.Id);
-                            queued = true;
-                        }
-                        catch (Exception ex)
-                        {
-                            queueError = ex;
-                        }
-                    });
-
-                    if (queued)
-                    {
-                        request.Status = RequestStatuses.Queued;
-                    }
-                    else
-                    {
-                        Lyracist.Shared.Globals.LogError("Lyracist", "Failed to auto-accept karaoke request into rotation", queueError!);
-                        // Leave request.Status at its true DB value ("Pending") rather than
-                        // reporting a success that didn't happen.
-                    }
-                }
-            }
-
-            return Results.Ok(request);
-        }).RequireRateLimiting(MobilePortalWritePolicy);
-
-        // Kiosk request submission endpoint
-        app.MapPost("/api/request", (KioskRequestDto dto) =>
+            return Results.BadRequest(new { error = $"Name must be {MaxNameLength} characters or fewer." });
+        }
+        if (string.IsNullOrWhiteSpace(sessionToken))
         {
-            if (string.IsNullOrWhiteSpace(dto.Name))
-            {
-                return Results.BadRequest(new { error = "Name is required." });
-            }
-            if (string.IsNullOrWhiteSpace(dto.Song))
-            {
-                return Results.BadRequest(new { error = "Song title is required." });
-            }
-            if (ExceedsLength(dto.Name, MaxNameLength) ||
-                ExceedsLength(dto.DuetPartner, MaxNameLength) ||
-                ExceedsLength(dto.Song, MaxTitleOrArtistLength) ||
-                ExceedsLength(dto.Artist, MaxTitleOrArtistLength) ||
-                ExceedsLength(dto.Notes, MaxNotesLength) ||
-                ExceedsLength(dto.Key, MaxShortFieldLength) ||
-                ExceedsLength(dto.RequestType, MaxShortFieldLength))
-            {
-                return Results.BadRequest(new { error = "One or more fields exceed the maximum allowed length." });
-            }
+            return Results.BadRequest(new { error = "Session token is required." });
+        }
 
-            string notes = !string.IsNullOrWhiteSpace(dto.DuetPartner) && dto.DuetPartner != "None"
-                ? $"Duet with {dto.DuetPartner}"
-                : (dto.Notes ?? string.Empty);
+        return ValidateSingerToken(dto.SingerName, sessionToken)
+            ? Results.Ok(new { success = true })
+            : Results.Conflict(new { error = "This name has already been claimed by another device." });
+    }
 
-            if (!Lyracist.Core.Helpers.AppSettings.IsRequestSubmissionAllowed(out string scheduleReason))
-            {
-                return Results.BadRequest(new { error = scheduleReason });
-            }
-
-            if (Lyracist.Core.Helpers.AppSettings.BlockDuplicateSongsInSession)
-            {
-                if (_rotation.IsSongInCurrentSession(dto.Song ?? string.Empty, dto.Artist ?? string.Empty))
-                {
-                    return Results.BadRequest(new { error = $"\"{dto.Song}\" has already been performed or queued in this session. Duplicate songs are blocked by the DJ." });
-                }
-            }
-
-            var request = _requests.AddRequest(
-                dto.Name,
-                dto.Song ?? string.Empty,
-                dto.Artist ?? string.Empty,
-                "Kiosk",
-                dto.RequestType ?? "Karaoke",
-                dto.Key ?? "0",
-                notes);
-
-            if (Lyracist.Core.Helpers.AppSettings.AutoAcceptRequests)
-            {
-                if (request.RequestType == "Music")
-                {
-                    _requests.Approve(request.Id);
-                    request.Status = RequestStatuses.Approved;
-                }
-                else
-                {
-                    bool queued = false;
-                    Exception? queueError = null;
-                    System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        try
-                        {
-                            _rotation.AddSinger(request.SingerName, request.Title, request.Artist, request.Key, request.Notes, request.Source);
-                            _requests.MarkQueued(request.Id);
-                            queued = true;
-                        }
-                        catch (Exception ex)
-                        {
-                            queueError = ex;
-                        }
-                    });
-
-                    if (queued)
-                    {
-                        request.Status = RequestStatuses.Queued;
-                    }
-                    else
-                    {
-                        Lyracist.Shared.Globals.LogError("Lyracist", "Failed to auto-accept kiosk request into rotation", queueError!);
-                    }
-                }
-            }
-
-            return Results.Ok(new { success = true, request });
-        }).RequireRateLimiting(MobilePortalWritePolicy);
-
-        app.MapPost("/api/rate", async (MobileRatingDto dto, HttpContext context) =>
+    private IResult HandleMobileSongRequest(MobileRequestDto dto, HttpContext context)
+    {
+        var sessionToken = context.Request.Headers["X-Session-Token"].ToString();
+        if (string.IsNullOrWhiteSpace(sessionToken))
         {
-            var sessionToken = context.Request.Headers["X-Session-Token"].ToString();
-            if (string.IsNullOrWhiteSpace(sessionToken))
-            {
-                return Results.BadRequest(new { error = "Session token is required." });
-            }
+            return Results.BadRequest(new { error = "Session token is required." });
+        }
+        if (!ValidateSingerToken(dto.SingerName ?? "Anonymous", sessionToken))
+        {
+            return Results.Conflict(new { error = "This name has already been claimed by another device." });
+        }
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            return Results.BadRequest(new { error = "Title is required." });
+        }
+        if (HasOversizedMobileRequestField(dto))
+        {
+            return Results.BadRequest(new { error = "One or more fields exceed the maximum allowed length." });
+        }
 
-            if (string.IsNullOrWhiteSpace(dto.SingerName) || dto.SingerName == "None")
-            {
-                return Results.BadRequest(new { error = "Singer name is required." });
-            }
-            if (ExceedsLength(dto.SingerName, MaxNameLength))
-            {
-                return Results.BadRequest(new { error = $"Name must be {MaxNameLength} characters or fewer." });
-            }
+        var policyError = CheckSubmissionPolicies(dto.Title, dto.Artist);
+        if (policyError != null) return policyError;
 
-            if (dto.Rating < 1 || dto.Rating > 5)
-            {
-                return Results.BadRequest(new { error = "Rating must be between 1 and 5." });
-            }
+        var request = _requests.AddRequest(
+            dto.SingerName ?? "Anonymous",
+            dto.Title,
+            dto.Artist ?? string.Empty,
+            dto.Source ?? "Portal",
+            dto.RequestType ?? "Karaoke",
+            dto.Key ?? "0",
+            dto.Notes ?? string.Empty);
 
-            // Prevent self-rating
-            var ratingOwnerToken = GetActiveOwnerToken(dto.SingerName);
-            if (ratingOwnerToken != null && ratingOwnerToken == sessionToken)
-            {
-                return Results.BadRequest(new { error = "You cannot rate your own performance." });
-            }
+        TryAutoAcceptSubmittedRequest(request, "karaoke");
+        return Results.Ok(request);
+    }
 
-            // Enforce duplicate rating check per active performance
-            string perfKey = GetCurrentPerformanceKey();
-            if (perfKey != _lastRatedPerformanceKey)
-            {
-                _ratedTokens.Clear();
-                _lastRatedPerformanceKey = perfKey;
-            }
+    private static bool HasOversizedMobileRequestField(MobileRequestDto dto) =>
+        ExceedsLength(dto.SingerName, MaxNameLength) ||
+        ExceedsLength(dto.Title, MaxTitleOrArtistLength) ||
+        ExceedsLength(dto.Artist, MaxTitleOrArtistLength) ||
+        ExceedsLength(dto.Notes, MaxNotesLength) ||
+        ExceedsLength(dto.Source, MaxShortFieldLength) ||
+        ExceedsLength(dto.Key, MaxShortFieldLength) ||
+        ExceedsLength(dto.RequestType, MaxShortFieldLength);
 
-            if (_ratedTokens.ContainsKey(sessionToken))
-            {
-                return Results.BadRequest(new { error = "You have already rated this performance." });
-            }
+    private IResult HandleKioskSongRequest(KioskRequestDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Name))
+        {
+            return Results.BadRequest(new { error = "Name is required." });
+        }
+        if (string.IsNullOrWhiteSpace(dto.Song))
+        {
+            return Results.BadRequest(new { error = "Song title is required." });
+        }
+        if (HasOversizedKioskRequestField(dto))
+        {
+            return Results.BadRequest(new { error = "One or more fields exceed the maximum allowed length." });
+        }
 
+        var policyError = CheckSubmissionPolicies(dto.Song, dto.Artist);
+        if (policyError != null) return policyError;
+
+        string notes = !string.IsNullOrWhiteSpace(dto.DuetPartner) && dto.DuetPartner != "None"
+            ? $"Duet with {dto.DuetPartner}"
+            : (dto.Notes ?? string.Empty);
+
+        var request = _requests.AddRequest(
+            dto.Name,
+            dto.Song,
+            dto.Artist ?? string.Empty,
+            "Kiosk",
+            dto.RequestType ?? "Karaoke",
+            dto.Key ?? "0",
+            notes);
+
+        TryAutoAcceptSubmittedRequest(request, "kiosk");
+        return Results.Ok(new { success = true, request });
+    }
+
+    private static bool HasOversizedKioskRequestField(KioskRequestDto dto) =>
+        ExceedsLength(dto.Name, MaxNameLength) ||
+        ExceedsLength(dto.DuetPartner, MaxNameLength) ||
+        ExceedsLength(dto.Song, MaxTitleOrArtistLength) ||
+        ExceedsLength(dto.Artist, MaxTitleOrArtistLength) ||
+        ExceedsLength(dto.Notes, MaxNotesLength) ||
+        ExceedsLength(dto.Key, MaxShortFieldLength) ||
+        ExceedsLength(dto.RequestType, MaxShortFieldLength);
+
+    private IResult? CheckSubmissionPolicies(string title, string? artist)
+    {
+        if (!Lyracist.Core.Helpers.AppSettings.IsRequestSubmissionAllowed(out string scheduleReason))
+        {
+            return Results.BadRequest(new { error = scheduleReason });
+        }
+
+        if (Lyracist.Core.Helpers.AppSettings.BlockDuplicateSongsInSession &&
+            _rotation.IsSongInCurrentSession(title, artist ?? string.Empty))
+        {
+            return Results.BadRequest(new { error = $"\"{title}\" has already been performed or queued in this session. Duplicate songs are blocked by the DJ." });
+        }
+
+        return null;
+    }
+
+    private void TryAutoAcceptSubmittedRequest(RequestInfo request, string originLabel)
+    {
+        if (!Lyracist.Core.Helpers.AppSettings.AutoAcceptRequests) return;
+
+        // Mirrors RequestsViewModel.Approve(): Music requests move to Approved,
+        // Karaoke requests queue straight into rotation on the UI dispatcher thread.
+        if (request.RequestType == "Music")
+        {
+            _requests.Approve(request.Id);
+            request.Status = RequestStatuses.Approved;
+            return;
+        }
+
+        bool queued = false;
+        Exception? queueError = null;
+        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+        {
             try
             {
-                // Serialize the read-modify-write below: two concurrent ratings for the same
-                // singer both read the pre-update Score/RatingPoints/RatingCount, and whichever
-                // SaveChangesAsync commits second would silently overwrite the first increment
-                // (classic lost update) since there's no DB-level concurrency token on Singer.
-                int newScore, newRatingCount;
-                double newAvgRating;
-                bool singerFound;
-
-                await _ratingLock.WaitAsync();
-                try
-                {
-                    using var dbContext = new Lyracist.Data.LyracistDbContext();
-                    var dbSinger = await dbContext.Singers.FirstOrDefaultAsync(s => s.Name == dto.SingerName);
-                    singerFound = dbSinger != null;
-                    if (dbSinger == null)
-                    {
-                        newScore = 0;
-                        newRatingCount = 0;
-                        newAvgRating = 0;
-                    }
-                    else
-                    {
-                        // Commit rating registration
-                        _ratedTokens[sessionToken] = 0;
-
-                        int pointsEarned = dto.Rating * 10;
-                        dbSinger.Score += pointsEarned;
-
-                        int totalPoints = dbSinger.RatingPoints + dto.Rating;
-                        int newCount = dbSinger.RatingCount + 1;
-                        dbSinger.RatingPoints = totalPoints;
-                        dbSinger.RatingCount = newCount;
-                        dbSinger.AverageRating = Math.Round((double)totalPoints / newCount, 1);
-
-                        dbContext.Singers.Update(dbSinger);
-                        await dbContext.SaveChangesAsync();
-
-                        newScore = dbSinger.Score;
-                        newRatingCount = dbSinger.RatingCount;
-                        newAvgRating = dbSinger.AverageRating;
-                    }
-                }
-                finally
-                {
-                    _ratingLock.Release();
-                }
-
-                if (!singerFound)
-                {
-                    return Results.NotFound(new { error = "Singer not found." });
-                }
-
-                // Update active rotation memory model asynchronously
-                _ = System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    try
-                    {
-                        var activeSinger = _rotation.Rotation.FirstOrDefault(s => s.Name.Equals(dto.SingerName, StringComparison.OrdinalIgnoreCase));
-                        if (activeSinger != null)
-                        {
-                            activeSinger.Score = newScore;
-                            activeSinger.AverageRating = newAvgRating;
-                            activeSinger.RatingCount = newRatingCount;
-                        }
-                        _rotation.NotifyRotationReordered();
-                    }
-                    catch (Exception ex)
-                    {
-                        Lyracist.Shared.Globals.LogError("Lyracist", "Failed to update rotation memory model on dispatcher thread", ex);
-                    }
-                }));
-
-                // Rebroadcast updated rating live to other performers
-                _ = BroadcastActiveSingerAsync();
-
-                return Results.Ok(new { success = true, score = newScore, avgRating = newAvgRating });
+                _rotation.AddSinger(request.SingerName, request.Title, request.Artist, request.Key, request.Notes, request.Source);
+                _requests.MarkQueued(request.Id);
+                queued = true;
             }
             catch (Exception ex)
             {
-                Lyracist.Shared.Globals.LogError("Lyracist", "Failed to save rating from /api/rate", ex);
-                return Results.Problem("Failed to save rating.", statusCode: StatusCodes.Status500InternalServerError);
+                queueError = ex;
             }
-        }).RequireRateLimiting(MobilePortalWritePolicy);
+        });
 
-        app.MapPost("/api/scaryoke/spin", (ScaryokeSpinDto? dto, HttpContext context) =>
+        if (queued)
         {
-            var sessionToken = context.Request.Headers["X-Session-Token"].ToString();
-            if (string.IsNullOrWhiteSpace(sessionToken))
-            {
-                return Results.BadRequest(new { error = "Session token is required." });
-            }
-            if (!_karaoke.IsScaryokeMode)
-            {
-                return Results.StatusCode(StatusCodes.Status403Forbidden);
-            }
+            request.Status = RequestStatuses.Queued;
+        }
+        else
+        {
+            Lyracist.Shared.Globals.LogError("Lyracist", $"Failed to auto-accept {originLabel} request into rotation", queueError!);
+        }
+    }
 
-            bool isCurrentPerformer =
-                !string.IsNullOrWhiteSpace(dto?.SingerName) &&
-                !_karaoke.NowSingingName.Equals("None", StringComparison.OrdinalIgnoreCase) &&
-                _karaoke.NowSingingName.Equals(dto!.SingerName, StringComparison.OrdinalIgnoreCase);
+    private async Task<IResult> HandleRatePerformanceAsync(MobileRatingDto dto, HttpContext context)
+    {
+        var validationError = ValidateRatingRequest(dto, context, out string sessionToken);
+        if (validationError != null) return validationError;
 
-            if (!isCurrentPerformer)
+        try
+        {
+            var (singerFound, newScore, newRatingCount, newAvgRating) = await ApplySingerRatingAsync(dto.SingerName!, dto.Rating, sessionToken);
+            if (!singerFound)
             {
-                return Results.Json(new { error = "Only the current performer can spin the wheel." }, statusCode: StatusCodes.Status403Forbidden);
-            }
-
-            // Check token ownership of the current performer
-            var performerName = dto?.SingerName;
-            var performerOwnerToken = performerName != null ? GetActiveOwnerToken(performerName) : null;
-            if (performerOwnerToken != null && performerOwnerToken != sessionToken)
-            {
-                return Results.Json(new { error = "Session token does not match the performer." }, statusCode: StatusCodes.Status403Forbidden);
+                return Results.NotFound(new { error = "Singer not found." });
             }
 
-            System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+            UpdateActiveSingerRatingOnDispatcher(dto.SingerName!, newScore, newAvgRating, newRatingCount);
+            _ = BroadcastActiveSingerAsync();
+
+            return Results.Ok(new { success = true, score = newScore, avgRating = newAvgRating });
+        }
+        catch (Exception ex)
+        {
+            Lyracist.Shared.Globals.LogError("Lyracist", "Failed to save rating from /api/rate", ex);
+            return Results.Problem("Failed to save rating.", statusCode: StatusCodes.Status500InternalServerError);
+        }
+    }
+
+    private IResult? ValidateRatingRequest(MobileRatingDto dto, HttpContext context, out string sessionToken)
+    {
+        sessionToken = context.Request.Headers["X-Session-Token"].ToString();
+        if (string.IsNullOrWhiteSpace(sessionToken))
+        {
+            return Results.BadRequest(new { error = "Session token is required." });
+        }
+        if (string.IsNullOrWhiteSpace(dto.SingerName) || dto.SingerName == "None")
+        {
+            return Results.BadRequest(new { error = "Singer name is required." });
+        }
+        if (ExceedsLength(dto.SingerName, MaxNameLength))
+        {
+            return Results.BadRequest(new { error = $"Name must be {MaxNameLength} characters or fewer." });
+        }
+        if (dto.Rating < 1 || dto.Rating > 5)
+        {
+            return Results.BadRequest(new { error = "Rating must be between 1 and 5." });
+        }
+
+        var ratingOwnerToken = GetActiveOwnerToken(dto.SingerName);
+        if (ratingOwnerToken != null && ratingOwnerToken == sessionToken)
+        {
+            return Results.BadRequest(new { error = "You cannot rate your own performance." });
+        }
+
+        string perfKey = GetCurrentPerformanceKey();
+        if (perfKey != _lastRatedPerformanceKey)
+        {
+            _ratedTokens.Clear();
+            _lastRatedPerformanceKey = perfKey;
+        }
+
+        return _ratedTokens.ContainsKey(sessionToken)
+            ? Results.BadRequest(new { error = "You have already rated this performance." })
+            : null;
+    }
+
+    private async Task<(bool Found, int Score, int Count, double Average)> ApplySingerRatingAsync(string singerName, int rating, string sessionToken)
+    {
+        await _ratingLock.WaitAsync();
+        try
+        {
+            using var dbContext = new Lyracist.Data.LyracistDbContext();
+            var dbSinger = await dbContext.Singers.FirstOrDefaultAsync(s => s.Name == singerName);
+            if (dbSinger == null)
             {
-                var wheel = App.AppHost.Services.GetRequiredService<Lyracist.Windows.ScaryokeWindow>();
-                wheel.RebuildWheel();
-                wheel.Show();
-                wheel.Activate();
-                wheel.Spin();
-            }));
-            return Results.Ok(new { success = true });
-        }).RequireRateLimiting(MobilePortalWritePolicy);
+                return (false, 0, 0, 0);
+            }
+
+            _ratedTokens[sessionToken] = 0;
+
+            dbSinger.Score += rating * 10;
+            int totalPoints = dbSinger.RatingPoints + rating;
+            int newCount = dbSinger.RatingCount + 1;
+            dbSinger.RatingPoints = totalPoints;
+            dbSinger.RatingCount = newCount;
+            dbSinger.AverageRating = Math.Round((double)totalPoints / newCount, 1);
+
+            dbContext.Singers.Update(dbSinger);
+            await dbContext.SaveChangesAsync();
+
+            return (true, dbSinger.Score, dbSinger.RatingCount, dbSinger.AverageRating);
+        }
+        finally
+        {
+            _ratingLock.Release();
+        }
+    }
+
+    private void UpdateActiveSingerRatingOnDispatcher(string singerName, int newScore, double newAvgRating, int newRatingCount)
+    {
+        _ = System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            try
+            {
+                var activeSinger = _rotation.Rotation.FirstOrDefault(s => s.Name.Equals(singerName, StringComparison.OrdinalIgnoreCase));
+                if (activeSinger != null)
+                {
+                    activeSinger.Score = newScore;
+                    activeSinger.AverageRating = newAvgRating;
+                    activeSinger.RatingCount = newRatingCount;
+                }
+                _rotation.NotifyRotationReordered();
+            }
+            catch (Exception ex)
+            {
+                Lyracist.Shared.Globals.LogError("Lyracist", "Failed to update rotation memory model on dispatcher thread", ex);
+            }
+        }));
+    }
+
+    private IResult HandleScaryokeSpin(ScaryokeSpinDto? dto, HttpContext context)
+    {
+        var sessionToken = context.Request.Headers["X-Session-Token"].ToString();
+        if (string.IsNullOrWhiteSpace(sessionToken))
+        {
+            return Results.BadRequest(new { error = "Session token is required." });
+        }
+        if (!_karaoke.IsScaryokeMode)
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        bool isCurrentPerformer =
+            !string.IsNullOrWhiteSpace(dto?.SingerName) &&
+            !_karaoke.NowSingingName.Equals("None", StringComparison.OrdinalIgnoreCase) &&
+            _karaoke.NowSingingName.Equals(dto!.SingerName, StringComparison.OrdinalIgnoreCase);
+
+        if (!isCurrentPerformer)
+        {
+            return Results.Json(new { error = "Only the current performer can spin the wheel." }, statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        var performerOwnerToken = dto?.SingerName != null ? GetActiveOwnerToken(dto.SingerName) : null;
+        if (performerOwnerToken != null && performerOwnerToken != sessionToken)
+        {
+            return Results.Json(new { error = "Session token does not match the performer." }, statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            var wheel = App.AppHost.Services.GetRequiredService<Lyracist.Windows.ScaryokeWindow>();
+            wheel.RebuildWheel();
+            wheel.Show();
+            wheel.Activate();
+            wheel.Spin();
+        }));
+        return Results.Ok(new { success = true });
     }
 
     /// <summary>Read-only Scaryoke status/categories, gated behind whether the host has Scaryoke Mode on.</summary>
@@ -725,306 +685,314 @@ public class TabletLyricsServer(
     private void MapDashboardEndpoints(WebApplication app)
     {
         app.MapGet("/api/requests", () => Results.Json(_requests.GetPending()));
-
-        app.MapGet("/api/logs", (HttpContext context) =>
-        {
-            var remoteIp = context.Connection.RemoteIpAddress;
-            if (remoteIp != null && !System.Net.IPAddress.IsLoopback(remoteIp))
-            {
-                return Results.StatusCode(StatusCodes.Status403Forbidden);
-            }
-
-            try
-            {
-                var list = new List<string>();
-                string startupFolder = AppDomain.CurrentDomain.BaseDirectory;
-                string logDir = Path.Combine(startupFolder, "Logs");
-
-                string appLogPath = Path.Combine(logDir, "app.log");
-                if (File.Exists(appLogPath))
-                {
-                    list.Add("=== App Log ===");
-                    var lines = File.ReadLines(appLogPath).TakeLast(50).ToList();
-                    list.AddRange(lines);
-                }
-
-                string errFileName = $"err_{DateTime.Now:MMMdd}.log";
-                string errPath = Path.Combine(logDir, errFileName);
-                if (File.Exists(errPath))
-                {
-                    list.Add(string.Empty);
-                    list.Add("=== Error Log ===");
-                    var lines = File.ReadLines(errPath).TakeLast(50).ToList();
-                    list.AddRange(lines);
-                }
-
-                return Results.Ok(list);
-            }
-            catch (Exception ex)
-            {
-                Lyracist.Shared.Globals.LogError("Lyracist", "Failed to read logs for /api/logs", ex);
-                return Results.Problem("Failed to read logs.", statusCode: StatusCodes.Status500InternalServerError);
-            }
-        });
-
+        app.MapGet("/api/logs", HandleGetLogs);
         app.MapGet("/api/queue", () => Results.Json(BuildQueuePayload()));
         app.MapGet("/api/rotation", () => Results.Json(BuildQueuePayload()));
+        app.MapPost("/api/singer/login", HandleSingerLoginAsync);
+        app.MapPost("/api/singer/profile", HandleSingerProfileUpdateAsync);
+        app.MapPost("/api/singer/avatar/upload", HandleSingerAvatarUploadAsync);
+        app.MapGet("/api/singer/avatar", HandleGetSingerAvatarAsync);
+        app.MapGet("/api/catalog", HandleCatalogSearchAsync).RequireRateLimiting(MobilePortalSearchPolicy);
+    }
 
-        // Singer Profile & Avatar Endpoints
-        app.MapPost("/api/singer/login", async (SingerLoginDto dto) =>
+    private static IResult HandleGetLogs(HttpContext context)
+    {
+        var remoteIp = context.Connection.RemoteIpAddress;
+        if (remoteIp != null && !System.Net.IPAddress.IsLoopback(remoteIp))
         {
-            if (string.IsNullOrWhiteSpace(dto.Name))
-            {
-                return Results.BadRequest(new { error = "Singer name is required." });
-            }
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
 
-            string name = Lyracist.Shared.NameFormatting.ProperCase(dto.Name.Trim());
-            string pin = dto.Pin?.Trim() ?? string.Empty;
-
-            await using var context = new Lyracist.Data.LyracistDbContext();
-            var dbSinger = await context.Singers.FirstOrDefaultAsync(s => s.Name.ToLower() == name.ToLower());
-            if (dbSinger == null)
-            {
-                dbSinger = new Lyracist.Data.Models.Singer
-                {
-                    Name = name,
-                    PinCode = pin,
-                    AvatarType = "None",
-                    AvatarSource = string.Empty
-                };
-                context.Singers.Add(dbSinger);
-                await context.SaveChangesAsync();
-
-                return Results.Ok(new
-                {
-                    success = true,
-                    registered = true,
-                    singer = new { name = dbSinger.Name, avatarType = dbSinger.AvatarType, avatarSource = dbSinger.AvatarSource, email = dbSinger.Email, vocalRange = dbSinger.VocalRange, customTitle = dbSinger.CustomTitle }
-                });
-            }
-
-            if (string.IsNullOrEmpty(dbSinger.PinCode))
-            {
-                dbSinger.PinCode = pin;
-                await context.SaveChangesAsync();
-
-                return Results.Ok(new
-                {
-                    success = true,
-                    claimed = true,
-                    singer = new { name = dbSinger.Name, avatarType = dbSinger.AvatarType, avatarSource = dbSinger.AvatarSource, email = dbSinger.Email, vocalRange = dbSinger.VocalRange, customTitle = dbSinger.CustomTitle }
-                });
-            }
-
-            if (dbSinger.PinCode != pin)
-            {
-                return Results.Json(new { error = "Invalid PIN for this singer profile." }, statusCode: StatusCodes.Status401Unauthorized);
-            }
-
-            return Results.Ok(new
-            {
-                success = true,
-                singer = new { name = dbSinger.Name, avatarType = dbSinger.AvatarType, avatarSource = dbSinger.AvatarSource, email = dbSinger.Email, vocalRange = dbSinger.VocalRange, customTitle = dbSinger.CustomTitle }
-            });
-        });
-
-        app.MapPost("/api/singer/profile", async (SingerProfileDto dto) =>
+        try
         {
-            if (string.IsNullOrWhiteSpace(dto.Name))
+            var list = new List<string>();
+            string logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
+
+            string appLogPath = Path.Combine(logDir, "app.log");
+            if (File.Exists(appLogPath))
             {
-                return Results.BadRequest(new { error = "Singer name is required." });
+                list.Add("=== App Log ===");
+                list.AddRange(File.ReadLines(appLogPath).TakeLast(50));
             }
 
-            string name = Lyracist.Shared.NameFormatting.ProperCase(dto.Name.Trim());
-            string pin = dto.Pin?.Trim() ?? string.Empty;
-
-            await using var context = new Lyracist.Data.LyracistDbContext();
-            var dbSinger = await context.Singers.FirstOrDefaultAsync(s => s.Name.ToLower() == name.ToLower());
-            if (dbSinger == null || dbSinger.PinCode != pin)
+            string errPath = Path.Combine(logDir, $"err_{DateTime.Now:MMMdd}.log");
+            if (File.Exists(errPath))
             {
-                return Results.Json(new { error = "Unauthorized profile update." }, statusCode: StatusCodes.Status401Unauthorized);
+                list.Add(string.Empty);
+                list.Add("=== Error Log ===");
+                list.AddRange(File.ReadLines(errPath).TakeLast(50));
             }
 
-            dbSinger.Email = dto.Email?.Trim() ?? string.Empty;
-            dbSinger.AvatarType = string.IsNullOrWhiteSpace(dto.AvatarType) ? "None" : dto.AvatarType.Trim();
-            dbSinger.VocalRange = dto.VocalRange?.Trim() ?? string.Empty;
-            dbSinger.CustomTitle = dto.CustomTitle?.Trim() ?? string.Empty;
-            if (dbSinger.AvatarType == "Gravatar")
-            {
-                byte[] inputBytes = System.Text.Encoding.UTF8.GetBytes(dbSinger.Email.ToLowerInvariant());
-                byte[] hashBytes = System.Security.Cryptography.MD5.HashData(inputBytes);
-                dbSinger.AvatarSource = Convert.ToHexStringLower(hashBytes);
-            }
-
-            await context.SaveChangesAsync();
-            return Results.Ok(new { success = true });
-        });
-
-        app.MapPost("/api/singer/avatar/upload", async (SingerAvatarUploadDto dto) =>
+            return Results.Ok(list);
+        }
+        catch (Exception ex)
         {
-            if (string.IsNullOrWhiteSpace(dto.Name))
+            Lyracist.Shared.Globals.LogError("Lyracist", "Failed to read logs for /api/logs", ex);
+            return Results.Problem("Failed to read logs.", statusCode: StatusCodes.Status500InternalServerError);
+        }
+    }
+
+    private static object BuildSingerSummary(Lyracist.Data.Models.Singer dbSinger) => new
+    {
+        name = dbSinger.Name,
+        avatarType = dbSinger.AvatarType,
+        avatarSource = dbSinger.AvatarSource,
+        email = dbSinger.Email,
+        vocalRange = dbSinger.VocalRange,
+        customTitle = dbSinger.CustomTitle
+    };
+
+    private static async Task<IResult> HandleSingerLoginAsync(SingerLoginDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Name))
+        {
+            return Results.BadRequest(new { error = "Singer name is required." });
+        }
+
+        string name = Lyracist.Shared.NameFormatting.ProperCase(dto.Name.Trim());
+        string pin = dto.Pin?.Trim() ?? string.Empty;
+
+        await using var context = new Lyracist.Data.LyracistDbContext();
+        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == name);
+        if (dbSinger == null)
+        {
+            dbSinger = new Lyracist.Data.Models.Singer
             {
-                return Results.BadRequest(new { error = "Singer name is required." });
-            }
-
-            string name = Lyracist.Shared.NameFormatting.ProperCase(dto.Name.Trim());
-            string pin = dto.Pin?.Trim() ?? string.Empty;
-            string imageBase64 = dto.Image ?? string.Empty;
-
-            await using var context = new Lyracist.Data.LyracistDbContext();
-            var dbSinger = await context.Singers.FirstOrDefaultAsync(s => s.Name.ToLower() == name.ToLower());
-            if (dbSinger == null || dbSinger.PinCode != pin)
-            {
-                return Results.Json(new { error = "Unauthorized avatar upload." }, statusCode: StatusCodes.Status401Unauthorized);
-            }
-
-            if (string.IsNullOrEmpty(imageBase64))
-            {
-                return Results.BadRequest(new { error = "No image data provided." });
-            }
-
-            if (imageBase64.Contains(','))
-            {
-                imageBase64 = imageBase64[(imageBase64.IndexOf(',') + 1)..];
-            }
-
-            byte[] imgBytes;
-            try
-            {
-                imgBytes = Convert.FromBase64String(imageBase64);
-            }
-            catch
-            {
-                return Results.BadRequest(new { error = "Invalid base64 image data." });
-            }
-
-            if (imgBytes.Length > 2 * 1024 * 1024 || !LooksLikeImage(imgBytes))
-            {
-                return Results.BadRequest(new { error = "Invalid or oversized image (max 2MB)." });
-            }
-
-            string avatarsDir = Lyracist.Shared.Globals.AvatarsDir;
-            Directory.CreateDirectory(avatarsDir);
-            string fileName = $"avatar_{Guid.NewGuid():N}.jpg";
-            string filePath = Path.Combine(avatarsDir, fileName);
-            byte[] normalizedBytes = Lyracist.Shared.AvatarImageHelper.NormalizeImageBytes(imgBytes);
-            await File.WriteAllBytesAsync(filePath, normalizedBytes);
-
-            dbSinger.AvatarType = "Uploaded";
-            dbSinger.AvatarSource = fileName;
+                Name = name,
+                PinCode = pin,
+                AvatarType = "None",
+                AvatarSource = string.Empty
+            };
+            context.Singers.Add(dbSinger);
             await context.SaveChangesAsync();
 
-            return Results.Ok(new { success = true, avatarSource = fileName });
-        });
+            return Results.Ok(new { success = true, registered = true, singer = BuildSingerSummary(dbSinger) });
+        }
 
-        app.MapGet("/api/singer/avatar", async (string? name) =>
+        if (string.IsNullOrEmpty(dbSinger.PinCode))
         {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                return Results.NotFound();
-            }
+            dbSinger.PinCode = pin;
+            await context.SaveChangesAsync();
 
-            string singerName = name.Trim();
-            await using var context = new Lyracist.Data.LyracistDbContext();
-            var dbSinger = await context.Singers.FirstOrDefaultAsync(s => s.Name.ToLower() == singerName.ToLower());
-            if (dbSinger == null)
-            {
-                return Results.NotFound();
-            }
+            return Results.Ok(new { success = true, claimed = true, singer = BuildSingerSummary(dbSinger) });
+        }
 
-            if (dbSinger.AvatarType == "Uploaded" && !string.IsNullOrEmpty(dbSinger.AvatarSource))
-            {
-                string avatarsDir = Lyracist.Shared.Globals.AvatarsDir;
-                string? safePath = ResolveAvatarPath(avatarsDir, dbSinger.AvatarSource);
-                if (safePath != null && File.Exists(safePath))
-                {
-                    byte[] bytes = await File.ReadAllBytesAsync(safePath);
-                    return Results.File(bytes, "image/jpeg");
-                }
-            }
-            else if (dbSinger.AvatarType == "Gravatar" && !string.IsNullOrEmpty(dbSinger.AvatarSource))
-            {
-                return Results.Redirect($"https://www.gravatar.com/avatar/{dbSinger.AvatarSource}?d=mp&s=150");
-            }
+        return dbSinger.PinCode == pin
+            ? Results.Ok(new { success = true, singer = BuildSingerSummary(dbSinger) })
+            : Results.Json(new { error = "Invalid PIN for this singer profile." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
 
+    private static async Task<IResult> HandleSingerProfileUpdateAsync(SingerProfileDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Name))
+        {
+            return Results.BadRequest(new { error = "Singer name is required." });
+        }
+
+        string name = Lyracist.Shared.NameFormatting.ProperCase(dto.Name.Trim());
+        string pin = dto.Pin?.Trim() ?? string.Empty;
+
+        await using var context = new Lyracist.Data.LyracistDbContext();
+        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == name);
+        if (dbSinger == null || dbSinger.PinCode != pin)
+        {
+            return Results.Json(new { error = "Unauthorized profile update." }, statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        dbSinger.Email = dto.Email?.Trim() ?? string.Empty;
+        dbSinger.AvatarType = string.IsNullOrWhiteSpace(dto.AvatarType) ? "None" : dto.AvatarType.Trim();
+        dbSinger.VocalRange = dto.VocalRange?.Trim() ?? string.Empty;
+        dbSinger.CustomTitle = dto.CustomTitle?.Trim() ?? string.Empty;
+        if (dbSinger.AvatarType == "Gravatar")
+        {
+            byte[] inputBytes = System.Text.Encoding.UTF8.GetBytes(dbSinger.Email.ToLowerInvariant());
+            byte[] hashBytes = System.Security.Cryptography.MD5.HashData(inputBytes);
+            dbSinger.AvatarSource = Convert.ToHexStringLower(hashBytes);
+        }
+
+        await context.SaveChangesAsync();
+        return Results.Ok(new { success = true });
+    }
+
+    private static async Task<IResult> HandleSingerAvatarUploadAsync(SingerAvatarUploadDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Name))
+        {
+            return Results.BadRequest(new { error = "Singer name is required." });
+        }
+
+        string name = Lyracist.Shared.NameFormatting.ProperCase(dto.Name.Trim());
+        string pin = dto.Pin?.Trim() ?? string.Empty;
+        string imageBase64 = dto.Image ?? string.Empty;
+
+        await using var context = new Lyracist.Data.LyracistDbContext();
+        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == name);
+        if (dbSinger == null || dbSinger.PinCode != pin)
+        {
+            return Results.Json(new { error = "Unauthorized avatar upload." }, statusCode: StatusCodes.Status401Unauthorized);
+        }
+        if (string.IsNullOrEmpty(imageBase64))
+        {
+            return Results.BadRequest(new { error = "No image data provided." });
+        }
+
+        byte[]? imgBytes = TryDecodeAvatarBytes(imageBase64);
+        if (imgBytes == null)
+        {
+            return Results.BadRequest(new { error = "Invalid base64 image data." });
+        }
+        if (imgBytes.Length > 2 * 1024 * 1024 || !LooksLikeImage(imgBytes))
+        {
+            return Results.BadRequest(new { error = "Invalid or oversized image (max 2MB)." });
+        }
+
+        string avatarsDir = Lyracist.Shared.Globals.AvatarsDir;
+        Directory.CreateDirectory(avatarsDir);
+        string fileName = $"avatar_{Guid.NewGuid():N}.jpg";
+        byte[] normalizedBytes = Lyracist.Shared.AvatarImageHelper.NormalizeImageBytes(imgBytes);
+        await File.WriteAllBytesAsync(Path.Combine(avatarsDir, fileName), normalizedBytes);
+
+        dbSinger.AvatarType = "Uploaded";
+        dbSinger.AvatarSource = fileName;
+        await context.SaveChangesAsync();
+
+        return Results.Ok(new { success = true, avatarSource = fileName });
+    }
+
+    private static byte[]? TryDecodeAvatarBytes(string imageBase64)
+    {
+        int commaIndex = imageBase64.IndexOf(',');
+        string payload = commaIndex >= 0 ? imageBase64[(commaIndex + 1)..] : imageBase64;
+        try
+        {
+            return Convert.FromBase64String(payload);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static async Task<IResult> HandleGetSingerAvatarAsync(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
             return Results.NotFound();
-        });
+        }
 
-        app.MapGet("/api/catalog", async (string? query, string? scope, ILibraryService library, IOccasionService occasions) =>
+        string singerName = name.Trim();
+        await using var context = new Lyracist.Data.LyracistDbContext();
+        var dbSinger = await context.Singers.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == singerName);
+        if (dbSinger == null || string.IsNullOrEmpty(dbSinger.AvatarSource))
         {
-            var list = new List<object>();
+            return Results.NotFound();
+        }
 
-            if (string.Equals(scope, "music", StringComparison.OrdinalIgnoreCase))
+        if (dbSinger.AvatarType == "Uploaded")
+        {
+            string? safePath = ResolveAvatarPath(Lyracist.Shared.Globals.AvatarsDir, dbSinger.AvatarSource);
+            if (safePath != null && File.Exists(safePath))
             {
-                var musicMatch = library.GetBackgroundMusicSongs();
-                if (!string.IsNullOrWhiteSpace(query))
-                {
-                    musicMatch = musicMatch.Where(s =>
-                        s.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                        s.Artist.Contains(query, StringComparison.OrdinalIgnoreCase));
-                }
-                foreach (var song in musicMatch.Take(50))
-                {
-                    list.Add(new { title = song.Title, artist = song.Artist, source = "Local" });
-                }
-
-                return Results.Json(list.Take(50));
+                byte[] bytes = await File.ReadAllBytesAsync(safePath);
+                return Results.File(bytes, "image/jpeg");
             }
+        }
+        else if (dbSinger.AvatarType == "Gravatar")
+        {
+            return Results.Redirect($"https://www.gravatar.com/avatar/{dbSinger.AvatarSource}?d=mp&s=150");
+        }
 
-            var localMatch = await library.SearchAsync(query ?? "");
-            foreach (var song in localMatch.Take(30))
+        return Results.NotFound();
+    }
+
+    private static async Task<IResult> HandleCatalogSearchAsync(string? query, string? scope, ILibraryService library, IOccasionService occasions)
+    {
+        var list = new List<object>();
+
+        if (string.Equals(scope, "music", StringComparison.OrdinalIgnoreCase))
+        {
+            var musicMatch = library.GetBackgroundMusicSongs();
+            if (!string.IsNullOrWhiteSpace(query))
+            {
+                musicMatch = musicMatch.Where(s =>
+                    s.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    s.Artist.Contains(query, StringComparison.OrdinalIgnoreCase));
+            }
+            foreach (var song in musicMatch.Take(50))
             {
                 list.Add(new { title = song.Title, artist = song.Artist, source = "Local" });
             }
 
-            var tree = occasions.GetMenuTree();
-            void Traverse(OccasionNode node)
-            {
-                if (node.IsItem)
-                {
-                    if (string.IsNullOrEmpty(query) || node.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-                    {
-                        list.Add(new { title = node.Name, artist = "Special Occasion", source = "Occasion" });
-                    }
-                }
-                foreach (var child in node.Children)
-                {
-                    Traverse(child);
-                }
-            }
-            foreach (var root in tree)
-            {
-                Traverse(root);
-            }
-
             return Results.Json(list.Take(50));
-        }).RequireRateLimiting(MobilePortalSearchPolicy);
+        }
+
+        var localMatch = await library.SearchAsync(query ?? "");
+        foreach (var song in localMatch.Take(30))
+        {
+            list.Add(new { title = song.Title, artist = song.Artist, source = "Local" });
+        }
+
+        AppendMatchingOccasionNodes(occasions.GetMenuTree(), query, list);
+        return Results.Json(list.Take(50));
     }
 
-    /// <summary>Shared projection used by both the /api/queue poll and the QueueUpdated SignalR broadcast.</summary>
-    private object BuildQueuePayload()
+    private static void AppendMatchingOccasionNodes(IEnumerable<OccasionNode> nodes, string? query, List<object> results)
     {
-        return _rotation.Rotation.Select(s => new
+        foreach (var node in nodes)
         {
-            name = s.Name,
-            partner = s.DuetPartnerName,
-            duetPartnerName = s.DuetPartnerName,
-            song = s.SongTitle,
-            songTitle = s.SongTitle,
-            artist = s.Artist,
-            key = s.Key,
-            source = s.Source,
-            isCurrent = s.IsCurrent,
-            isNext = s.IsNext,
-            isRotationStart = s.IsRotationStart,
-            isPaused = s.IsPaused,
-            isSkipped = s.IsSkipped,
-            isSpecial = s.IsSpecial,
-            isInactive = s.IsInactive,
-            isMusic = s.IsMusic,
-            completedCount = s.CompletedCount,
-            estimatedWaitMinutes = s.EstimatedWaitMinutes
-        }).ToList();
+            if (node.IsItem && (string.IsNullOrEmpty(query) || node.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            {
+                results.Add(new { title = node.Name, artist = "Special Occasion", source = "Occasion" });
+            }
+            if (node.Children.Count > 0)
+            {
+                AppendMatchingOccasionNodes(node.Children, query, results);
+            }
+        }
+    }
+
+    public sealed record QueueEntryPayload(
+        string name,
+        string partner,
+        string duetPartnerName,
+        string song,
+        string songTitle,
+        string artist,
+        string key,
+        string source,
+        bool isCurrent,
+        bool isNext,
+        bool isRotationStart,
+        bool isPaused,
+        bool isSkipped,
+        bool isSpecial,
+        bool isInactive,
+        bool isMusic,
+        int completedCount,
+        int estimatedWaitMinutes);
+
+    /// <summary>Shared projection used by both the /api/queue poll and the QueueUpdated SignalR broadcast.</summary>
+    private List<QueueEntryPayload> BuildQueuePayload()
+    {
+        return _rotation.Rotation.Select(s => new QueueEntryPayload(
+            s.Name,
+            s.DuetPartnerName,
+            s.DuetPartnerName,
+            s.SongTitle,
+            s.SongTitle,
+            s.Artist,
+            s.Key,
+            s.Source,
+            s.IsCurrent,
+            s.IsNext,
+            s.IsRotationStart,
+            s.IsPaused,
+            s.IsSkipped,
+            s.IsSpecial,
+            s.IsInactive,
+            s.IsMusic,
+            s.CompletedCount,
+            s.EstimatedWaitMinutes)).ToList();
     }
 
     public async Task StopAsync(CancellationToken cancellationToken = default)
@@ -1040,7 +1008,7 @@ public class TabletLyricsServer(
 
         if (_cts != null)
         {
-            _cts.Cancel();
+            await _cts.CancelAsync();
             _cts.Dispose();
             _cts = null;
         }
@@ -1080,6 +1048,7 @@ public class TabletLyricsServer(
     }
 
     private static string? _mobilePortalHtml;
+
     private static string GetMobilePortalHtml()
     {
         if (_mobilePortalHtml == null)
@@ -1098,6 +1067,7 @@ public class TabletLyricsServer(
     }
 
     private static string? _kioskHtml;
+
     private static string GetKioskHtml()
     {
         if (_kioskHtml == null)
@@ -1150,9 +1120,16 @@ public class TabletLyricsServer(
         }
     }
 
+    private static string ResolveSingerBuzzLevel(Singer singer)
+    {
+        if (singer.IsCurrent) return "now";
+        if (singer.IsNext) return "next";
+        return "call";
+    }
+
     private void RecordAndBroadcastSingerBuzz(Singer singer)
     {
-        string level = singer.IsCurrent ? "now" : (singer.IsNext ? "next" : "call");
+        string level = ResolveSingerBuzzLevel(singer);
         var buzzEvent = new PatronBuzzEventDto(
             Guid.NewGuid().ToString("N"),
             singer.Name ?? string.Empty,

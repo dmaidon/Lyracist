@@ -1,4 +1,4 @@
-// Edited on Oct 1, 2026 @ 08:45:00 -> Guard bot simulation loop against carrying over into subsequent questions
+// Edited on Dec 15, 2026 @ 07:25:25 -> Call GC.SuppressFinalize in SimulatorService.Dispose (CA1816)
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -258,5 +258,6 @@ public class SimulatorService : ISimulatorService, IDisposable
         _autoPlayCts?.Dispose();
         _gameStateService.QuestionChanged -= OnQuestionChanged;
         _gameStateService.PhaseChanged -= OnPhaseChanged;
+        GC.SuppressFinalize(this);
     }
 }

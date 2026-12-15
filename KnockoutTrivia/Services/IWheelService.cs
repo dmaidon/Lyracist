@@ -1,4 +1,4 @@
-// Edited on Oct 30, 2026 @ 09:20:00 -> Freeze SolidColorBrush instances in WheelService
+// Edited on Dec 15, 2026 @ 07:25:20 -> Return concrete SolidColorBrush from CreateFrozenBrush helper (CA1859)
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +25,7 @@ public class WheelService : IWheelService
 
     private static readonly Brush BonusBrush = CreateFrozenBrush(Color.FromRgb(234, 179, 8));
 
-    private static Brush CreateFrozenBrush(Color color)
+    private static SolidColorBrush CreateFrozenBrush(Color color)
     {
         var brush = new SolidColorBrush(color);
         brush.Freeze();

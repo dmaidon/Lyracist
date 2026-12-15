@@ -1,4 +1,4 @@
-// Created on Oct 7, 2026 @ 20:00:00 -> State machine, filename sanitizing, retention pruning, and gating for performance recording
+// Edited on Dec 15, 2026 @ 07:08:45 -> Add XML summary elements to GetRecordingRelativePath and GetExpiredDirectories documentation comments
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -31,7 +31,11 @@ public static class PerformanceRecordingStateMachine
         return string.IsNullOrWhiteSpace(fileName) ? "Unknown" : fileName;
     }
 
+    /// <summary>Builds the relative file path under Recordings for a singer performance take.</summary>
     /// <param name="date">Local date of the show; used for the day folder (callers pass local time).</param>
+    /// <param name="singerName">Performer display name.</param>
+    /// <param name="songTitle">Performed song title.</param>
+    /// <param name="ext">Audio file extension (defaults to .wav).</param>
     /// <param name="takeNumber">1 for the first take; later takes of the same singer/song get a " (2)", " (3)"... suffix so they never overwrite.</param>
     public static string GetRecordingRelativePath(DateTime date, string singerName, string songTitle, string ext = ".wav", int takeNumber = 1)
     {
@@ -60,6 +64,9 @@ public static class PerformanceRecordingStateMachine
         return true;
     }
 
+    /// <summary>Returns dated recording subdirectories older than the configured retention window.</summary>
+    /// <param name="recordingsRootDir">Root directory containing yyyy-MM-dd recording folders.</param>
+    /// <param name="retentionDays">Number of days to retain recordings.</param>
     /// <param name="today">Today's date in the same (local) calendar the day folders were named with.</param>
     public static List<string> GetExpiredDirectories(string recordingsRootDir, int retentionDays, DateTime today)
     {

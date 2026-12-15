@@ -1,4 +1,4 @@
-// Edited on Oct 30, 2026 @ 09:17:30 -> Use atomic EngineSnapshot in SyncWithEngine to prevent thread-safety race on EliminatedAnswerIndices
+// Edited on Dec 15, 2026 @ 07:19:10 -> Call GC.SuppressFinalize in TriviaDisplayViewModel.Dispose
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -267,6 +267,7 @@ public partial class TriviaDisplayViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         UnsubscribeEngine();
+        GC.SuppressFinalize(this);
     }
 
     public static BitmapSource? GenerateQrBitmap(string payload)

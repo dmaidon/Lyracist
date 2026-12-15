@@ -1,4 +1,4 @@
-// Edited on Oct 31, 2026 @ 10:49:00 -> Refresh network address on RefreshConnection and implement IDisposable
+// Edited on Dec 15, 2026 @ 07:25:50 -> Call GC.SuppressFinalize in ConnectViewModel.Dispose (CA1816)
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -280,5 +280,6 @@ public partial class ConnectViewModel : ViewModelBase, IDisposable
             p.PropertyChanged -= OnPlayerPropertyChanged;
         }
         _subscribedPlayers.Clear();
+        GC.SuppressFinalize(this);
     }
 }

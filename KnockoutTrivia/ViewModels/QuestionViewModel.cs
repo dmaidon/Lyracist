@@ -1,4 +1,4 @@
-// Edited on Oct 31, 2026 @ 10:42:00 -> Add OptionItems with A/B/C/D badges and live answer distribution on reveal, sync SecondsRemaining, and implement IDisposable
+// Edited on Dec 15, 2026 @ 07:25:40 -> Call GC.SuppressFinalize in QuestionViewModel.Dispose (CA1816)
 using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -195,5 +195,6 @@ public partial class QuestionViewModel : ViewModelBase, IDisposable
         {
             obs.PropertyChanged -= OnGameStatePropertyChanged;
         }
+        GC.SuppressFinalize(this);
     }
 }

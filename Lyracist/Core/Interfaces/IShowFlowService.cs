@@ -1,4 +1,4 @@
-// Edited on Oct 7, 2026 @ 19:45:00 -> Add RefreshPlaybackSettings method to IShowFlowService
+// Edited on Dec 15, 2026 @ 07:08:30 -> Add XML summary elements to StartOpeningMusic, PlayFillIn, and StartEndRotationMusic documentation comments
 namespace Lyracist.Core.Interfaces;
 
 public interface IShowFlowService
@@ -15,10 +15,12 @@ public interface IShowFlowService
     /// <summary>Reloads all playlists from the database. Call after editing them.</summary>
     void RefreshPlaylists();
 
+    /// <summary>Starts playing the Opening playlist.</summary>
     /// <param name="startTrackPath">When provided, playback starts at this track instead of the next one in rotation.</param>
     void StartOpeningMusic(string? startTrackPath = null);
     void StopOpeningMusic();
 
+    /// <summary>Starts playing the Fill-In background music playlist.</summary>
     /// <param name="startTrackPath">When provided, playback starts at this track instead of the next one in rotation.</param>
     void PlayFillIn(string? startTrackPath = null);
     void StopFillIn();
@@ -26,6 +28,7 @@ public interface IShowFlowService
     void DuckFillIn();
     void UnduckFillIn();
 
+    /// <summary>Starts playing the End-of-Rotation playlist.</summary>
     /// <param name="startTrackPath">When provided, playback starts at this track instead of the next one in rotation.</param>
     void StartEndRotationMusic(string? startTrackPath = null);
     void StopEndRotationMusic();

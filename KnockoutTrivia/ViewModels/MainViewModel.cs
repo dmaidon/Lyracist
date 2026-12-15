@@ -1,4 +1,4 @@
-// Edited on Oct 31, 2026 @ 10:54:00 -> Implement IDisposable to close AudienceWindow and clean up subscriptions on shutdown
+// Edited on Dec 15, 2026 @ 07:25:45 -> Call GC.SuppressFinalize in MainViewModel.Dispose (CA1816)
 using System;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -322,6 +322,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         ConnectVM.Dispose();
         QuestionVM.Dispose();
         SettingsVM.Dispose();
+        GC.SuppressFinalize(this);
     }
 }
 

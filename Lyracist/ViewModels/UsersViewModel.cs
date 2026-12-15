@@ -1,4 +1,4 @@
-// Edited on Nov 29, 2026 @ 07:25:00 -> Add OpenThirdPartyKjMigrationCommand to UsersViewModel
+// Edited on Dec 15, 2026 @ 07:10:00 -> Use EF.Functions.Collate NOCASE instead of ToLower() for case-insensitive singer name queries
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -507,7 +507,7 @@ namespace Lyracist.ViewModels
                 // Check for name collisions if name changed
                 if (!string.Equals(oldName, cleanName, StringComparison.OrdinalIgnoreCase))
                 {
-                    bool exists = await context.Singers.AnyAsync(s => s.SingerId != SelectedSinger.SingerId && s.Name.ToLower() == cleanName.ToLower());
+                    bool exists = await context.Singers.AnyAsync(s => s.SingerId != SelectedSinger.SingerId && EF.Functions.Collate(s.Name, "NOCASE") == cleanName);
                     if (exists)
                     {
                         ShowStatus($"An account with the name '{cleanName}' already exists. Use 'Merge Accounts' instead.", false);
@@ -628,7 +628,7 @@ namespace Lyracist.ViewModels
             try
             {
                 await using var context = new LyracistDbContext();
-                if (await context.Singers.AnyAsync(s => s.Name.ToLower() == finalName.ToLower()))
+                if (await context.Singers.AnyAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == finalName))
                 {
                     ShowStatus($"A performer named '{finalName}' already exists.", false);
                     return;
