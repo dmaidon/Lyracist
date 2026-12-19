@@ -17,8 +17,8 @@
     <Product>Deal or No Deal — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.3</Version>
-    <AssemblyVersion>26.12.15.65</AssemblyVersion>
-    <FileVersion>26.12.15.65</FileVersion>
+    <AssemblyVersion>26.12.19.66</AssemblyVersion>
+    <FileVersion>26.12.19.66</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <ApplicationIcon>Assets\dond.ico</ApplicationIcon>
     <BaseOutputPath>C:\VB26\Release\DOND</BaseOutputPath>
@@ -93,6 +93,21 @@
     <Compile Include="..\Shared\BrowserCastDiscoveryService.cs" Link="Shared\BrowserCastDiscoveryService.cs" />
     <Compile Include="..\Shared\ICastingService.cs" Link="Shared\ICastingService.cs" />
     <Compile Include="..\Shared\CastingService.cs" Link="Shared\CastingService.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Properties\Settings.Designer.cs">
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+    </Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Properties\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
+    </None>
   </ItemGroup>
 
 </Project>

@@ -1,4 +1,4 @@
-// Edited on Dec 15, 2026 @ 07:45:15 -> Extract windowing, band level, and auto-gain helpers to reduce cognitive complexity of GetBands
+// Edited on Dec 19, 2026 -> Dual FFT (4096 for bass), gravity release, faster auto-gain recovery, gentler expansion, optional idle shimmer, peak-cap tracker
 using System;
 
 namespace Lyracist.Shared;
@@ -11,8 +11,11 @@ namespace Lyracist.Shared;
 public sealed class SpectrumAnalyzer
 {
     private const int FftSize = 1024;
+    private const int LongFftSize = 4096;
     private const int BufferSize = 4096;
     private const float DbFloor = 60f;
+    private const double CrossoverHz = 500.0;
+    private const float FallAccel = 0.004f;
 
     private readonly float[] _sampleBuffer = new float[BufferSize];
     private int _writePos;
@@ -21,6 +24,12 @@ public sealed class SpectrumAnalyzer
     private readonly float[] _fftReal = new float[FftSize];
     private readonly float[] _fftImag = new float[FftSize];
     private readonly float[] _hannWindow = new float[FftSize];
+    private readonly float[] _longReal = new float[LongFftSize];
+    private readonly float[] _longImag = new float[LongFftSize];
+    private readonly float[] _longHann = new float[LongFftSize];
+    private float[] _fallVelocity = [];
+    private float[] _targets = [];
+    private long _frame;
     private float[] _smoothedBars = [];
     private float[] _bandLevels = [];
     private float _gainRef = 0.35f;
@@ -29,8 +38,16 @@ public sealed class SpectrumAnalyzer
     /// <summary>Higher values make quiet input fill more of the display (0.25 - 4, default 1).</summary>
     public float Sensitivity { get; set; } = 1f;
 
+    /// <summary>When true, a faint moving ripple keeps the bars alive during silence (off by default).</summary>
+    public bool IdleShimmer { get; set; }
+
     public SpectrumAnalyzer()
     {
+        for (int i = 0; i < LongFftSize; i++)
+        {
+            _longHann[i] = (float)(0.5 * (1.0 - Math.Cos(2.0 * Math.PI * i / (LongFftSize - 1))));
+        }
+
         for (int i = 0; i < FftSize; i++)
         {
             _hannWindow[i] = (float)(0.5 * (1.0 - Math.Cos(2.0 * Math.PI * i / (FftSize - 1))));
@@ -70,7 +87,10 @@ public sealed class SpectrumAnalyzer
         {
             _smoothedBars = new float[count];
             _bandLevels = new float[count];
+            _fallVelocity = new float[count];
+            _targets = new float[count];
         }
+        _frame++;
 
         float sensitivity = Math.Clamp(Sensitivity, 0.25f, 4f);
         bool stale = _lastDataTicks == long.MinValue || Environment.TickCount64 - _lastDataTicks > 250;
@@ -88,6 +108,8 @@ public sealed class SpectrumAnalyzer
         }
 
         ComputeFft(_fftReal, _fftImag);
+        LoadLongWindow();
+        ComputeFft(_longReal, _longImag);
         PopulateLogarithmicBandLevels(count, sampleRate, sensitivity);
         ApplyAutoGainAndSmoothing(count, sensitivity);
 
@@ -111,40 +133,59 @@ public sealed class SpectrumAnalyzer
         return (float)Math.Sqrt(sumSquares / FftSize);
     }
 
+    private void LoadLongWindow()
+    {
+        lock (_bufferLock)
+        {
+            int readIdx = _writePos; // oldest sample; the ring holds exactly LongFftSize samples
+            for (int i = 0; i < LongFftSize; i++)
+            {
+                _longReal[i] = _sampleBuffer[(readIdx + i) % BufferSize] * _longHann[i];
+                _longImag[i] = 0f;
+            }
+        }
+    }
+
     private void PopulateLogarithmicBandLevels(int count, int sampleRate, float sensitivity)
     {
         // Sensitivity shifts the whole display up or down in dB (4x = +24 dB, 0.25x = -24 dB) so a
         // weak source such as a distant mic can rise above the display floor, not just fill the height.
         float sensitivityDb = 40f * (float)Math.Log10(sensitivity);
         int effectiveRate = sampleRate > 0 ? sampleRate : 48000;
-        double binWidth = (double)effectiveRate / FftSize;
         const double minFreq = 32.0;
         const double maxFreq = 16000.0;
-        const int maxBin = (FftSize / 2) - 1;
 
         for (int b = 0; b < count; b++)
         {
             double fStart = minFreq * Math.Pow(maxFreq / minFreq, (double)b / count);
             double fEnd = minFreq * Math.Pow(maxFreq / minFreq, (double)(b + 1) / count);
 
-            int binStart = Math.Clamp((int)(fStart / binWidth), 1, maxBin);
-            int binEnd = Math.Clamp((int)(fEnd / binWidth), binStart, maxBin);
+            // Bass bands use the 4096-point FFT (about 12 Hz bins) so low bars move independently;
+            // everything above the crossover keeps the short, snappy 1024-point window.
+            bool useLong = fEnd <= CrossoverHz;
+            int size = useLong ? LongFftSize : FftSize;
+            double bw = (double)effectiveRate / size;
+            int top = (size / 2) - 1;
+            int binStart = Math.Clamp((int)(fStart / bw), 1, top);
+            int binEnd = Math.Clamp((int)(fEnd / bw), binStart, top);
 
-            float peakMag = PeakBinMagnitude(binStart, binEnd);
-            float amplitude = peakMag * 2f / (FftSize * 0.5f);
+            float peakMag = useLong
+                ? PeakBinMagnitude(_longReal, _longImag, binStart, binEnd)
+                : PeakBinMagnitude(_fftReal, _fftImag, binStart, binEnd);
+            float amplitude = peakMag * 4f / size;
             float db = 20f * (float)Math.Log10(Math.Max(amplitude, 1e-6f));
             float tilt = (float)b / count * 9f; // +dB tilt: highs carry less energy than bass
             _bandLevels[b] = Math.Clamp((db + tilt + sensitivityDb + DbFloor) / DbFloor, 0f, 1.5f);
         }
     }
 
-    private float PeakBinMagnitude(int binStart, int binEnd)
+    private static float PeakBinMagnitude(float[] real, float[] imag, int binStart, int binEnd)
     {
         float peakMag = 0f;
         for (int k = binStart; k <= binEnd; k++)
         {
-            float r = _fftReal[k];
-            float im = _fftImag[k];
+            float r = real[k];
+            float im = imag[k];
             float m = (float)Math.Sqrt((r * r) + (im * im));
             if (m > peakMag) peakMag = m;
         }
@@ -158,17 +199,37 @@ public sealed class SpectrumAnalyzer
         {
             frameMax = Math.Max(frameMax, _bandLevels[b]);
         }
-        _gainRef = frameMax > _gainRef ? frameMax : (_gainRef * 0.995f) + (frameMax * 0.005f);
+        _gainRef = frameMax > _gainRef ? frameMax : (_gainRef * 0.97f) + (frameMax * 0.03f);
         _gainRef = Math.Max(_gainRef, 0.35f / sensitivity);
         float norm = 0.95f / _gainRef;
 
         for (int b = 0; b < count; b++)
         {
-            float target = Math.Clamp(_bandLevels[b] * norm, 0f, 1f);
-            target *= target; // mild expansion separates beats from the sustained floor
+            float level = Math.Clamp(_bandLevels[b] * norm, 0f, 1f);
+            // Gentle expansion (^1.5) separates beats from the sustained floor without crushing quiet detail.
+            _targets[b] = level * (float)Math.Sqrt(level);
+        }
+        ApplyAttackAndGravity(count);
+    }
 
-            float coeff = target > _smoothedBars[b] ? 0.9f : 0.3f;
-            _smoothedBars[b] += (target - _smoothedBars[b]) * coeff;
+    /// <summary>Bars jump up almost instantly and fall under accelerating gravity, which reads livelier than an ease-out.</summary>
+    private void ApplyAttackAndGravity(int count)
+    {
+        for (int b = 0; b < count; b++)
+        {
+            float t = _targets[b];
+            float cur = _smoothedBars[b];
+            if (t >= cur)
+            {
+                cur += (t - cur) * 0.9f;
+                _fallVelocity[b] = 0f;
+            }
+            else
+            {
+                _fallVelocity[b] += FallAccel;
+                cur = Math.Max(t, cur - _fallVelocity[b]);
+            }
+            _smoothedBars[b] = cur < 0.002f ? 0f : cur;
         }
     }
 
@@ -176,9 +237,11 @@ public sealed class SpectrumAnalyzer
     {
         for (int i = 0; i < count; i++)
         {
-            _smoothedBars[i] *= 0.85f;
-            if (_smoothedBars[i] < 0.002f) _smoothedBars[i] = 0f;
+            _targets[i] = IdleShimmer
+                ? 0.03f + (0.025f * (float)Math.Sin((_frame * 0.08) + (i * 0.45)))
+                : 0f;
         }
+        ApplyAttackAndGravity(count);
     }
 
     private static void ComputeFft(float[] real, float[] imag)
@@ -234,5 +297,59 @@ public sealed class SpectrumAnalyzer
                 }
             }
         }
+    }
+}
+
+/// <summary>
+/// Floating peak-hold caps for a bar display: each cap rides the bar up, holds briefly, then falls
+/// under gravity. Call <see cref="Update"/> once per rendered frame with the current 0..1 bands.
+/// </summary>
+public sealed class SpectrumPeakCaps
+{
+    private const int HoldFrames = 22;
+    private const float FallAccel = 0.0012f;
+
+    private float[] _caps = [];
+    private float[] _velocity = [];
+    private int[] _hold = [];
+
+    public float[] Update(float[] bands)
+    {
+        if (_caps.Length != bands.Length)
+        {
+            _caps = new float[bands.Length];
+            _velocity = new float[bands.Length];
+            _hold = new int[bands.Length];
+        }
+
+        for (int i = 0; i < bands.Length; i++)
+        {
+            if (bands[i] >= _caps[i])
+            {
+                _caps[i] = bands[i];
+                _hold[i] = HoldFrames;
+                _velocity[i] = 0f;
+            }
+            else if (_hold[i] > 0)
+            {
+                _hold[i]--;
+            }
+            else
+            {
+                _velocity[i] += FallAccel;
+                _caps[i] = Math.Max(bands[i], _caps[i] - _velocity[i]);
+            }
+        }
+        return _caps;
+    }
+
+    /// <summary>Average of the lowest bars (0..1): drives a brightness pulse on kicks and bass hits.</summary>
+    public static float BassEnergy(float[] bands)
+    {
+        int n = Math.Min(6, bands.Length);
+        if (n == 0) return 0f;
+        float sum = 0f;
+        for (int i = 0; i < n; i++) sum += bands[i];
+        return sum / n;
     }
 }

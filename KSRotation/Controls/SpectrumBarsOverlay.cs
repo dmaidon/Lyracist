@@ -29,7 +29,16 @@ namespace KSRotation.Controls
         }
 
         private readonly Rectangle[] _bars = new Rectangle[BarCount];
-        private readonly double[] _heights = new double[BarCount];
+        private readonly Rectangle[] _caps = new Rectangle[BarCount];
+        private readonly SpectrumPeakCaps _peakCaps = new();
+        private static readonly System.Windows.Media.Brush CapBrush = CreateCapBrush();
+
+        private static System.Windows.Media.Brush CreateCapBrush()
+        {
+            var b = new SolidColorBrush(System.Windows.Media.Color.FromArgb(230, 255, 255, 255));
+            b.Freeze();
+            return b;
+        }
         private bool _hooked;
 
         public SpectrumBarsOverlay()
@@ -43,6 +52,12 @@ namespace KSRotation.Controls
                 var rect = new Rectangle { RadiusX = 3, RadiusY = 3 };
                 _bars[i] = rect;
                 Children.Add(rect);
+            }
+            for (int i = 0; i < BarCount; i++)
+            {
+                var cap = new Rectangle { RadiusX = 1.5, RadiusY = 1.5, Height = 3, Fill = CapBrush };
+                _caps[i] = cap;
+                Children.Add(cap);
             }
             ApplyStyle();
 
@@ -88,19 +103,31 @@ namespace KSRotation.Controls
             if (width <= 0 || height <= 0) return;
 
             Opacity = LineInSpectrumService.Instance.Opacity;
-            float[] bands = LineInSpectrumService.Instance.GetBands(BarCount);
+                float[] bands = LineInSpectrumService.Instance.GetBands(BarCount);
             double slot = width / BarCount;
             double barWidth = Math.Max(2, slot * 0.72);
+            float[] caps = _peakCaps.Update(bands);
+
+            // Kicks and bass hits lift the whole display's brightness slightly.
+            Opacity = Math.Min(1.0, Opacity * (0.88 + (0.12 * Math.Min(1f, SpectrumPeakCaps.BassEnergy(bands) * 1.5f))));
 
             for (int i = 0; i < BarCount; i++)
             {
-                double target = i < bands.Length ? bands[i] * height : 0;
-                _heights[i] += (target - _heights[i]) * 0.85;
+                // The analyzer already applies attack and gravity, so bars follow its values directly.
+                double barH = i < bands.Length ? bands[i] * height : 0;
+                double left = (i * slot) + ((slot - barWidth) / 2);
                 var rect = _bars[i];
                 rect.Width = barWidth;
-                rect.Height = Math.Max(2, _heights[i]);
-                SetLeft(rect, i * slot + (slot - barWidth) / 2);
+                rect.Height = Math.Max(2, barH);
+                SetLeft(rect, left);
                 SetBottom(rect, 0);
+
+                var cap = _caps[i];
+                double capY = i < caps.Length ? caps[i] * height : 0;
+                cap.Width = barWidth;
+                cap.Visibility = capY > barH + 2 ? Visibility.Visible : Visibility.Collapsed;
+                SetLeft(cap, left);
+                SetBottom(cap, Math.Min(capY, Math.Max(0, height - 3)));
             }
         }
 
