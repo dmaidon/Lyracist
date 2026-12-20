@@ -86,4 +86,25 @@ public class SpectrumAnalyzerTests
 
         Assert.All(bands, b => Assert.Equal(0f, b));
     }
+
+    [Theory]
+    [InlineData("Neon Sunset", SpectrumLayout.Bottom)]
+    [InlineData("Mirrored Neon Sunset", SpectrumLayout.Mirrored)]
+    [InlineData("Center-Out Cyberpunk", SpectrumLayout.CenterOut)]
+    [InlineData("nonsense", SpectrumLayout.Bottom)]
+    public void BarStyles_ReportTheirLayout(string style, SpectrumLayout expected)
+        => Assert.Equal(expected, SpectrumBarStyles.GetLayout(style));
+
+    [Fact]
+    public void CenterOut_PutsBassInTheMiddleAndHighsAtTheEdges()
+    {
+        float[] bands = new float[48];
+        bands[0] = 1f;   // lowest band
+        bands[47] = 0.5f; // highest band
+
+        Assert.Equal(1f, SpectrumBarStyles.SlotValue(SpectrumLayout.CenterOut, bands, 23));
+        Assert.Equal(1f, SpectrumBarStyles.SlotValue(SpectrumLayout.CenterOut, bands, 24));
+        Assert.Equal(0.5f, SpectrumBarStyles.SlotValue(SpectrumLayout.CenterOut, bands, 0));
+        Assert.Equal(0.5f, SpectrumBarStyles.SlotValue(SpectrumLayout.CenterOut, bands, 47));
+    }
 }

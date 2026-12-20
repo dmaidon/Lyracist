@@ -19,7 +19,15 @@ public sealed class BingoGameEngine
     public bool IsGameOver { get; private set; }
     public string WinnerName { get; private set; } = string.Empty;
 
+    private volatile int[] _calledSnapshot = [];
+
+    /// <summary>Raised after any change to called numbers, claim state, winner, or pattern. May fire on the UI thread.</summary>
+    public event EventHandler? StateChanged;
+
     public IReadOnlyList<int> CalledNumbers => _calledNumbers;
+
+    /// <summary>Immutable copy of the called numbers, safe to read from background threads (e.g. the mobile web server).</summary>
+    public IReadOnlyList<int> CalledSnapshot => _calledSnapshot;
     public int? CurrentBall => _calledNumbers.Count > 0 ? _calledNumbers[^1] : null;
     public int? PreviousBall => _calledNumbers.Count > 1 ? _calledNumbers[^2] : null;
     public int CalledCount => _calledNumbers.Count;
@@ -51,6 +59,7 @@ public sealed class BingoGameEngine
         IsBingoClaimed = false;
         IsGameOver = false;
         WinnerName = string.Empty;
+        Publish();
     }
 
     public void ResetSessionGameCounter()
@@ -62,6 +71,7 @@ public sealed class BingoGameEngine
     {
         ArgumentNullException.ThrowIfNull(pattern);
         CurrentPattern = BingoPatternCatalog.Clone(pattern);
+        Publish();
     }
 
     /// <summary>
@@ -90,6 +100,7 @@ public sealed class BingoGameEngine
         int picked = available[idx];
         _calledNumbers.Add(picked);
         _calledSet.Add(picked);
+        Publish();
         return picked;
     }
 
@@ -106,6 +117,7 @@ public sealed class BingoGameEngine
         PushUndo();
         _calledNumbers.Add(number);
         _calledSet.Add(number);
+        Publish();
         return true;
     }
 
@@ -146,6 +158,7 @@ public sealed class BingoGameEngine
         if (IsGameOver || IsBingoClaimed || _calledNumbers.Count == 0) return;
         PushUndo();
         IsBingoClaimed = true;
+        Publish();
     }
 
     public void FalseAlarmResumeGame()
@@ -153,6 +166,7 @@ public sealed class BingoGameEngine
         if (!IsBingoClaimed || IsGameOver) return;
         PushUndo();
         IsBingoClaimed = false;
+        Publish();
     }
 
     public void ConfirmWinner(string? winnerName)
@@ -162,6 +176,7 @@ public sealed class BingoGameEngine
         IsBingoClaimed = false;
         IsGameOver = true;
         WinnerName = string.IsNullOrWhiteSpace(winnerName) ? "Lucky Bingo Winner" : winnerName.Trim();
+        Publish();
     }
 
     public bool Undo()
@@ -176,10 +191,17 @@ public sealed class BingoGameEngine
         IsBingoClaimed = snap.IsBingoClaimed;
         IsGameOver = snap.IsGameOver;
         WinnerName = snap.WinnerName;
+        Publish();
         return true;
     }
 
     public void ClearUndoHistory() => _undoStack.Clear();
+
+    private void Publish()
+    {
+        _calledSnapshot = [.. _calledNumbers];
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private void PushUndo()
     {

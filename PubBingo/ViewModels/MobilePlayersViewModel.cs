@@ -1,4 +1,4 @@
-// Edited on Dec 20, 2026 @ 11:44:00 -> Pass verified winning card numbers to host Quick Card Verifier
+﻿// Edited on Dec 20, 2026 @ 11:44:00 -> Pass verified winning card numbers to host Quick Card Verifier
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -8,13 +8,13 @@ using PubBingo.Services;
 
 namespace PubBingo.ViewModels;
 
-public sealed class MobilePlayerRow
+public sealed partial class MobilePlayerRow : ObservableObject
 {
     public required string PlayerId { get; init; }
-    public required string DisplayName { get; init; }
-    public required int MatchedCount { get; init; }
-    public required bool IsVerifiedWinner { get; init; }
-    public required string StatusNote { get; init; }
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(BadgeColor))] private bool _isVerifiedWinner;
+    [ObservableProperty] private string _displayName = string.Empty;
+    [ObservableProperty] private int _matchedCount;
+    [ObservableProperty] private string _statusNote = string.Empty;
     public string BadgeColor => IsVerifiedWinner ? "#F59E0B" : "#10B981";
 }
 
@@ -25,6 +25,7 @@ public partial class MobilePlayersViewModel : ObservableObject
     private readonly Action<string, IReadOnlyList<int>>? _onVerifiedWinner;
     private readonly Action<bool, string, BitmapImage?>? _onQrStateChanged;
     private readonly Action? _onResetGameForFreshCards;
+    private readonly Func<bool>? _confirmDealFreshCards;
 
     public ObservableCollection<MobilePlayerRow> Players { get; } = [];
 
@@ -40,13 +41,15 @@ public partial class MobilePlayersViewModel : ObservableObject
         Action<string> notify,
         Action<string, IReadOnlyList<int>>? onVerifiedWinner = null,
         Action<bool, string, BitmapImage?>? onQrStateChanged = null,
-        Action? onResetGameForFreshCards = null)
+        Action? onResetGameForFreshCards = null,
+        Func<bool>? confirmDealFreshCards = null)
     {
         _server = server;
         _notify = notify;
         _onVerifiedWinner = onVerifiedWinner;
         _onQrStateChanged = onQrStateChanged;
         _onResetGameForFreshCards = onResetGameForFreshCards;
+        _confirmDealFreshCards = confirmDealFreshCards;
 
         _server.PlayersChanged += (_, _) => DispatchRefresh();
         _server.BingoClaimReceived += OnBingoClaimReceived;
@@ -130,6 +133,7 @@ public partial class MobilePlayersViewModel : ObservableObject
     [RelayCommand]
     public void DealFreshCards()
     {
+        if (_confirmDealFreshCards != null && !_confirmDealFreshCards()) return;
         _onResetGameForFreshCards?.Invoke();
         _server.DealFreshCardsToAllPlayers();
         LastClaimBanner = "Fresh unique 5×5 cards dealt and board cleared — ready for the next game!";
@@ -156,23 +160,44 @@ public partial class MobilePlayersViewModel : ObservableObject
 
     public void RefreshPlayers()
     {
-        Players.Clear();
         var list = _server.GetPlayersSnapshot();
-        foreach (var p in list)
+        var byId = Players.ToDictionary(r => r.PlayerId, StringComparer.OrdinalIgnoreCase);
+        var keep = new HashSet<string>(list.Select(p => p.PlayerId), StringComparer.OrdinalIgnoreCase);
+
+        for (int i = Players.Count - 1; i >= 0; i--)
         {
-            Players.Add(new MobilePlayerRow
-            {
-                PlayerId = p.PlayerId,
-                DisplayName = p.DisplayName,
-                MatchedCount = p.MatchedCount,
-                IsVerifiedWinner = p.IsVerifiedWinner,
-                StatusNote = p.StatusNote
-            });
+            if (!keep.Contains(Players[i].PlayerId))
+                Players.RemoveAt(i);
         }
+
+        for (int target = 0; target < list.Count; target++)
+        {
+            var p = list[target];
+            if (byId.TryGetValue(p.PlayerId, out var row) && Players.Contains(row))
+            {
+                row.DisplayName = p.DisplayName;
+                row.MatchedCount = p.MatchedCount;
+                row.IsVerifiedWinner = p.IsVerifiedWinner;
+                row.StatusNote = p.StatusNote;
+                int cur = Players.IndexOf(row);
+                if (cur != target) Players.Move(cur, target);
+            }
+            else
+            {
+                Players.Insert(target, new MobilePlayerRow
+                {
+                    PlayerId = p.PlayerId,
+                    DisplayName = p.DisplayName,
+                    MatchedCount = p.MatchedCount,
+                    IsVerifiedWinner = p.IsVerifiedWinner,
+                    StatusNote = p.StatusNote
+                });
+            }
+        }
+
         PlayerCount = Players.Count;
         PlayersNavLabel = PlayerCount > 0 ? $"📱 Players ({PlayerCount})" : "📱 Mobile Players";
     }
-
     private void DispatchRefresh()
     {
         System.Windows.Application.Current?.Dispatcher.InvokeAsync(RefreshPlayers);

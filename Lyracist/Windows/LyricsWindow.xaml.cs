@@ -218,6 +218,7 @@ public partial class LyricsWindow : Window
             }
         }
 
+        var layout = Lyracist.Shared.SpectrumBarStyles.GetLayout(currentStyle);
         bool isLiveFft = currentMode == "Audio Spectrum (Live FFT)";
         float[]? fftBands = null;
 
@@ -242,7 +243,7 @@ public partial class LyricsWindow : Window
         {
             if (isLiveFft && fftBands != null && fftBands.Length > i)
             {
-                float bandEnergy = fftBands[i];
+                float bandEnergy = Lyracist.Shared.SpectrumBarStyles.SlotValue(layout, fftBands, i);
                 if (bandEnergy > 0.005f)
                 {
                     _targetHeights[i] = bandEnergy * height * 0.92;
@@ -282,7 +283,7 @@ public partial class LyricsWindow : Window
                 rect.Opacity = isPlaying ? 0.95 : 0.40;
 
                 Canvas.SetLeft(rect, i * slotWidth + barSpacing / 2);
-                Canvas.SetBottom(rect, 0);
+                Canvas.SetBottom(rect, layout == Lyracist.Shared.SpectrumLayout.Mirrored ? (height - rect.Height) / 2 : 0);
             }
         }
     }

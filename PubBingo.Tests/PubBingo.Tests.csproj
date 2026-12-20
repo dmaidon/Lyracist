@@ -8,8 +8,8 @@
     <IsPackable>false</IsPackable>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
-    <AssemblyVersion>26.12.15.4</AssemblyVersion>
-    <FileVersion>26.12.15.4</FileVersion>
+    <AssemblyVersion>26.12.19.5</AssemblyVersion>
+    <FileVersion>26.12.19.5</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>

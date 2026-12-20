@@ -36,6 +36,7 @@ public sealed class SpectrumBarsOverlay : Canvas
 
     private readonly Rectangle[] _bars = new Rectangle[BarCount];
     private readonly Rectangle[] _caps = new Rectangle[BarCount];
+    private readonly Rectangle[] _capsLow = new Rectangle[BarCount];
         private readonly SpectrumPeakCaps _peakCaps = new();
         private static readonly System.Windows.Media.Brush CapBrush = CreateCapBrush();
 
@@ -66,6 +67,9 @@ public sealed class SpectrumBarsOverlay : Canvas
             var cap = new Rectangle { RadiusX = 1.5, RadiusY = 1.5, Height = 3, Fill = CapBrush };
             _caps[i] = cap;
             Children.Add(cap);
+            var capLow = new Rectangle { RadiusX = 1.5, RadiusY = 1.5, Height = 3, Fill = CapBrush, Visibility = Visibility.Collapsed };
+            _capsLow[i] = capLow;
+            Children.Add(capLow);
         }
 
         Loaded += (_, _) =>
@@ -150,23 +154,39 @@ public sealed class SpectrumBarsOverlay : Canvas
         // Kicks and bass hits lift the whole display's brightness slightly.
         Opacity = Math.Min(1.0, Opacity * (0.88 + (0.12 * Math.Min(1f, SpectrumPeakCaps.BassEnergy(bands) * 1.5f))));
 
+        SpectrumLayout layout = SpectrumBarStyles.GetLayout(style);
         for (int i = 0; i < BarCount; i++)
         {
             // The analyzer already applies attack and gravity, so bars follow its values directly.
-            double barH = i < bands.Length ? bands[i] * height : 0;
+            double barH = SpectrumBarStyles.SlotValue(layout, bands, i) * height;
+            double capH = SpectrumBarStyles.SlotValue(layout, caps, i) * height;
             double left = (i * slot) + ((slot - barWidth) / 2);
             var rect = _bars[i];
-            rect.Width = barWidth;
-            rect.Height = Math.Max(2, barH);
-            SetLeft(rect, left);
-            SetBottom(rect, 0);
-
             var cap = _caps[i];
-            double capY = i < caps.Length ? caps[i] * height : 0;
-            cap.Width = barWidth;
-            cap.Visibility = capY > barH + 2 ? Visibility.Visible : Visibility.Collapsed;
+            var capLow = _capsLow[i];
+            rect.Width = cap.Width = capLow.Width = barWidth;
+            SetLeft(rect, left);
             SetLeft(cap, left);
-            SetBottom(cap, Math.Min(capY, Math.Max(0, height - 3)));
+            SetLeft(capLow, left);
+
+            if (layout == SpectrumLayout.Mirrored)
+            {
+                double h = Math.Max(2, barH);
+                rect.Height = h;
+                SetBottom(rect, (height - h) / 2);
+                bool showCap = capH > barH + 4;
+                cap.Visibility = capLow.Visibility = showCap ? Visibility.Visible : Visibility.Collapsed;
+                SetBottom(cap, Math.Min((height + capH) / 2, height - 3));
+                SetBottom(capLow, Math.Max((height - capH) / 2 - 3, 0));
+            }
+            else
+            {
+                rect.Height = Math.Max(2, barH);
+                SetBottom(rect, 0);
+                capLow.Visibility = Visibility.Collapsed;
+                cap.Visibility = capH > barH + 2 ? Visibility.Visible : Visibility.Collapsed;
+                SetBottom(cap, Math.Min(capH, Math.Max(0, height - 3)));
+            }
         }
     }
 }

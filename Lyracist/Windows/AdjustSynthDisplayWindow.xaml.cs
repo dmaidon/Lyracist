@@ -16,16 +16,7 @@ namespace Lyracist.Windows;
 
 public partial class AdjustSynthDisplayWindow : Window
 {
-    private static readonly string[] Styles =
-    [
-        "Neon Sunset",
-        "Cyberpunk",
-        "Emerald Pulse",
-        "Solar Flare",
-        "Electric Blue",
-        "Rainbow Spectrum",
-        "Monochrome Glow"
-    ];
+    private static readonly string[] Styles = Lyracist.Shared.SpectrumBarStyles.Names;
 
     private static readonly string[] BarWidths =
     [

@@ -300,16 +300,7 @@ public partial class SettingsViewModel
         "Simulated / Ambient"
     ];
 
-    public IReadOnlyList<string> VisualizerStyles { get; } =
-    [
-        "Neon Sunset",
-        "Cyberpunk",
-        "Emerald Pulse",
-        "Solar Flare",
-        "Electric Blue",
-        "Rainbow Spectrum",
-        "Monochrome Glow"
-    ];
+    public IReadOnlyList<string> VisualizerStyles { get; } = Lyracist.Shared.SpectrumBarStyles.Names;
 
     public IReadOnlyList<string> VisualizerBarWidths { get; } =
     [
