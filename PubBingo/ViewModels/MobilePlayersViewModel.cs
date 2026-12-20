@@ -13,8 +13,21 @@ public sealed partial class MobilePlayerRow : ObservableObject
     public required string PlayerId { get; init; }
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(BadgeColor))] private bool _isVerifiedWinner;
     [ObservableProperty] private string _displayName = string.Empty;
-    [ObservableProperty] private int _matchedCount;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ProgressText))] private int _matchedCount;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ProgressText))] private int _squaresAway = BingoCardService.UnknownAway;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(DotColor), nameof(OnlineLabel))] private bool _isOnline;
     [ObservableProperty] private string _statusNote = string.Empty;
+    public string DotColor => IsOnline ? "#22C55E" : "#475569";
+    public string OnlineLabel => IsOnline ? "Online" : "Away (phone idle or disconnected)";
+    public string ProgressText
+    {
+        get
+        {
+            if (IsVerifiedWinner) return $"{MatchedCount} matched";
+            if (SquaresAway <= 0 || SquaresAway >= BingoCardService.UnknownAway) return $"{MatchedCount} matched";
+            return SquaresAway == 1 ? $"{MatchedCount} matched · 1 away" : $"{MatchedCount} matched · {SquaresAway} away";
+        }
+    }
     public string BadgeColor => IsVerifiedWinner ? "#F59E0B" : "#10B981";
 }
 
@@ -86,6 +99,7 @@ public partial class MobilePlayersViewModel : ObservableObject
         if (_server.IsRunning)
         {
             _server.Stop();
+            StopPresenceTimer();
             IsServerRunning = false;
             JoinUrl = "Stopped";
             QrCodeImage = null;
@@ -98,6 +112,7 @@ public partial class MobilePlayersViewModel : ObservableObject
             {
                 _server.Start();
                 IsServerRunning = true;
+                StartPresenceTimer();
                 JoinUrl = _server.JoinUrl;
                 QrCodeImage = BingoWebServerService.GenerateQrCodeImage(JoinUrl);
                 _onQrStateChanged?.Invoke(true, JoinUrl, QrCodeImage);
@@ -177,6 +192,8 @@ public partial class MobilePlayersViewModel : ObservableObject
             {
                 row.DisplayName = p.DisplayName;
                 row.MatchedCount = p.MatchedCount;
+                row.SquaresAway = p.SquaresAway;
+                row.IsOnline = p.IsOnline;
                 row.IsVerifiedWinner = p.IsVerifiedWinner;
                 row.StatusNote = p.StatusNote;
                 int cur = Players.IndexOf(row);
@@ -189,6 +206,8 @@ public partial class MobilePlayersViewModel : ObservableObject
                     PlayerId = p.PlayerId,
                     DisplayName = p.DisplayName,
                     MatchedCount = p.MatchedCount,
+                    SquaresAway = p.SquaresAway,
+                    IsOnline = p.IsOnline,
                     IsVerifiedWinner = p.IsVerifiedWinner,
                     StatusNote = p.StatusNote
                 });
@@ -198,6 +217,23 @@ public partial class MobilePlayersViewModel : ObservableObject
         PlayerCount = Players.Count;
         PlayersNavLabel = PlayerCount > 0 ? $"📱 Players ({PlayerCount})" : "📱 Mobile Players";
     }
+    private System.Windows.Threading.DispatcherTimer? _presenceTimer;
+
+    // Online dots depend on elapsed time, not events, so re-check every few seconds while serving.
+    private void StartPresenceTimer()
+    {
+        if (System.Windows.Application.Current == null || _presenceTimer != null) return;
+        _presenceTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        _presenceTimer.Tick += (_, _) => RefreshPlayers();
+        _presenceTimer.Start();
+    }
+
+    private void StopPresenceTimer()
+    {
+        _presenceTimer?.Stop();
+        _presenceTimer = null;
+    }
+
     private int _refreshQueued;
 
     // Coalesce bursts of PlayersChanged (joins, ball calls, claims) into a single UI refresh.

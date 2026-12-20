@@ -33,6 +33,11 @@ public sealed class BingoPlayerSession
     public int[] WinningLineIndices { get; set; } = [];
     public string StatusNote { get; set; } = "Playing";
     public int MatchedCount { get; set; }
+    public int SquaresAway { get; set; } = BingoCardService.UnknownAway;
+
+    /// <summary>True when the phone has talked to the server recently (polls every 2-10s while visible).</summary>
+    public bool IsOnline => DateTime.UtcNow - LastSeenUtc < OnlineWindow;
+    public static readonly TimeSpan OnlineWindow = TimeSpan.FromSeconds(20);
 }
 
 public sealed class BingoClaimEventArgs : EventArgs
@@ -104,6 +109,7 @@ public sealed class BingoWebServerService : IDisposable
         RefreshPlayerEvaluations();
         return _players.Values
             .OrderByDescending(p => p.IsVerifiedWinner)
+            .ThenBy(p => p.SquaresAway)
             .ThenByDescending(p => p.MatchedCount)
             .ThenBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -212,6 +218,7 @@ public sealed class BingoWebServerService : IDisposable
         player.IsVerifiedWinner = eval.IsWinner;
         player.WinningLineIndices = eval.WinningLineIndices;
         player.MatchedCount = eval.MatchedIndices.Length;
+        player.SquaresAway = eval.SquaresAway;
         player.CachedEval = eval;
         player.EvalEngineVersion = version;
         player.EvalCardRev = cardRev;
@@ -671,6 +678,7 @@ public sealed class BingoWebServerService : IDisposable
                 matchedIndices = eval?.MatchedIndices ?? [],
                 winningLineIndices = eval?.WinningLineIndices ?? [],
                 isWinner = eval?.IsWinner ?? false,
+                squaresAway = eval?.SquaresAway ?? BingoCardService.UnknownAway,
                 statusText = eval?.Reason ?? ""
             }
         };
@@ -939,7 +947,10 @@ public sealed class BingoWebServerService : IDisposable
 
     <div class="card-panel">
       <div class="top-row" style="margin-bottom:8px;">
-        <div style="font-weight:800; font-size:0.9rem;" id="playerLabel">Card</div>
+        <div>
+          <div style="font-weight:800; font-size:0.9rem;" id="playerLabel">Card</div>
+          <div class="sub" id="awayInfo"></div>
+        </div>
         <label class="toggle-row" style="gap:6px; cursor:pointer;">
           <input type="checkbox" id="autoDaub" checked />
           <span class="sub">Auto-daub</span>
@@ -1122,6 +1133,10 @@ public sealed class BingoWebServerService : IDisposable
     }
 
     if (!s.player) return;
+    const away = Number(s.player.squaresAway);
+    document.getElementById('awayInfo').textContent =
+      s.player.isWinner ? '🎉 BINGO!' :
+      (away > 0 && away < 99 ? (away === 1 ? '🔥 Just 1 square to go!' : `${away} squares to go`) : '');
     document.getElementById('playerLabel').textContent = `${s.player.name}'s Card`;
 
     const cardKey = `${s.gameNumber}:${(s.player.card || []).join(',')}`;

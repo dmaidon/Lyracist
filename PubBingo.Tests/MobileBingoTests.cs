@@ -106,8 +106,38 @@ public class BingoCardServiceTests
     }
 
     [Fact]
-    public void Evaluate_EmptyMaskAndInvalidCard()
+    public void SquaresAway_Standard_CountsFewestMissing()
     {
+        var card = FixedCard();
+        Assert.Equal(4, BingoCardService.EvaluateCard(card, new HashSet<int>(), Standard).SquaresAway); // free-space row/col/diag
+        Assert.Equal(3, BingoCardService.EvaluateCard(card, new[] { 1, 16 }, Standard).SquaresAway);   // row 0, 2 of 5
+        Assert.Equal(1, BingoCardService.EvaluateCard(card, new[] { 1, 16, 31, 46 }, Standard).SquaresAway);
+        Assert.Equal(0, BingoCardService.EvaluateCard(card, new[] { 1, 16, 31, 46, 61 }, Standard).SquaresAway);
+        Assert.Equal(BingoCardService.UnknownAway, BingoCardService.EvaluateCard([1, 2], new[] { 1 }, Standard).SquaresAway);
+    }
+
+    [Fact]
+    public void SquaresAway_Double_CountsSharedSquaresOnce()
+    {
+        var card = FixedCard();
+        var dbl = new BingoPatternDefinition { Key = "double", Name = "Double Bingo" };
+        // Two lines through the free square (middle row + middle column) share 1 square: 4 + 4 = 8 distinct.
+        Assert.Equal(8, BingoCardService.EvaluateCard(card, new HashSet<int>(), dbl).SquaresAway);
+        Assert.Equal(0, BingoCardService.EvaluateCard(card, new[] { 1, 16, 31, 46, 61, 2, 17, 32, 47, 62 }, dbl).SquaresAway);
+    }
+
+    [Fact]
+    public void SquaresAway_Mask_CountsMissingPatternSquares()
+    {
+        var card = FixedCard();
+        var corners = Mask("corners", 0, 4, 20, 24);
+        Assert.Equal(4, BingoCardService.EvaluateCard(card, new HashSet<int>(), corners).SquaresAway);
+        Assert.Equal(1, BingoCardService.EvaluateCard(card, new[] { 1, 61, 5 }, corners).SquaresAway);
+        Assert.Equal(0, BingoCardService.EvaluateCard(card, new[] { 1, 61, 5, 65 }, corners).SquaresAway);
+    }
+
+    [Fact]
+    public void Evaluate_EmptyMaskAndInvalidCard()    {
         Assert.False(BingoCardService.EvaluateCard(FixedCard(), new[] { 1 }, Mask("empty")).IsWinner);
         Assert.False(BingoCardService.EvaluateCard([1, 2, 3], new[] { 1 }, Standard).IsWinner);
     }
@@ -419,8 +449,34 @@ public sealed class MobileServerTests : IDisposable
     }
 
     [Fact]
-    public void LobbyCap_ReturnsNullAtMaxPlayers()
+    public async Task SquaresAway_AppearsInStatePayload_AndPlayersSortClosestFirst()
     {
+        var far = _server.GetOrCreatePlayer(null, "Far")!;
+        var near = _server.GetOrCreatePlayer(null, "Near")!;
+        foreach (int idx in new[] { 0, 1, 2, 3 }) _engine.CallSpecificNumber(near.CardNumbers[idx]);
+
+        var state = await GetStateAsync(near.PlayerId);
+        Assert.Equal(1, state.GetProperty("player").GetProperty("squaresAway").GetInt32());
+
+        var list = _server.GetPlayersSnapshot();
+        Assert.Equal("Near", list[0].DisplayName);
+        Assert.True(list[0].SquaresAway < list[1].SquaresAway);
+    }
+
+    [Fact]
+    public async Task OnlineStatus_FollowsLastSeen()
+    {
+        var p = _server.GetOrCreatePlayer(null, "Dot")!;
+        Assert.True(p.IsOnline);
+        p.LastSeenUtc = DateTime.UtcNow - BingoPlayerSession.OnlineWindow - TimeSpan.FromSeconds(1);
+        Assert.False(p.IsOnline);
+
+        await GetStateAsync(p.PlayerId); // a poll marks the phone online again
+        Assert.True(p.IsOnline);
+    }
+
+    [Fact]
+    public void LobbyCap_ReturnsNullAtMaxPlayers()    {
         for (int i = 0; i < BingoWebServerService.MaxPlayers; i++)
             Assert.NotNull(_server.GetOrCreatePlayer(null, $"P{i}"));
         Assert.Null(_server.GetOrCreatePlayer(null, "OneTooMany"));
@@ -481,8 +537,28 @@ public class MobilePlayersViewModelTests
     }
 
     [Fact]
-    public void DealFreshCards_Cancelled_DoesNothing()
+    public void RefreshPlayers_ShowsOnlineDotAndAwayText()
     {
+        var engine = new BingoGameEngine();
+        using var server = new BingoWebServerService(engine, () => "", () => "");
+        var vm = new MobilePlayersViewModel(server, _ => { });
+        var p = server.GetOrCreatePlayer(null, "Ann")!;
+        foreach (int idx in new[] { 0, 1, 2, 3 }) engine.CallSpecificNumber(p.CardNumbers[idx]);
+        vm.RefreshPlayers();
+
+        var row = vm.Players.Single();
+        Assert.True(row.IsOnline);
+        Assert.Equal("#22C55E", row.DotColor);
+        Assert.Contains("1 away", row.ProgressText);
+
+        p.LastSeenUtc = DateTime.UtcNow - TimeSpan.FromMinutes(5);
+        vm.RefreshPlayers();
+        Assert.False(row.IsOnline);
+        Assert.Equal("#475569", row.DotColor);
+    }
+
+    [Fact]
+    public void DealFreshCards_Cancelled_DoesNothing()    {
         var engine = new BingoGameEngine();
         using var server = new BingoWebServerService(engine, () => "", () => "");
         bool reset = false;

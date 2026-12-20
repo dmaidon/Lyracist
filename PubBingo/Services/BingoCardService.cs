@@ -10,10 +10,15 @@ public sealed class BingoCardCheckResult
     public int[] MatchedIndices { get; init; } = [];
     public int[] WinningLineIndices { get; init; } = [];
     public string Reason { get; init; } = string.Empty;
+
+    /// <summary>Fewest squares still needed to win (0 = winner, 99 = unknown/invalid).</summary>
+    public int SquaresAway { get; init; } = BingoCardService.UnknownAway;
 }
 
 public static class BingoCardService
 {
+    public const int UnknownAway = 99;
+
     private static readonly int[][] StandardLines =
     [
         // Rows
@@ -116,6 +121,11 @@ public static class BingoCardService
                 }
             }
 
+            var lineMasks = StandardLines
+                .Select(l => l.Where(i => !IsCellSatisfied(i)).Aggregate(0, (m, i) => m | (1 << i)))
+                .ToArray();
+            int away = isDouble ? MinUnionMissing(lineMasks) : lineMasks.Min(m => System.Numerics.BitOperations.PopCount((uint)m));
+
             int requiredLines = isDouble ? 2 : 1;
             if (completedLines.Count >= requiredLines)
             {
@@ -131,6 +141,7 @@ public static class BingoCardService
                     IsWinner = true,
                     MatchedIndices = [.. matched],
                     WinningLineIndices = winIndices,
+                    SquaresAway = 0,
                     Reason = isDouble ? "Double Bingo verified!" : "Standard Bingo line verified!"
                 };
             }
@@ -139,6 +150,7 @@ public static class BingoCardService
             {
                 IsWinner = false,
                 MatchedIndices = [.. matched],
+                SquaresAway = away,
                 Reason = isDouble
                     ? $"Needs {requiredLines - completedLines.Count} more complete line(s)."
                     : "No complete 5-in-a-row line yet."
@@ -171,6 +183,7 @@ public static class BingoCardService
                 IsWinner = true,
                 MatchedIndices = [.. matched],
                 WinningLineIndices = [.. requiredIndices],
+                SquaresAway = 0,
                 Reason = $"{pattern.Name} verified!"
             };
         }
@@ -179,8 +192,19 @@ public static class BingoCardService
         {
             IsWinner = false,
             MatchedIndices = [.. matched],
+            SquaresAway = missing.Length,
             Reason = $"{missing.Length} pattern square(s) not called yet."
         };
+    }
+
+    // Fewest distinct squares missing to complete any two lines (shared squares count once).
+    private static int MinUnionMissing(int[] lineMasks)
+    {
+        int best = int.MaxValue;
+        for (int i = 0; i < lineMasks.Length; i++)
+            for (int j = i + 1; j < lineMasks.Length; j++)
+                best = Math.Min(best, System.Numerics.BitOperations.PopCount((uint)(lineMasks[i] | lineMasks[j])));
+        return best;
     }
 
     private static void Shuffle(int[] values)

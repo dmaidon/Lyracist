@@ -107,8 +107,12 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="{Binding DisplayName}" FontSize="14.5" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="{Binding MatchedCount, StringFormat={}{0} matched}" FontSize="12.5" Foreground="#94A3B8" VerticalAlignment="Center" Margin="12,0" />
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                     Fill="{Binding DotColor}" ToolTip="{Binding OnlineLabel}" />
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="14.5" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontSize="12.5" Foreground="#94A3B8" VerticalAlignment="Center" Margin="12,0" />
                                         <Border Grid.Column="2" CornerRadius="6" Padding="8,3" Margin="0,0,10,0" Background="{Binding BadgeColor}">
                                             <TextBlock Text="{Binding StatusNote}" FontSize="11.5" FontWeight="Black" Foreground="#0A0E17" />
                                         </Border>
