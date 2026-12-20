@@ -59,7 +59,22 @@
 
                 <ui:Button Content="📋 Copy Join URL" Command="{Binding CopyJoinUrlCommand}" HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,8" />
                 <ui:Button Content="🔀 Deal Fresh Cards to All" Command="{Binding DealFreshCardsCommand}" HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,8" />
-                <ui:Button Content="🗑 Clear All Players" Command="{Binding ClearPlayersCommand}" HorizontalAlignment="Stretch" Height="34" />
+                <ui:Button Content="🗑 Clear All Players" Command="{Binding ClearPlayersCommand}" HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,8" />
+
+                <CheckBox Content="Strict win window (claim must be on the latest call)" IsChecked="{Binding StrictWinWindow}"
+                          Foreground="#CBD5E1" FontSize="12" Margin="0,2,0,10" />
+
+                <TextBlock Text="{Binding FirewallStatus}" FontSize="12" Foreground="#E2E8F0" TextWrapping="Wrap" Margin="0,0,0,6" />
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ui:Button Grid.Column="0" Content="🛡 Allow through Firewall" Command="{Binding AllowFirewallCommand}" HorizontalAlignment="Stretch" Height="32" FontSize="11.5" />
+                    <ui:Button Grid.Column="2" Content="🔎 Test Connection" Command="{Binding TestConnectionCommand}" HorizontalAlignment="Stretch" Height="32" FontSize="11.5" />
+                </Grid>
+                <TextBlock Text="{Binding ConnectionTestResult}" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" />
 
                 <TextBlock Text="Players on the same Wi-Fi scan this QR code to open their personal 5×5 card. Each player can choose Dark, Light, or System theme right on their device."
                            FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,12,0,0" />

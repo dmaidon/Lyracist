@@ -259,11 +259,26 @@
                         <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                             <TextBlock Text="SCAN TO PLAY" FontSize="13" FontWeight="Black" Foreground="#34D399" HorizontalAlignment="Right" />
                             <TextBlock Text="{Binding MobileJoinUrl}" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="#FDE047" HorizontalAlignment="Right" />
+                            <TextBlock Text="Same Wi-Fi needed · can't connect? ask the host" FontSize="10" Foreground="#94A3B8" HorizontalAlignment="Right" />
                         </StackPanel>
                         <Border Background="White" CornerRadius="6" Padding="4" Width="68" Height="68">
                             <Image Source="{Binding MobileQrCodeImage}" Stretch="Uniform" />
                         </Border>
                     </StackPanel>
+                </Border>
+
+                <Border DockPanel.Dock="Right" Background="#1F1305" BorderBrush="#F59E0B" BorderThickness="2" CornerRadius="12" Padding="12,6" Margin="16,0,0,0">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding NearWinText}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding NearWinText}" FontSize="16" FontWeight="Black" Foreground="#FBBF24" VerticalAlignment="Center" />
                 </Border>
 
                 <TextBlock DockPanel.Dock="Left" Text="PREVIOUS CALLS:" FontSize="15" FontWeight="Black"

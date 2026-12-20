@@ -48,6 +48,8 @@ public sealed class BingoClaimEventArgs : EventArgs
 
 public sealed class BingoWebServerService : IDisposable
 {
+    public const int DefaultPort = 5075;
+    public const int PortScanCount = 20;
     public const int MaxPlayers = 200;
     private const int MaxHeaderBytes = 16384;
     private const int MaxBodyBytes = 65536;
@@ -64,6 +66,8 @@ public sealed class BingoWebServerService : IDisposable
     private readonly ConcurrentDictionary<string, byte> _removedIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _cardSignatures = new(StringComparer.Ordinal);
     private readonly object _cardLock = new();
+    private readonly ConcurrentDictionary<string, Queue<DateTime>> _joinAttempts = new();
+    private int _saveQueued;
 
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
@@ -76,6 +80,21 @@ public sealed class BingoWebServerService : IDisposable
     public string LocalIpAddress { get; private set; } = "127.0.0.1";
     public string JoinUrl => $"http://{LocalIpAddress}:{_port}/";
     public int PlayerCount => _players.Count;
+
+    /// <summary>Max /api/join requests per remote IP per minute (0 = unlimited).</summary>
+    public int JoinRateLimitPerMinute { get; set; } = 20;
+
+    /// <summary>When true, a claim is rejected if the card already won before the most recent ball ("claim on the latest call").</summary>
+    public bool StrictWinWindow { get; set; }
+
+    /// <summary>Replace obviously offensive player names with "Player".</summary>
+    public bool NameFilterEnabled { get; set; } = true;
+
+    /// <summary>Optional diagnostic sink (e.g. a log file). Never throws into the server.</summary>
+    public Action<string>? Log { get; set; }
+
+    /// <summary>Optional JSON file used to restore players/cards after an app or server restart.</summary>
+    public string? SessionStorePath { get; set; }
 
     /// <summary>Minimum time between BINGO claims from the same player.</summary>
     public TimeSpan ClaimCooldown { get; set; } = TimeSpan.FromSeconds(3);
@@ -115,7 +134,7 @@ public sealed class BingoWebServerService : IDisposable
             .ToList();
     }
 
-    public void Start(int preferredPort = 5075)
+    public void Start(int preferredPort = DefaultPort)
     {
         if (IsRunning) return;
 
@@ -123,7 +142,7 @@ public sealed class BingoWebServerService : IDisposable
         Exception? lastError = null;
         _listener = null;
 
-        for (int port = preferredPort; port < preferredPort + 20; port++)
+        for (int port = preferredPort; port < preferredPort + PortScanCount; port++)
         {
             var listener = new TcpListener(IPAddress.Any, port);
             try
@@ -156,8 +175,10 @@ public sealed class BingoWebServerService : IDisposable
             ServerWarning = null;
         }
 
+        LoadSessions();
         _cts = new CancellationTokenSource();
         IsRunning = true;
+        LogLine($"Server started on {LocalIpAddress}:{_port} (LAN accessible: {IsLanAccessible}).");
         var listenerRef = _listener;
         var token = _cts.Token;
         _ = Task.Run(() => ListenLoopAsync(listenerRef, token));
@@ -165,6 +186,7 @@ public sealed class BingoWebServerService : IDisposable
 
     public void Stop()
     {
+        if (IsRunning) LogLine("Server stopped.");
         IsRunning = false;
         try { _cts?.Cancel(); } catch { }
         try { _listener?.Stop(); } catch { }
@@ -187,6 +209,7 @@ public sealed class BingoWebServerService : IDisposable
                 player.StatusNote = "New Card";
             }
         }
+        RequestSave();
         PlayersChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -234,6 +257,7 @@ public sealed class BingoWebServerService : IDisposable
             _players.Clear();
             _cardSignatures.Clear();
         }
+        RequestSave();
         PlayersChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -242,6 +266,7 @@ public sealed class BingoWebServerService : IDisposable
         if (_players.TryRemove(playerId, out _))
         {
             _removedIds[playerId] = 0;
+            RequestSave();
             PlayersChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -289,7 +314,7 @@ public sealed class BingoWebServerService : IDisposable
         }
     }
 
-    private sealed record HttpRequestInfo(string Method, string Path, string Query, string Body);
+    private sealed record HttpRequestInfo(string Method, string Path, string Query, string Body, IReadOnlyDictionary<string, string> Headers);
 
     private async Task HandleClientAsync(TcpClient client, CancellationToken serverCt)
     {
@@ -324,7 +349,8 @@ public sealed class BingoWebServerService : IDisposable
                         return;
                     }
 
-                    await RouteAsync(stream, request, ct).ConfigureAwait(false);
+                    var remoteIp = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
+                    await RouteAsync(stream, request, remoteIp, ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -340,7 +366,7 @@ public sealed class BingoWebServerService : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[BingoWebServer] {ex}");
+                    LogLine($"Unhandled request error: {ex}");
                     await TryWriteErrorAsync(stream, 500, "Internal Server Error", "Server error. Please try again.").ConfigureAwait(false);
                 }
             }
@@ -405,15 +431,19 @@ public sealed class BingoWebServerService : IDisposable
             query = rawTarget[(qIdx + 1)..];
         }
 
-        int contentLength = 0;
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var line in lines.Skip(1))
         {
-            if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase) &&
-                int.TryParse(line[15..].Trim(), out int cl))
-            {
-                if (cl < 0 || cl > MaxBodyBytes) return null;
-                contentLength = cl;
-            }
+            int colon = line.IndexOf(':');
+            if (colon > 0)
+                headers[line[..colon].Trim()] = line[(colon + 1)..].Trim();
+        }
+
+        int contentLength = 0;
+        if (headers.TryGetValue("Content-Length", out var clText) && int.TryParse(clText, out int cl))
+        {
+            if (cl < 0 || cl > MaxBodyBytes) return null;
+            contentLength = cl;
         }
 
         string body = string.Empty;
@@ -432,13 +462,22 @@ public sealed class BingoWebServerService : IDisposable
             body = Encoding.UTF8.GetString(bodyBuf, 0, have);
         }
 
-        return new HttpRequestInfo(method, path, query, body);
+        return new HttpRequestInfo(method, path, query, body, headers);
     }
 
-    private async Task RouteAsync(NetworkStream stream, HttpRequestInfo req, CancellationToken ct)
+    private async Task RouteAsync(NetworkStream stream, HttpRequestInfo req, IPAddress? remoteIp, CancellationToken ct)
     {
         string method = req.Method;
         string path = req.Path;
+
+        // Cross-site protection: browsers cannot add a custom header to a cross-origin POST without a
+        // CORS preflight, and this server never answers preflights, so foreign web pages cannot post here.
+        if (method == "POST" && !(req.Headers.TryGetValue("X-PubBingo", out var marker) && marker == "1"))
+        {
+            LogLine($"Rejected POST {path} from {remoteIp}: missing X-PubBingo header.");
+            await WriteJsonAsync(stream, 403, "Forbidden", new { ok = false, message = "Forbidden." }, ct).ConfigureAwait(false);
+            return;
+        }
 
         if (method == "GET" && (path == "/" || path == "/index.html"))
         {
@@ -448,6 +487,14 @@ public sealed class BingoWebServerService : IDisposable
 
         if (method == "POST" && path == "/api/join")
         {
+            if (IsJoinRateLimited(remoteIp))
+            {
+                LogLine($"Join rate limit hit for {remoteIp}.");
+                await WriteJsonAsync(stream, 429, "Too Many Requests",
+                    new { ok = false, message = "Too many join attempts. Please wait a minute and try again." }, ct).ConfigureAwait(false);
+                return;
+            }
+
             var join = JsonSerializer.Deserialize<JoinRequest>(req.Body, JsonOptions) ?? new JoinRequest();
             var player = GetOrCreatePlayer(join.PlayerId, join.Name);
             if (player == null)
@@ -528,7 +575,27 @@ public sealed class BingoWebServerService : IDisposable
         int cardRev = player.CardRev;
         bool freeWild = _engine.FreeSpaceWild;
         var eval = BingoCardService.EvaluateCard(player.CardNumbers, _engine.CalledSnapshot, _engine.CurrentPattern, freeWild);
+        if (eval.IsWinner && StrictWinWindow)
+        {
+            var snap = _engine.CalledSnapshot;
+            if (snap.Count > 0)
+            {
+                var before = BingoCardService.EvaluateCard(player.CardNumbers, snap.Take(snap.Count - 1).ToArray(), _engine.CurrentPattern, freeWild);
+                if (before.IsWinner)
+                {
+                    eval = new BingoCardCheckResult
+                    {
+                        IsWinner = false,
+                        MatchedIndices = eval.MatchedIndices,
+                        SquaresAway = 0,
+                        Reason = "Too late — you had BINGO before the last ball was called."
+                    };
+                }
+            }
+        }
+
         ApplyEval(player, eval, version, cardRev, freeWild);
+        LogLine($"Claim by {player.DisplayName}: {(eval.IsWinner ? "VERIFIED" : eval.Reason)}");
         player.StatusNote = eval.IsWinner ? "BINGO VERIFIED!" : "Claim checked";
 
         BingoClaimReceived?.Invoke(this, new BingoClaimEventArgs { Player = player, Result = eval });
@@ -539,7 +606,7 @@ public sealed class BingoWebServerService : IDisposable
             ok = eval.IsWinner,
             message = eval.IsWinner
                 ? $"BINGO VERIFIED! The host has been notified for {player.DisplayName}!"
-                : $"Not quite yet — {eval.Reason}",
+                : eval.Reason.StartsWith("Too late", StringComparison.Ordinal) ? eval.Reason : $"Not quite yet — {eval.Reason}",
             winningLineIndices = eval.WinningLineIndices,
             matchedIndices = eval.MatchedIndices
         };
@@ -564,10 +631,29 @@ public sealed class BingoWebServerService : IDisposable
     private static bool IsValidPlayerId(string? id) =>
         !string.IsNullOrEmpty(id) && id.Length <= 32 && id.All(char.IsAsciiLetterOrDigit);
 
-    private static string CleanName(string? rawName)
+    private static readonly string[] BlockedExactWords =
+        ["shit", "bitch", "asshole", "whore", "slut", "nigger", "faggot", "bastard", "twat", "wanker"];
+    private static readonly string[] BlockedPrefixes = ["fuck", "cunt", "nigg"];
+
+    internal static bool IsOffensiveName(string name)
+    {
+        var tokens = name.ToLowerInvariant().Split(
+            [.. name.Where(c => !char.IsLetter(c)).Distinct()], StringSplitOptions.RemoveEmptyEntries);
+        foreach (var raw in tokens)
+        {
+            string t = new(raw.Where(char.IsLetter).ToArray());
+            if (BlockedExactWords.Contains(t) || BlockedPrefixes.Any(p => t.StartsWith(p, StringComparison.Ordinal)))
+                return true;
+        }
+        string squashed = new(name.ToLowerInvariant().Where(char.IsLetter).ToArray());
+        return BlockedPrefixes.Any(p => squashed.StartsWith(p, StringComparison.Ordinal));
+    }
+
+    private string CleanName(string? rawName)
     {
         string name = new((rawName ?? string.Empty).Where(c => !char.IsControl(c)).ToArray());
         name = name.Trim();
+        if (NameFilterEnabled && IsOffensiveName(name)) name = "Player";
         if (name.Length == 0) name = "Player";
         if (name.Length > 28) name = name[..28].TrimEnd();
         return name;
@@ -630,6 +716,7 @@ public sealed class BingoWebServerService : IDisposable
             }
         }
 
+        RequestSave();
         PlayersChanged?.Invoke(this, EventArgs.Empty);
         return result;
     }
@@ -754,6 +841,163 @@ public sealed class BingoWebServerService : IDisposable
         catch { }
 
         return "127.0.0.1";
+    }
+
+    private bool IsJoinRateLimited(IPAddress? ip)
+    {
+        int limit = JoinRateLimitPerMinute;
+        if (limit <= 0 || ip == null) return false;
+
+        var now = DateTime.UtcNow;
+        var window = TimeSpan.FromMinutes(1);
+        var queue = _joinAttempts.GetOrAdd(ip.ToString(), _ => new Queue<DateTime>());
+        bool limited;
+        lock (queue)
+        {
+            while (queue.Count > 0 && now - queue.Peek() > window) queue.Dequeue();
+            limited = queue.Count >= limit;
+            if (!limited) queue.Enqueue(now);
+        }
+
+        if (_joinAttempts.Count > 2000) // keep the table bounded
+        {
+            foreach (var kv in _joinAttempts)
+            {
+                lock (kv.Value)
+                {
+                    while (kv.Value.Count > 0 && now - kv.Value.Peek() > window) kv.Value.Dequeue();
+                    if (kv.Value.Count == 0) _joinAttempts.TryRemove(kv.Key, out _);
+                }
+            }
+        }
+        return limited;
+    }
+
+    private void LogLine(string message)
+    {
+        try { Log?.Invoke(message); } catch { }
+    }
+
+    /// <summary>Connects to this server's own join address to confirm it is listening where the QR code points.</summary>
+    public async Task<(bool Ok, string Message)> SelfTestAsync()
+    {
+        if (!IsRunning) return (false, "Server is not running.");
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+            using var client = new TcpClient();
+            await client.ConnectAsync(LocalIpAddress, _port, cts.Token).ConfigureAwait(false);
+            var stream = client.GetStream();
+            await stream.WriteAsync(Encoding.ASCII.GetBytes("GET /api/state HTTP/1.1\r\nHost: selftest\r\nConnection: close\r\n\r\n"), cts.Token).ConfigureAwait(false);
+            var buf = new byte[32];
+            int n = await stream.ReadAsync(buf, cts.Token).ConfigureAwait(false);
+            bool ok = Encoding.ASCII.GetString(buf, 0, n).StartsWith("HTTP/1.1 200", StringComparison.Ordinal);
+            return ok
+                ? (true, $"Server answers at {JoinUrl} from this PC. Phones on the same Wi-Fi also need the firewall to allow it.")
+                : (false, "Server answered with an unexpected response.");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Could not reach {JoinUrl} from this PC: {ex.Message}");
+        }
+    }
+
+    // ---- Session persistence (restore players/cards after a restart) ----
+
+    private sealed class StoredSession
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public int[] Card { get; set; } = [];
+    }
+
+    private sealed class StoredLobby
+    {
+        public DateTime SavedUtc { get; set; }
+        public List<StoredSession> Players { get; set; } = [];
+    }
+
+    private void RequestSave()
+    {
+        if (string.IsNullOrWhiteSpace(SessionStorePath)) return;
+        if (Interlocked.Exchange(ref _saveQueued, 1) == 1) return;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(500).ConfigureAwait(false); // coalesce bursts of joins
+            Interlocked.Exchange(ref _saveQueued, 0);
+            SaveSessionsNow();
+        });
+    }
+
+    public void SaveSessionsNow()
+    {
+        string? path = SessionStorePath;
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            StoredLobby lobby;
+            lock (_cardLock)
+            {
+                lobby = new StoredLobby
+                {
+                    SavedUtc = DateTime.UtcNow,
+                    Players = [.. _players.Values.Select(p => new StoredSession { Id = p.PlayerId, Name = p.DisplayName, Card = p.CardNumbers })]
+                };
+            }
+            string? dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            string tmp = path + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(lobby, JsonOptions));
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            LogLine($"Could not save sessions: {ex.Message}");
+        }
+    }
+
+    /// <summary>Restores players saved in the last 12 hours. Only runs when the lobby is empty.</summary>
+    public int LoadSessions()
+    {
+        string? path = SessionStorePath;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || !_players.IsEmpty) return 0;
+        try
+        {
+            var lobby = JsonSerializer.Deserialize<StoredLobby>(File.ReadAllText(path), JsonOptions);
+            if (lobby == null || DateTime.UtcNow - lobby.SavedUtc > TimeSpan.FromHours(12)) return 0;
+
+            int restored = 0;
+            lock (_cardLock)
+            {
+                foreach (var s in lobby.Players)
+                {
+                    if (restored >= MaxPlayers || !IsValidPlayerId(s.Id) || s.Card.Length != 25 ||
+                        s.Card.Any(n => n < 0 || n > BingoBallHelper.MaxBall))
+                        continue;
+
+                    _cardSignatures.Add(BingoCardService.GetCardSignature(s.Card));
+                    _players[s.Id] = new BingoPlayerSession
+                    {
+                        PlayerId = s.Id,
+                        DisplayName = CleanName(s.Name),
+                        CardNumbers = s.Card,
+                        LastSeenUtc = DateTime.UtcNow - BingoPlayerSession.OnlineWindow - TimeSpan.FromSeconds(1) // offline until the phone polls
+                    };
+                    restored++;
+                }
+            }
+            if (restored > 0)
+            {
+                LogLine($"Restored {restored} player(s) from the previous session.");
+                PlayersChanged?.Invoke(this, EventArgs.Empty);
+            }
+            return restored;
+        }
+        catch (Exception ex)
+        {
+            LogLine($"Could not load sessions: {ex.Message}");
+            return 0;
+        }
     }
 
     public void Dispose()
@@ -891,6 +1135,9 @@ public sealed class BingoWebServerService : IDisposable
   .btn-bingo { background: linear-gradient(135deg, #f59e0b, #ea580c); color: #0a0e17; }
   .btn-join { background: var(--accent); color: #052e16; }
   .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-bingo.ready { animation: readyPulse 0.8s infinite alternate; box-shadow: 0 0 18px 4px rgba(245,158,11,0.7); }
+  @keyframes readyPulse { from { transform: scale(1); } to { transform: scale(1.03); } }
+  .conn-banner { padding: 7px 12px; border-radius: 10px; font-size: 0.82rem; font-weight: 800; text-align: center; background: #92400e; color: #fde68a; }
   input[type="text"] {
     width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border);
     background: var(--surface-2); color: var(--text); font-size: 1rem; margin: 8px 0 12px;
@@ -907,6 +1154,7 @@ public sealed class BingoWebServerService : IDisposable
 </head>
 <body>
 <div class="app">
+  <div id="connBanner" class="conn-banner hidden" role="status">📶 Reconnecting to the game…</div>
   <div class="card-panel top-row">
     <div>
       <div class="brand">🎱 PUB BINGO</div>
@@ -983,6 +1231,8 @@ public sealed class BingoWebServerService : IDisposable
   let lastRenderSig = '';
   let lastStateKey = '';
   let pollDelay = 2000;
+  let pollFailures = 0;
+  let wasWinner = false;
   let transientMsg = null; // { text, kind, until }
 
   const joinScreen = document.getElementById('joinScreen');
@@ -1006,6 +1256,28 @@ public sealed class BingoWebServerService : IDisposable
   }
 
   function hideStatus() { statusMsg.classList.add('hidden'); }
+
+  function setConnected(ok) {
+    pollFailures = ok ? 0 : pollFailures + 1;
+    document.getElementById('connBanner').classList.toggle('hidden', pollFailures < 2);
+  }
+
+  // Short buzz + beep the moment the card becomes a winner (best effort; browsers may block audio).
+  function celebrateWin() {
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]); } catch { }
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      [660, 880, 1320].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+        g.gain.value = 0.15;
+        o.start(ctx.currentTime + i * 0.13); o.stop(ctx.currentTime + i * 0.13 + 0.11);
+      });
+      setTimeout(() => ctx.close(), 800);
+    } catch { }
+  }
 
   // Short-lived message (claim result). Auto-clears so it never goes stale across games.
   function flashStatus(text, kind) {
@@ -1039,7 +1311,7 @@ public sealed class BingoWebServerService : IDisposable
     try {
       const res = await fetch('/api/join', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-PubBingo': '1' },
         body: JSON.stringify({ playerId, name })
       });
       if (!res.ok) {
@@ -1079,7 +1351,7 @@ public sealed class BingoWebServerService : IDisposable
     try {
       const res = await fetch('/api/claim', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-PubBingo': '1' },
         body: JSON.stringify({ playerId })
       });
       const data = await res.json();
@@ -1133,6 +1405,10 @@ public sealed class BingoWebServerService : IDisposable
     }
 
     if (!s.player) return;
+    const nowWinner = !!s.player.isWinner && !s.isGameOver;
+    if (nowWinner && !wasWinner) celebrateWin();
+    wasWinner = nowWinner;
+    claimBtn.classList.toggle('ready', nowWinner);
     const away = Number(s.player.squaresAway);
     document.getElementById('awayInfo').textContent =
       s.player.isWinner ? '🎉 BINGO!' :
@@ -1144,6 +1420,7 @@ public sealed class BingoWebServerService : IDisposable
       lastCardKey = cardKey;
       currentGameNumber = s.gameNumber;
       manualDaubs.clear();
+      wasWinner = false;
       localStorage.setItem('pb_card_key', cardKey);
       localStorage.setItem('pb_daubs', '[]');
     }
@@ -1197,8 +1474,9 @@ public sealed class BingoWebServerService : IDisposable
     try {
       // k = last state key we rendered; the server answers {unchanged:true} when nothing changed.
       const res = await fetch(`/api/state?playerId=${encodeURIComponent(playerId)}&k=${encodeURIComponent(lastStateKey)}`, { cache: 'no-store' });
-      if (!res.ok) { pollDelay = Math.min(pollDelay * 2, 10000); return; }
+      if (!res.ok) { pollDelay = Math.min(pollDelay * 2, 10000); setConnected(false); return; }
       pollDelay = 2000;
+      setConnected(true);
       const data = await res.json();
       if (data.unchanged) return;
       if (data.removed) {
@@ -1210,7 +1488,7 @@ public sealed class BingoWebServerService : IDisposable
         // Server restarted and no longer has this player in memory; rejoin automatically.
         await joinGame(playerName || 'Player');
       }
-    } catch { pollDelay = Math.min(pollDelay * 2, 10000); }
+    } catch { pollDelay = Math.min(pollDelay * 2, 10000); setConnected(false); }
   }
 
   let wakeLock = null;

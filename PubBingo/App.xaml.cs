@@ -42,7 +42,11 @@ public partial class App : System.Windows.Application
         }, Notify);
 
         var displayVm = new DisplayViewModel(_displayManager, db, settings, Notify);
-        _webServer = new BingoWebServerService(engine, () => hostVm.PrizeText, () => settings.VenueName);
+        _webServer = new BingoWebServerService(engine, () => hostVm.PrizeText, () => settings.VenueName)
+        {
+            Log = BingoServerLog.Append,
+            SessionStorePath = System.IO.Path.Combine(Globals.DataDir, "pubbingo_players.json")
+        };
         var mobilePlayersVm = new MobilePlayersViewModel(_webServer, Notify, (winnerName, winningNumbers) =>
         {
             hostVm.WinnerNameInput = winnerName;
@@ -63,7 +67,13 @@ public partial class App : System.Windows.Application
         }, () => engine.CalledCount == 0 || engine.IsGameOver || System.Windows.MessageBox.Show(
             "A game is in progress. Deal fresh cards and clear the board?", "Deal Fresh Cards",
             System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.Yes,
-        _ => _sound?.PlayNearWinAlert());
+        _ => _sound?.PlayNearWinAlert(),
+        text => audienceVm.NearWinText = text,
+        new WindowsBingoFirewallService(),
+        () => System.Windows.MessageBox.Show(
+            "This adds a Windows Firewall rule that lets phones on your network reach Pub Bingo (TCP ports 5075-5094, all network profiles).\n\nWindows will ask for administrator permission. Continue?",
+            "Allow Pub Bingo through Firewall",
+            System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.Yes);
         historyVm = new HistoryViewModel(db, Notify);
         var settingsVm = new SettingsViewModel(db, settings, updated => hostVm.ApplySettings(updated), Notify);
         var helpVm = new HelpViewModel();

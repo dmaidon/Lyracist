@@ -1,4 +1,5 @@
 // Created on Dec 20, 2026 @ 13:40:00 -> Tests for BingoCardService, mobile web server (join/remove/claim/limits) and MobilePlayersViewModel
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -183,6 +184,7 @@ public sealed class MobileServerTests : IDisposable
         l.Stop();
         _server.Start(free);
         _http.BaseAddress = new Uri($"http://127.0.0.1:{_server.Port}/");
+        _http.DefaultRequestHeaders.Add("X-PubBingo", "1");
     }
 
     public void Dispose()
@@ -476,6 +478,132 @@ public sealed class MobileServerTests : IDisposable
     }
 
     [Fact]
+    public async Task Post_WithoutMarkerHeader_IsForbidden()
+    {
+        using var plain = new HttpClient { BaseAddress = _http.BaseAddress };
+        var res = await plain.PostAsync("api/join", new StringContent("{\"name\":\"X\"}", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+        Assert.Equal(0, _server.PlayerCount);
+    }
+
+    [Fact]
+    public async Task Join_IsRateLimitedPerIp_AndLogged()
+    {
+        var log = new List<string>();
+        _server.Log = log.Add;
+        _server.JoinRateLimitPerMinute = 3;
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.OK, (await PostAsync("api/join", new { name = $"P{i}" })).Status);
+
+        var (status, json) = await PostAsync("api/join", new { name = "Fourth" });
+        Assert.Equal((HttpStatusCode)429, status);
+        Assert.Contains("Too many", json.GetProperty("message").GetString());
+        Assert.Equal(3, _server.PlayerCount);
+        Assert.Contains(log, l => l.Contains("rate limit"));
+
+        _server.JoinRateLimitPerMinute = 0; // unlimited again
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync("api/join", new { name = "Fifth" })).Status);
+    }
+
+    [Fact]
+    public async Task StrictWinWindow_RejectsLateClaims()
+    {
+        var (_, join) = await PostAsync("api/join", new { name = "Late" });
+        string id = join.GetProperty("player").GetProperty("playerId").GetString()!;
+        var card = CardOf(join);
+        foreach (int idx in new[] { 0, 1, 2, 3, 4 }) _engine.CallSpecificNumber(card[idx]);
+        _engine.CallSpecificNumber(Enumerable.Range(1, 75).First(n => !card.Contains(n))); // one more ball after the win
+
+        _server.StrictWinWindow = true;
+        var (_, late) = await PostAsync("api/claim", new { playerId = id });
+        Assert.False(late.GetProperty("ok").GetBoolean());
+        Assert.Contains("Too late", late.GetProperty("message").GetString());
+
+        _server.StrictWinWindow = false;
+        await Task.Delay(400);
+        var (_, ok) = await PostAsync("api/claim", new { playerId = id });
+        Assert.True(ok.GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public async Task StrictWinWindow_AcceptsClaimOnWinningBall()
+    {
+        _server.StrictWinWindow = true;
+        var (_, join) = await PostAsync("api/join", new { name = "OnTime" });
+        string id = join.GetProperty("player").GetProperty("playerId").GetString()!;
+        foreach (int idx in new[] { 0, 1, 2, 3, 4 }) _engine.CallSpecificNumber(CardOf(join)[idx]);
+        var (_, res) = await PostAsync("api/claim", new { playerId = id });
+        Assert.True(res.GetProperty("ok").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("Bitch", "Player")]
+    [InlineData("Fucker99", "Player")]
+    [InlineData("f u c k", "Player")]         // spaced-out letters are caught too
+    [InlineData("Dick Hancock", "Dick Hancock")]
+    [InlineData("Scunthorpe Sam", "Scunthorpe Sam")]
+    public void NameFilter_BlocksOffensiveWholeWords_ButNotInnocentNames(string input, string expected)
+    {
+        var p = _server.GetOrCreatePlayer(null, input)!;
+        Assert.Equal(expected, p.DisplayName);
+    }
+
+    [Fact]
+    public void NameFilter_CanBeDisabled()
+    {
+        _server.NameFilterEnabled = false;
+        Assert.Equal("Bitch", _server.GetOrCreatePlayer(null, "Bitch")!.DisplayName);
+    }
+
+    [Fact]
+    public async Task SelfTest_PassesWhileRunning_FailsWhenStopped()
+    {
+        var running = await _server.SelfTestAsync();
+        Assert.True(running.Ok, running.Message);
+        _server.Stop();
+        Assert.False((await _server.SelfTestAsync()).Ok);
+    }
+
+    [Fact]
+    public void Sessions_AreRestoredAfterRestart_WithSameCards()
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"pb_sessions_{Guid.NewGuid():N}.json");
+        try
+        {
+            _server.SessionStorePath = file;
+            var p = _server.GetOrCreatePlayer(null, "Keeper")!;
+            _server.SaveSessionsNow();
+
+            using var second = new BingoWebServerService(new BingoGameEngine(), () => "", () => "") { SessionStorePath = file };
+            Assert.Equal(1, second.LoadSessions());
+            var restored = second.GetPlayersSnapshot().Single();
+            Assert.Equal(p.PlayerId, restored.PlayerId);
+            Assert.Equal("Keeper", restored.DisplayName);
+            Assert.Equal(p.CardNumbers, restored.CardNumbers);
+            Assert.False(restored.IsOnline);                   // offline until the phone polls
+            Assert.Equal(0, second.LoadSessions());            // never overwrites a non-empty lobby
+        }
+        finally { try { File.Delete(file); } catch { } }
+    }
+
+    [Fact]
+    public void Sessions_CorruptOrStaleFile_IsIgnored()
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"pb_sessions_{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(file, "{ not json");
+            using var s1 = new BingoWebServerService(new BingoGameEngine(), () => "", () => "") { SessionStorePath = file };
+            Assert.Equal(0, s1.LoadSessions());
+
+            File.WriteAllText(file, "{\"savedUtc\":\"2000-01-01T00:00:00Z\",\"players\":[{\"id\":\"abc\",\"name\":\"Old\",\"card\":[1,2,3]}]}");
+            using var s2 = new BingoWebServerService(new BingoGameEngine(), () => "", () => "") { SessionStorePath = file };
+            Assert.Equal(0, s2.LoadSessions());
+        }
+        finally { try { File.Delete(file); } catch { } }
+    }
+
+    [Fact]
     public void LobbyCap_ReturnsNullAtMaxPlayers()    {
         for (int i = 0; i < BingoWebServerService.MaxPlayers; i++)
             Assert.NotNull(_server.GetOrCreatePlayer(null, $"P{i}"));
@@ -555,6 +683,66 @@ public class MobilePlayersViewModelTests
         vm.RefreshPlayers();
         Assert.False(row.IsOnline);
         Assert.Equal("#475569", row.DotColor);
+    }
+
+    private sealed class FakeFirewall : IBingoFirewallService
+    {
+        public FirewallRuleState State = FirewallRuleState.Missing;
+        public int AddCalls;
+        public Task<FirewallRuleState> GetStateAsync() => Task.FromResult(State);
+        public Task<(bool Ok, string Message)> AddRuleAsync() { AddCalls++; State = FirewallRuleState.Present; return Task.FromResult((true, "added")); }
+    }
+
+    [Fact]
+    public async Task Firewall_CheckAndAllow_RespectConfirmation()
+    {
+        using var server = new BingoWebServerService(new BingoGameEngine(), () => "", () => "");
+        var fw = new FakeFirewall();
+        bool confirm = false;
+        var vm = new MobilePlayersViewModel(server, _ => { }, firewall: fw, confirmAddFirewallRule: () => confirm);
+
+        await vm.CheckFirewallCommand.ExecuteAsync(null);
+        Assert.Contains("no rule", vm.FirewallStatus);
+
+        await vm.AllowFirewallCommand.ExecuteAsync(null);   // host declines the prompt
+        Assert.Equal(0, fw.AddCalls);
+
+        confirm = true;
+        await vm.AllowFirewallCommand.ExecuteAsync(null);
+        Assert.Equal(1, fw.AddCalls);
+        Assert.Contains("rule found", vm.FirewallStatus);
+    }
+
+    [Fact]
+    public void LeaderText_ShowsClosestPlayers_AndClearsOnWinner()
+    {
+        var engine = new BingoGameEngine();
+        using var server = new BingoWebServerService(engine, () => "", () => "");
+        var texts = new List<string>();
+        var vm = new MobilePlayersViewModel(server, _ => { }, onLeadersChanged: texts.Add);
+        var p = server.GetOrCreatePlayer(null, "Ann")!;
+        server.GetOrCreatePlayer(null, "Bob");
+
+        foreach (int i in new[] { 0, 1, 2 }) engine.CallSpecificNumber(p.CardNumbers[i]);
+        vm.RefreshPlayers();
+        Assert.Equal("2 away: Ann", texts.Last());
+
+        engine.CallSpecificNumber(p.CardNumbers[3]);
+        vm.RefreshPlayers();
+        Assert.Equal("🔥 1 AWAY: Ann", texts.Last());
+
+        engine.CallSpecificNumber(p.CardNumbers[4]);
+        vm.RefreshPlayers();
+        Assert.Equal(string.Empty, texts.Last());
+    }
+
+    [Fact]
+    public void StrictWinWindow_Toggle_FlowsToServer()
+    {
+        using var server = new BingoWebServerService(new BingoGameEngine(), () => "", () => "");
+        var vm = new MobilePlayersViewModel(server, _ => { });
+        vm.StrictWinWindow = true;
+        Assert.True(server.StrictWinWindow);
     }
 
     [Fact]

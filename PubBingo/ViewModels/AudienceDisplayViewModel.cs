@@ -43,6 +43,7 @@ public partial class AudienceDisplayViewModel : ObservableObject
     [ObservableProperty] private string _winnerName = string.Empty;
     [ObservableProperty] private string _winnerHeadline = string.Empty;
 
+    [ObservableProperty] private string _nearWinText = string.Empty;
     [ObservableProperty] private bool _isMobileServerRunning;
     [ObservableProperty] private string _mobileJoinUrl = string.Empty;
     [ObservableProperty] private BitmapImage? _mobileQrCodeImage;

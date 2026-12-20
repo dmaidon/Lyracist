@@ -40,6 +40,10 @@ public partial class MobilePlayersViewModel : ObservableObject
     private readonly Action? _onResetGameForFreshCards;
     private readonly Func<bool>? _confirmDealFreshCards;
     private readonly Action<string>? _onNearWin;
+    private readonly Action<string>? _onLeadersChanged;
+    private readonly IBingoFirewallService? _firewall;
+    private readonly Func<bool>? _confirmAddFirewallRule;
+    private string _lastLeaders = string.Empty;
     // Players already celebrated at "1 away" this card; cleared when their card moves away from 1.
     private readonly HashSet<string> _nearWinAlerted = new(StringComparer.OrdinalIgnoreCase);
 
@@ -51,6 +55,11 @@ public partial class MobilePlayersViewModel : ObservableObject
     [ObservableProperty] private int _playerCount;
     [ObservableProperty] private string _lastClaimBanner = "Waiting for players to scan the QR code and join...";
     [ObservableProperty] private string _playersNavLabel = "📱 Mobile Players";
+    [ObservableProperty] private string _firewallStatus = "Firewall: not checked";
+    [ObservableProperty] private string _connectionTestResult = string.Empty;
+    [ObservableProperty] private bool _strictWinWindow;
+
+    partial void OnStrictWinWindowChanged(bool value) => _server.StrictWinWindow = value;
 
     public MobilePlayersViewModel(
         BingoWebServerService server,
@@ -59,7 +68,10 @@ public partial class MobilePlayersViewModel : ObservableObject
         Action<bool, string, BitmapImage?>? onQrStateChanged = null,
         Action? onResetGameForFreshCards = null,
         Func<bool>? confirmDealFreshCards = null,
-        Action<string>? onNearWin = null)
+        Action<string>? onNearWin = null,
+        Action<string>? onLeadersChanged = null,
+        IBingoFirewallService? firewall = null,
+        Func<bool>? confirmAddFirewallRule = null)
     {
         _server = server;
         _notify = notify;
@@ -68,6 +80,9 @@ public partial class MobilePlayersViewModel : ObservableObject
         _onResetGameForFreshCards = onResetGameForFreshCards;
         _confirmDealFreshCards = confirmDealFreshCards;
         _onNearWin = onNearWin;
+        _onLeadersChanged = onLeadersChanged;
+        _firewall = firewall;
+        _confirmAddFirewallRule = confirmAddFirewallRule;
 
         _server.PlayersChanged += (_, _) => DispatchRefresh();
         _server.BingoClaimReceived += OnBingoClaimReceived;
@@ -118,6 +133,7 @@ public partial class MobilePlayersViewModel : ObservableObject
                 _server.Start();
                 IsServerRunning = true;
                 StartPresenceTimer();
+                _ = CheckFirewallAsync(announceIfMissing: true);
                 JoinUrl = _server.JoinUrl;
                 QrCodeImage = BingoWebServerService.GenerateQrCodeImage(JoinUrl);
                 _onQrStateChanged?.Invoke(true, JoinUrl, QrCodeImage);
@@ -225,6 +241,13 @@ public partial class MobilePlayersViewModel : ObservableObject
         foreach (var row in Players)
             CheckNearWin(row);
 
+        string leaders = BuildLeaderText();
+        if (leaders != _lastLeaders)
+        {
+            _lastLeaders = leaders;
+            _onLeadersChanged?.Invoke(leaders);
+        }
+
         PlayerCount = Players.Count;
         PlayersNavLabel = PlayerCount > 0 ? $"📱 Players ({PlayerCount})" : "📱 Mobile Players";
     }
@@ -246,6 +269,58 @@ public partial class MobilePlayersViewModel : ObservableObject
         LastClaimBanner = $"🔥 {row.DisplayName} is just 1 square away from BINGO!";
         _notify($"🔥 {row.DisplayName} is 1 square away!");
         _onNearWin?.Invoke(row.DisplayName);
+    }
+
+    // Audience-screen teaser: who is closest to winning (nobody is shown once someone has BINGO).
+    private string BuildLeaderText()
+    {
+        if (Players.Any(p => p.IsVerifiedWinner)) return string.Empty;
+        foreach (int away in new[] { 1, 2 })
+        {
+            var names = Players.Where(p => p.SquaresAway == away).Select(p => p.DisplayName).ToList();
+            if (names.Count == 0) continue;
+            string list = string.Join(", ", names.Take(3)) + (names.Count > 3 ? $" +{names.Count - 3}" : string.Empty);
+            return away == 1 ? $"🔥 1 AWAY: {list}" : $"2 away: {list}";
+        }
+        return string.Empty;
+    }
+
+    [RelayCommand]
+    public async Task CheckFirewallAsync() => await CheckFirewallAsync(false);
+
+    private async Task CheckFirewallAsync(bool announceIfMissing)
+    {
+        if (_firewall == null) return;
+        var state = await _firewall.GetStateAsync();
+        FirewallStatus = state switch
+        {
+            FirewallRuleState.Present => "Firewall: ✅ rule found — phones can connect",
+            FirewallRuleState.Missing => "Firewall: ⚠️ no rule — phones may not connect",
+            _ => "Firewall: could not check"
+        };
+        if (announceIfMissing && state == FirewallRuleState.Missing)
+        {
+            LastClaimBanner = "⚠️ Windows Firewall has no Pub Bingo rule, so phones may not be able to connect. Click \"Allow through Firewall\".";
+            _notify("⚠️ Phones may be blocked by Windows Firewall — use \"Allow through Firewall\".");
+        }
+    }
+
+    [RelayCommand]
+    public async Task AllowFirewallAsync()
+    {
+        if (_firewall == null) return;
+        if (_confirmAddFirewallRule != null && !_confirmAddFirewallRule()) return;
+        var (ok, message) = await _firewall.AddRuleAsync();
+        _notify(message);
+        if (ok) await CheckFirewallAsync(false);
+        else FirewallStatus = $"Firewall: {message}";
+    }
+
+    [RelayCommand]
+    public async Task TestConnectionAsync()
+    {
+        var (ok, message) = await _server.SelfTestAsync();
+        ConnectionTestResult = (ok ? "✅ " : "❌ ") + message;
     }
 
     private System.Windows.Threading.DispatcherTimer? _presenceTimer;
