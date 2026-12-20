@@ -1,9 +1,20 @@
-<!-- Edited on Dec 15, 2026 @ 07:53:00 -> Document DealGameEngine, SpectrumAnalyzer, KSRotation.Maui, and Roslynator/SonarLint message cleanup -->
-Last Edit: Dec 15, 2026 - **Suite-Wide Compiler, Analyzer, Roslynator & SonarLint Cleanliness (`Lyracist`, `Lyracist.Trivia.Core`, `Lyracist.Trivia`, `Lyracist.Data`, `KSRotation`, `KSRotation.Maui`, `KnockoutTrivia`, `DealOrNoDeal`, `PubBingo`, `TriviaDbCreator`, `Shared`, `.editorconfig`)**: **Resolved `CS8799` Partial Method Modifier Errors, All Roslynator/SonarLint/MAUI Warnings, and All `.NET`/`xUnit`/`ASP.NET`/`CsWinRT`/SonarLint/Roslynator Messages Across the Solution**.
+<!-- Edited on Dec 20, 2026 @ 11:48:00 -> Document Pub Bingo mobile phone/tablet QR play, unique cards, auto-daub, wake lock, and verification -->
+Last Edit: Dec 20, 2026 - **Pub Bingo — Mobile Phone & Tablet Play with QR Code Connect (`PubBingo/Services/BingoCardService.cs`, `BingoWebServerService.cs`, `MobilePlayersViewModel.cs`, `MobilePlayersView.xaml`, `AudienceDisplayViewModel.cs`, `AudienceWindow.xaml`, `App.xaml.cs`)**: Added LAN mobile play via `TcpListener` + `QRCoder`, unique per-player 5×5 Bingo cards, Dark/Light/System theme selector, auto-daub & Screen Wake Lock, scannable QR code on both Host and Audience screens, automatic fresh-card board resets, seamless rejoin on server restart, selectable/copyable error banners, and automatic host Quick Card Verifier population on verified claims.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-20
+
+### Added
+
+- **Pub Bingo — Mobile Phone & Tablet Play (`PubBingo`)**:
+  - Added **`BingoCardService.cs`** for cryptographic unique 5×5 B-I-N-G-O card generation and pattern win verification (Standard any-line, Double Bingo, fixed-mask, and custom patterns).
+  - Added **`BingoWebServerService.cs`** using `TcpListener(IPAddress.Any, port)` (no Windows URLACL / Admin required) and `QRCoder` `1.9.0` to serve a responsive mobile HTML5/JS Bingo card with **System / Dark / Light** themes, auto-daub (with iOS Safari cache-busting and immediate toggle updates), **Screen Wake Lock API** support while games are active, automatic rejoin after server restarts, and a **BINGO!** claim button.
+  - Added **`MobilePlayersViewModel.cs`** / **`MobilePlayersView.xaml`** tab with QR code display, join URL copy button, live player list, selectable/copyable status/error banner, **Deal Fresh Cards to All** (clears host & audience game boards and resets mobile daubs for the next round), and **Clear All Players**.
+  - Added the **`SCAN TO PLAY`** QR code and join URL to **`AudienceWindow.xaml`** so guests can scan directly from venue TVs.
+  - Verified mobile Bingo claims now automatically populate both the **Winner Name** and **Quick Card Verifier** on the host screen before holding the game.
 
 ## [Unreleased] - 2026-12-15
 

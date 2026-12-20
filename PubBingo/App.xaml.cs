@@ -1,4 +1,4 @@
-// Edited on Dec 9, 2026 @ 12:40:00 -> Use TextBoxSelectionHelper.EnableGlobalSelectAllOnFocus on startup
+// Edited on Dec 20, 2026 @ 11:44:00 -> Populate host Quick Card Verifier with mobile winner's verified numbers
 using System.Windows;
 using Lyracist.Shared;
 using PubBingo.Services;
@@ -10,6 +10,7 @@ public partial class App : System.Windows.Application
 {
     private BingoSoundService? _sound;
     private BingoDisplayManager? _displayManager;
+    private BingoWebServerService? _webServer;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -41,12 +42,31 @@ public partial class App : System.Windows.Application
         }, Notify);
 
         var displayVm = new DisplayViewModel(_displayManager, db, settings, Notify);
+        _webServer = new BingoWebServerService(engine, () => hostVm.PrizeText, () => settings.VenueName);
+        var mobilePlayersVm = new MobilePlayersViewModel(_webServer, Notify, (winnerName, winningNumbers) =>
+        {
+            hostVm.WinnerNameInput = winnerName;
+            hostVm.VerifyNumbersInput = string.Join(", ", winningNumbers);
+            if (!engine.IsGameOver && !engine.IsBingoClaimed && engine.CalledCount > 0)
+            {
+                hostVm.HoldBingoClaim();
+            }
+        }, (running, url, qr) => audienceVm.SetMobileQrInfo(running, url, qr), () =>
+        {
+            hostVm.StopAutoCall();
+            bool advanceNumber = engine.CalledCount > 0 || engine.IsGameOver;
+            engine.StartNewGame(hostVm.SelectedPattern, incrementGameNumber: advanceNumber);
+            hostVm.WinnerNameInput = string.Empty;
+            hostVm.VerifyNumbersInput = string.Empty;
+            audienceVm.SyncFromEngine(engine, settings);
+            hostVm.StartNewGame();
+        });
         historyVm = new HistoryViewModel(db, Notify);
         var settingsVm = new SettingsViewModel(db, settings, updated => hostVm.ApplySettings(updated), Notify);
         var helpVm = new HelpViewModel();
         var aboutVm = new AboutViewModel();
 
-        mainVm = new MainViewModel(_displayManager, settings, hostVm, patternVm, displayVm, historyVm, settingsVm, helpVm, aboutVm);
+        mainVm = new MainViewModel(_displayManager, settings, hostVm, patternVm, mobilePlayersVm, displayVm, historyVm, settingsVm, helpVm, aboutVm);
 
         var mainWindow = new Views.MainWindow { DataContext = mainVm };
         MainWindow = mainWindow;
@@ -60,6 +80,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _webServer?.Dispose();
         _displayManager?.Dispose();
         _sound?.Dispose();
         base.OnExit(e);

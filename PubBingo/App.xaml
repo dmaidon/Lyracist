@@ -1,4 +1,4 @@
-<!-- Edited on Dec 9, 2026 @ 12:27:00 -> Configure WPF-UI Dark Theme, DarkVenueButtons, and ViewModel DataTemplates -->
+<!-- Edited on Dec 20, 2026 @ 11:07:00 -> Add MobilePlayersViewModel DataTemplate -->
 <Application x:Class="PubBingo.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -18,6 +18,9 @@
 
             <DataTemplate DataType="{x:Type vm:GameHostViewModel}">
                 <views:GameHostView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:MobilePlayersViewModel}">
+                <views:MobilePlayersView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:PatternLibraryViewModel}">
                 <views:PatternLibraryView />

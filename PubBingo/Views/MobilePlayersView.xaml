@@ -1,0 +1,127 @@
+<!-- Edited on Dec 20, 2026 @ 11:19:00 -> Make status/error banner text selectable & copyable -->
+<UserControl x:Class="PubBingo.Views.MobilePlayersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Background="#0A0E17" Foreground="White">
+    <Grid Margin="20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="360" />
+            <ColumnDefinition Width="18" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left: QR Code & Server Controls -->
+        <Border Grid.Column="0" Background="#111827" BorderBrush="#1F2937" BorderThickness="1" CornerRadius="14" Padding="18">
+            <StackPanel>
+                <TextBlock Text="PHONE &amp; TABLET CONNECT" FontSize="11" FontWeight="Black" Foreground="#F59E0B" Margin="0,0,0,4" />
+                <TextBlock Text="Scan to Get a Unique Bingo Card" FontSize="17" FontWeight="Bold" Foreground="White" Margin="0,0,0,12" />
+
+                <Border Background="White" CornerRadius="12" Padding="12" Width="248" Height="248" HorizontalAlignment="Center" Margin="0,0,0,12">
+                    <Grid>
+                        <Image Source="{Binding QrCodeImage}" Stretch="Uniform" />
+                        <TextBlock Text="Click 'Start Server'&#x0a;to generate QR code"
+                                   TextAlignment="Center" Foreground="#475569" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsServerRunning}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </Border>
+
+                <Border Background="#0F172A" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,12">
+                    <TextBlock Text="{Binding JoinUrl}" FontFamily="Consolas" FontSize="13" Foreground="#34D399"
+                               TextAlignment="Center" TextWrapping="Wrap" />
+                </Border>
+
+                <ui:Button Command="{Binding ToggleServerCommand}" HorizontalAlignment="Stretch" Height="40" Margin="0,0,0,8">
+                    <ui:Button.Style>
+                        <Style TargetType="ui:Button" BasedOn="{StaticResource ColoredDjStripButtonStyle}">
+                            <Setter Property="Content" Value="▶ Start Mobile Server" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsServerRunning}" Value="True">
+                                    <Setter Property="Background" Value="#7F1D1D" />
+                                    <Setter Property="BorderBrush" Value="#DC2626" />
+                                    <Setter Property="Content" Value="🛑 Stop Mobile Server" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:Button.Style>
+                </ui:Button>
+
+                <ui:Button Content="📋 Copy Join URL" Command="{Binding CopyJoinUrlCommand}" HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,8" />
+                <ui:Button Content="🔀 Deal Fresh Cards to All" Command="{Binding DealFreshCardsCommand}" HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,8" />
+                <ui:Button Content="🗑 Clear All Players" Command="{Binding ClearPlayersCommand}" HorizontalAlignment="Stretch" Height="34" />
+
+                <TextBlock Text="Players on the same Wi-Fi scan this QR code to open their personal 5×5 card. Each player can choose Dark, Light, or System theme right on their device."
+                           FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,12,0,0" />
+            </StackPanel>
+        </Border>
+
+        <!-- Right: Connected Players & Live Verification -->
+        <Border Grid.Column="2" Background="#111827" BorderBrush="#1F2937" BorderThickness="1" CornerRadius="14" Padding="18">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                    <TextBlock Text="CONNECTED PLAYERS" FontSize="11" FontWeight="Black" Foreground="#34D399" VerticalAlignment="Center" />
+                    <Border DockPanel.Dock="Right" Background="#1E293B" CornerRadius="10" Padding="10,3">
+                        <TextBlock Text="{Binding PlayerCount, StringFormat={}{0} joined}" FontSize="12" FontWeight="Bold" Foreground="#FDE047" />
+                    </Border>
+                </DockPanel>
+
+                <Border Grid.Row="1" Background="#0F172A" BorderBrush="#334155" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,12">
+                    <TextBox Text="{Binding LastClaimBanner, Mode=OneWay}"
+                             IsReadOnly="True"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
+                             FontSize="13"
+                             FontWeight="SemiBold"
+                             Foreground="#E2E8F0"
+                             TextWrapping="Wrap"
+                             CaretBrush="#E2E8F0" />
+                </Border>
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Players}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding DisplayName}" FontSize="14.5" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding MatchedCount, StringFormat={}{0} matched}" FontSize="12.5" Foreground="#94A3B8" VerticalAlignment="Center" Margin="12,0" />
+                                        <Border Grid.Column="2" CornerRadius="6" Padding="8,3" Margin="0,0,10,0" Background="{Binding BadgeColor}">
+                                            <TextBlock Text="{Binding StatusNote}" FontSize="11.5" FontWeight="Black" Foreground="#0A0E17" />
+                                        </Border>
+                                        <ui:Button Grid.Column="3" Content="✕" Padding="8,2" Height="28"
+                                                   Command="{Binding DataContext.RemovePlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                   CommandParameter="{Binding}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

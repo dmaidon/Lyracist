@@ -1,4 +1,4 @@
-<!-- Edited on Dec 10, 2026 @ 10:35:00 -> Update Microsoft.Data.Sqlite to 11.0.1 -->
+<!-- Edited on Dec 20, 2026 @ 11:02:00 -> Add QRCoder 1.9.0 for mobile player QR code generation -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -17,8 +17,8 @@
     <Product>Pub Bingo — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.0</Version>
-    <AssemblyVersion>26.12.15.8</AssemblyVersion>
-    <FileVersion>26.12.15.8</FileVersion>
+    <AssemblyVersion>26.12.20.19</AssemblyVersion>
+    <FileVersion>26.12.20.19</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <BaseOutputPath>C:\VB26\Release\PubBingo</BaseOutputPath>
   </PropertyGroup>
@@ -32,6 +32,7 @@
     <PackageReference Include="WPF-UI" Version="4.3.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,4 +1,4 @@
-// Created on Dec 9, 2026 @ 12:25:00 -> Main navigation shell, History, Settings, Help, and About ViewModels for Pub Bingo
+// Edited on Dec 20, 2026 @ 11:07:00 -> Add MobilePlayersVM navigation to MainViewModel
 using System.Collections.ObjectModel;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -181,6 +181,7 @@ public partial class MainViewModel : ObservableObject
 
     public GameHostViewModel GameHostVM { get; }
     public PatternLibraryViewModel PatternLibraryVM { get; }
+    public MobilePlayersViewModel MobilePlayersVM { get; }
     public DisplayViewModel DisplayVM { get; }
     public HistoryViewModel HistoryVM { get; }
     public SettingsViewModel SettingsVM { get; }
@@ -197,6 +198,7 @@ public partial class MainViewModel : ObservableObject
         BingoSettings settings,
         GameHostViewModel gameHostVM,
         PatternLibraryViewModel patternLibraryVM,
+        MobilePlayersViewModel mobilePlayersVM,
         DisplayViewModel displayVM,
         HistoryViewModel historyVM,
         SettingsViewModel settingsVM,
@@ -207,6 +209,7 @@ public partial class MainViewModel : ObservableObject
         _settings = settings;
         GameHostVM = gameHostVM;
         PatternLibraryVM = patternLibraryVM;
+        MobilePlayersVM = mobilePlayersVM;
         DisplayVM = displayVM;
         HistoryVM = historyVM;
         SettingsVM = settingsVM;
@@ -232,6 +235,14 @@ public partial class MainViewModel : ObservableObject
         PatternLibraryVM.Refresh();
         CurrentView = PatternLibraryVM;
         ActiveTabTitle = "Bingo Game Patterns & 5×5 Custom Designer";
+    }
+
+    [RelayCommand]
+    public void NavigateToMobilePlayers()
+    {
+        MobilePlayersVM.RefreshPlayers();
+        CurrentView = MobilePlayersVM;
+        ActiveTabTitle = "Mobile Players & QR Code Connect";
     }
 
     [RelayCommand]

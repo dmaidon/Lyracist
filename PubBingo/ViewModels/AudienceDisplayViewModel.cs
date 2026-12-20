@@ -1,5 +1,6 @@
-// Created on Dec 9, 2026 @ 12:21:00 -> Audience 16:9 display ViewModel for 1-75 Master Board, current ball spotlight, and 5x5 pattern guide
+// Edited on Dec 20, 2026 @ 11:09:00 -> Add mobile player QR code & join URL properties for Audience Display
 using System.Collections.ObjectModel;
+using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PubBingo.Models;
 using PubBingo.Services;
@@ -41,6 +42,17 @@ public partial class AudienceDisplayViewModel : ObservableObject
     [ObservableProperty] private bool _isGameOver;
     [ObservableProperty] private string _winnerName = string.Empty;
     [ObservableProperty] private string _winnerHeadline = string.Empty;
+
+    [ObservableProperty] private bool _isMobileServerRunning;
+    [ObservableProperty] private string _mobileJoinUrl = string.Empty;
+    [ObservableProperty] private BitmapImage? _mobileQrCodeImage;
+
+    public void SetMobileQrInfo(bool isRunning, string joinUrl, BitmapImage? qrCodeImage)
+    {
+        IsMobileServerRunning = isRunning;
+        MobileJoinUrl = joinUrl;
+        MobileQrCodeImage = qrCodeImage;
+    }
 
     public AudienceDisplayViewModel()
     {

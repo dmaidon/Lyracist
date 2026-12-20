@@ -1,4 +1,4 @@
-<!-- Created on Dec 9, 2026 @ 12:32:00 -> 16:9 Venue TV Audience Display with 1-75 Master Flashboard, Giant Ball & 5x5 Pattern Guide -->
+<!-- Edited on Dec 20, 2026 @ 11:09:00 -> Display scannable Mobile Player QR Code on Audience Screen -->
 <Window x:Class="PubBingo.Views.AudienceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -248,9 +248,24 @@
             </Border>
         </Grid>
 
-        <!-- BOTTOM PREVIOUS CALLS STRIP -->
+        <!-- BOTTOM PREVIOUS CALLS STRIP + PLAYER QR CODE -->
         <Border Grid.Row="2" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="2" CornerRadius="14" Padding="20,10" Margin="0,18,0,0">
             <DockPanel>
+                <!-- Right: Scannable QR Code for Phone/Tablet Players -->
+                <Border DockPanel.Dock="Right" Background="#090D16" BorderBrush="#10B981" BorderThickness="2"
+                        CornerRadius="12" Padding="10,6" Margin="16,0,0,0"
+                        Visibility="{Binding IsMobileServerRunning, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                            <TextBlock Text="SCAN TO PLAY" FontSize="13" FontWeight="Black" Foreground="#34D399" HorizontalAlignment="Right" />
+                            <TextBlock Text="{Binding MobileJoinUrl}" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="#FDE047" HorizontalAlignment="Right" />
+                        </StackPanel>
+                        <Border Background="White" CornerRadius="6" Padding="4" Width="68" Height="68">
+                            <Image Source="{Binding MobileQrCodeImage}" Stretch="Uniform" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+
                 <TextBlock DockPanel.Dock="Left" Text="PREVIOUS CALLS:" FontSize="15" FontWeight="Black"
                            Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,16,0" />
                 <ItemsControl ItemsSource="{Binding RecentCalls}">
