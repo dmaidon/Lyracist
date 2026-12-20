@@ -20,6 +20,10 @@ public sealed class BingoGameEngine
     public string WinnerName { get; private set; } = string.Empty;
 
     private volatile int[] _calledSnapshot = [];
+    private int _version;
+
+    /// <summary>Increments on every state change; lets pollers cheaply detect "nothing changed".</summary>
+    public int Version => Volatile.Read(ref _version);
 
     /// <summary>Raised after any change to called numbers, claim state, winner, or pattern. May fire on the UI thread.</summary>
     public event EventHandler? StateChanged;
@@ -200,6 +204,7 @@ public sealed class BingoGameEngine
     private void Publish()
     {
         _calledSnapshot = [.. _calledNumbers];
+        Interlocked.Increment(ref _version); // after snapshot, so a reader seeing the new version sees the new snapshot
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 

@@ -360,6 +360,65 @@ public sealed class MobileServerTests : IDisposable
     }
 
     [Fact]
+    public async Task State_WithMatchingKey_ReturnsUnchanged_ThenFullAfterBall()
+    {
+        var (_, join) = await PostAsync("api/join", new { name = "Poll" });
+        string id = join.GetProperty("player").GetProperty("playerId").GetString()!;
+        string key = join.GetProperty("stateKey").GetString()!;
+
+        async Task<JsonElement> StateWith(string k) =>
+            JsonDocument.Parse(await _http.GetStringAsync($"api/state?playerId={id}&k={Uri.EscapeDataString(k)}")).RootElement.Clone();
+
+        var same = await StateWith(key);
+        Assert.True(same.GetProperty("unchanged").GetBoolean());
+        Assert.False(same.TryGetProperty("player", out _)); // tiny payload
+
+        _engine.CallSpecificNumber(42);
+        var changed = await StateWith(key);
+        Assert.False(changed.TryGetProperty("unchanged", out _));
+        Assert.Equal(1, changed.GetProperty("calledCount").GetInt32());
+        Assert.NotEqual(key, changed.GetProperty("stateKey").GetString());
+    }
+
+    [Fact]
+    public async Task Evaluation_IsCached_UntilStateChanges_AndStaysCorrect()
+    {
+        var p = _server.GetOrCreatePlayer(null, "Cache")!;
+        _server.RefreshPlayerEvaluations();
+        var first = p.CachedEval;
+        _server.RefreshPlayerEvaluations();
+        Assert.Same(first, p.CachedEval);               // no recompute
+
+        _engine.CallSpecificNumber(p.CardNumbers[0]);
+        _server.RefreshPlayerEvaluations();
+        Assert.NotSame(first, p.CachedEval);            // recomputed after a ball
+        Assert.Equal(2, p.MatchedCount);                // free space + the called number
+
+        _engine.FreeSpaceWild = false;                  // setting changes without a Publish
+        _server.RefreshPlayerEvaluations();
+        Assert.Equal(1, p.MatchedCount);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task ManyStalledConnections_DoNotStarveRealRequests()
+    {
+        var stalled = new List<TcpClient>();
+        try
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                var c = new TcpClient();
+                await c.ConnectAsync(IPAddress.Loopback, _server.Port);
+                stalled.Add(c);
+            }
+            var (status, _) = await PostAsync("api/join", new { name = "Real" });
+            Assert.Equal(HttpStatusCode.OK, status);
+        }
+        finally { foreach (var c in stalled) c.Dispose(); }
+    }
+
+    [Fact]
     public void LobbyCap_ReturnsNullAtMaxPlayers()
     {
         for (int i = 0; i < BingoWebServerService.MaxPlayers; i++)

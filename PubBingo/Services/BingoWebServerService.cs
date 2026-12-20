@@ -16,7 +16,16 @@ public sealed class BingoPlayerSession
 {
     public string PlayerId { get; init; } = Guid.NewGuid().ToString("N")[..12];
     public string DisplayName { get; set; } = "Player";
-    public int[] CardNumbers { get; set; } = [];
+    private int[] _cardNumbers = [];
+    private int _cardRev;
+    public int[] CardNumbers { get => _cardNumbers; set { _cardNumbers = value; Interlocked.Increment(ref _cardRev); } }
+    public int CardRev => Volatile.Read(ref _cardRev);
+
+    // Cached evaluation, valid while engine version / card / free-space setting are unchanged.
+    public BingoCardCheckResult? CachedEval { get; internal set; }
+    internal int EvalEngineVersion = -1;
+    internal int EvalCardRev = -1;
+    internal bool EvalFreeWild;
     public DateTime JoinedUtc { get; init; } = DateTime.UtcNow;
     public DateTime LastSeenUtc { get; set; } = DateTime.UtcNow;
     public DateTime LastClaimUtc { get; set; } = DateTime.MinValue;
@@ -37,7 +46,10 @@ public sealed class BingoWebServerService : IDisposable
     public const int MaxPlayers = 200;
     private const int MaxHeaderBytes = 16384;
     private const int MaxBodyBytes = 65536;
+    private const int MaxConcurrentConnections = 128;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+    private static readonly byte[] MobileHtmlBytes = Encoding.UTF8.GetBytes(MobileHtmlPage);
+    private readonly SemaphoreSlim _connectionGate = new(MaxConcurrentConnections);
 
     private readonly BingoGameEngine _engine;
     private readonly Func<string> _getPrizeText;
@@ -174,20 +186,36 @@ public sealed class BingoWebServerService : IDisposable
 
     public void RefreshPlayerEvaluations()
     {
-        var called = _engine.CalledSnapshot;
         foreach (var player in _players.Values)
-        {
-            var eval = BingoCardService.EvaluateCard(
-                player.CardNumbers,
-                called,
-                _engine.CurrentPattern,
-                _engine.FreeSpaceWild);
+            EvaluatePlayer(player);
+    }
 
-            player.IsVerifiedWinner = eval.IsWinner;
-            player.WinningLineIndices = eval.WinningLineIndices;
-            player.MatchedCount = eval.MatchedIndices.Length;
-            player.StatusNote = eval.IsWinner ? "BINGO!" : "Playing";
-        }
+    /// <summary>Evaluates a player's card, reusing the cached result when nothing relevant has changed.</summary>
+    private BingoCardCheckResult EvaluatePlayer(BingoPlayerSession player)
+    {
+        int version = _engine.Version;
+        int cardRev = player.CardRev;
+        bool freeWild = _engine.FreeSpaceWild;
+
+        var cached = player.CachedEval;
+        if (cached != null && player.EvalEngineVersion == version && player.EvalCardRev == cardRev && player.EvalFreeWild == freeWild)
+            return cached;
+
+        var eval = BingoCardService.EvaluateCard(player.CardNumbers, _engine.CalledSnapshot, _engine.CurrentPattern, freeWild);
+        ApplyEval(player, eval, version, cardRev, freeWild);
+        player.StatusNote = eval.IsWinner ? "BINGO!" : "Playing";
+        return eval;
+    }
+
+    private static void ApplyEval(BingoPlayerSession player, BingoCardCheckResult eval, int version, int cardRev, bool freeWild)
+    {
+        player.IsVerifiedWinner = eval.IsWinner;
+        player.WinningLineIndices = eval.WinningLineIndices;
+        player.MatchedCount = eval.MatchedIndices.Length;
+        player.CachedEval = eval;
+        player.EvalEngineVersion = version;
+        player.EvalCardRev = cardRev;
+        player.EvalFreeWild = freeWild;
     }
 
     public void ClearAllPlayers()
@@ -243,6 +271,13 @@ public sealed class BingoWebServerService : IDisposable
                 break;
             }
 
+            // Cap concurrent connections so stalled/abusive sockets can't exhaust the thread pool.
+            if (!_connectionGate.Wait(0))
+            {
+                client.Dispose();
+                continue;
+            }
+
             _ = Task.Run(() => HandleClientAsync(client, ct));
         }
     }
@@ -250,6 +285,18 @@ public sealed class BingoWebServerService : IDisposable
     private sealed record HttpRequestInfo(string Method, string Path, string Query, string Body);
 
     private async Task HandleClientAsync(TcpClient client, CancellationToken serverCt)
+    {
+        try
+        {
+            await HandleClientCoreAsync(client, serverCt).ConfigureAwait(false);
+        }
+        finally
+        {
+            try { _connectionGate.Release(); } catch (ObjectDisposedException) { }
+        }
+    }
+
+    private async Task HandleClientCoreAsync(TcpClient client, CancellationToken serverCt)
     {
         using (client)
         {
@@ -388,7 +435,7 @@ public sealed class BingoWebServerService : IDisposable
 
         if (method == "GET" && (path == "/" || path == "/index.html"))
         {
-            await WriteResponseAsync(stream, 200, "OK", "text/html; charset=utf-8", MobileHtmlPage, ct).ConfigureAwait(false);
+            await WriteBytesAsync(stream, 200, "OK", "text/html; charset=utf-8", MobileHtmlBytes, ct).ConfigureAwait(false);
             return;
         }
 
@@ -402,7 +449,7 @@ public sealed class BingoWebServerService : IDisposable
                     new { ok = false, message = $"This game is full ({MaxPlayers} players). Please ask the host for help." }, ct).ConfigureAwait(false);
                 return;
             }
-            await WriteJsonAsync(stream, 200, "OK", BuildStatePayload(player, false), ct).ConfigureAwait(false);
+            await WriteJsonAsync(stream, 200, "OK", BuildStatePayload(player, false, ComputeStateKey(player, false)), ct).ConfigureAwait(false);
             return;
         }
 
@@ -424,7 +471,15 @@ public sealed class BingoWebServerService : IDisposable
                 }
             }
 
-            await WriteJsonAsync(stream, 200, "OK", BuildStatePayload(player, removed), ct).ConfigureAwait(false);
+            // Cheap "nothing changed" answer: skips evaluation and serialisation of the full payload.
+            string key = ComputeStateKey(player, removed);
+            if (string.Equals(GetQueryParam(req.Query, "k"), key, StringComparison.Ordinal))
+            {
+                await WriteJsonAsync(stream, 200, "OK", new { unchanged = true }, ct).ConfigureAwait(false);
+                return;
+            }
+
+            await WriteJsonAsync(stream, 200, "OK", BuildStatePayload(player, removed, key), ct).ConfigureAwait(false);
             return;
         }
 
@@ -461,15 +516,12 @@ public sealed class BingoWebServerService : IDisposable
 
         player.LastClaimUtc = now;
 
-        var eval = BingoCardService.EvaluateCard(
-            player.CardNumbers,
-            _engine.CalledSnapshot,
-            _engine.CurrentPattern,
-            _engine.FreeSpaceWild);
-
-        player.IsVerifiedWinner = eval.IsWinner;
-        player.WinningLineIndices = eval.WinningLineIndices;
-        player.MatchedCount = eval.MatchedIndices.Length;
+        // Claims are authoritative: always evaluate fresh (never trust the cache).
+        int version = _engine.Version;
+        int cardRev = player.CardRev;
+        bool freeWild = _engine.FreeSpaceWild;
+        var eval = BingoCardService.EvaluateCard(player.CardNumbers, _engine.CalledSnapshot, _engine.CurrentPattern, freeWild);
+        ApplyEval(player, eval, version, cardRev, freeWild);
         player.StatusNote = eval.IsWinner ? "BINGO VERIFIED!" : "Claim checked";
 
         BingoClaimReceived?.Invoke(this, new BingoClaimEventArgs { Player = player, Result = eval });
@@ -575,24 +627,15 @@ public sealed class BingoWebServerService : IDisposable
         return result;
     }
 
-    private object BuildStatePayload(BingoPlayerSession? player, bool removed)
+    // Anything that can change what a phone shows. Phones echo it back as ?k= to skip unchanged payloads.
+    private string ComputeStateKey(BingoPlayerSession? player, bool removed) =>
+        $"{_engine.Version}.{player?.CardRev ?? -1}.{(removed ? 1 : 0)}.{(_engine.FreeSpaceWild ? 1 : 0)}|{player?.DisplayName}|{_getPrizeText()}|{_getVenueName()}";
+
+    private object BuildStatePayload(BingoPlayerSession? player, bool removed, string stateKey)
     {
         var called = _engine.CalledSnapshot;
         int? current = called.Count > 0 ? called[^1] : null;
-        BingoCardCheckResult? eval = null;
-
-        if (player != null)
-        {
-            eval = BingoCardService.EvaluateCard(
-                player.CardNumbers,
-                called,
-                _engine.CurrentPattern,
-                _engine.FreeSpaceWild);
-
-            player.IsVerifiedWinner = eval.IsWinner;
-            player.WinningLineIndices = eval.WinningLineIndices;
-            player.MatchedCount = eval.MatchedIndices.Length;
-        }
+        BingoCardCheckResult? eval = player != null ? EvaluatePlayer(player) : null;
 
         return new
         {
@@ -619,6 +662,7 @@ public sealed class BingoWebServerService : IDisposable
             isGameOver = _engine.IsGameOver,
             winnerName = _engine.WinnerName,
             removed,
+            stateKey,
             player = player == null ? null : new
             {
                 playerId = player.PlayerId,
@@ -638,9 +682,11 @@ public sealed class BingoWebServerService : IDisposable
         await WriteResponseAsync(stream, statusCode, reason, "application/json; charset=utf-8", json, ct).ConfigureAwait(false);
     }
 
-    private static async Task WriteResponseAsync(NetworkStream stream, int statusCode, string reason, string contentType, string body, CancellationToken ct)
+    private static Task WriteResponseAsync(NetworkStream stream, int statusCode, string reason, string contentType, string body, CancellationToken ct) =>
+        WriteBytesAsync(stream, statusCode, reason, contentType, Encoding.UTF8.GetBytes(body), ct);
+
+    private static async Task WriteBytesAsync(NetworkStream stream, int statusCode, string reason, string contentType, byte[] bodyBytes, CancellationToken ct)
     {
-        byte[] bodyBytes = Encoding.UTF8.GetBytes(body);
         string header =
             $"HTTP/1.1 {statusCode} {reason}\r\n" +
             $"Content-Type: {contentType}\r\n" +
@@ -706,6 +752,7 @@ public sealed class BingoWebServerService : IDisposable
     {
         _engine.StateChanged -= OnEngineStateChanged;
         Stop();
+        _connectionGate.Dispose();
     }
 
     private sealed class JoinRequest
@@ -923,6 +970,8 @@ public sealed class BingoWebServerService : IDisposable
   let lastCardKey = localStorage.getItem('pb_card_key') || '';
   let lastState = null;
   let lastRenderSig = '';
+  let lastStateKey = '';
+  let pollDelay = 2000;
   let transientMsg = null; // { text, kind, until }
 
   const joinScreen = document.getElementById('joinScreen');
@@ -959,6 +1008,7 @@ public sealed class BingoWebServerService : IDisposable
     localStorage.removeItem('pb_player_id');
     lastState = null;
     lastRenderSig = '';
+    lastStateKey = '';
     gameScreen.classList.add('hidden');
     joinScreen.classList.remove('hidden');
     const je = document.getElementById('joinError');
@@ -1032,6 +1082,7 @@ public sealed class BingoWebServerService : IDisposable
 
   function renderState(s, force) {
     lastState = s;
+    if (s.stateKey) lastStateKey = s.stateKey;
     // Skip DOM rebuild when nothing changed (avoids flicker and lost taps between polls).
     const sig = JSON.stringify(s) + '|' + autoDaub.checked + '|' + (transientMsg && transientMsg.until > Date.now() ? transientMsg.text : '');
     if (!force && sig === lastRenderSig) return;
@@ -1127,11 +1178,14 @@ public sealed class BingoWebServerService : IDisposable
   }
 
   async function poll() {
-    if (!playerId) return;
+    if (!playerId || document.hidden) return; // no polling while the tab/screen is hidden
     try {
-      const res = await fetch(`/api/state?playerId=${encodeURIComponent(playerId)}&_=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) return;
+      // k = last state key we rendered; the server answers {unchanged:true} when nothing changed.
+      const res = await fetch(`/api/state?playerId=${encodeURIComponent(playerId)}&k=${encodeURIComponent(lastStateKey)}`, { cache: 'no-store' });
+      if (!res.ok) { pollDelay = Math.min(pollDelay * 2, 10000); return; }
+      pollDelay = 2000;
       const data = await res.json();
+      if (data.unchanged) return;
       if (data.removed) {
         // Host removed this player: do NOT auto-rejoin.
         resetToJoin('The host removed you from the game. Enter your name to rejoin.');
@@ -1141,7 +1195,7 @@ public sealed class BingoWebServerService : IDisposable
         // Server restarted and no longer has this player in memory; rejoin automatically.
         await joinGame(playerName || 'Player');
       }
-    } catch { }
+    } catch { pollDelay = Math.min(pollDelay * 2, 10000); }
   }
 
   let wakeLock = null;
@@ -1198,15 +1252,20 @@ public sealed class BingoWebServerService : IDisposable
   document.addEventListener('pointerdown', () => { if (gameActive) startFallbackAwake(); }, { once: false });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && gameActive && !wakeLock) {
-      updateWakeLock(true);
+    if (document.visibilityState === 'visible') {
+      poll(); // catch up immediately when the phone is unlocked / tab shown
+      if (gameActive && !wakeLock) updateWakeLock(true);
     }
   });
 
   if (playerId) {
     joinGame(playerName || 'Player');
   }
-  setInterval(poll, 2000);
+  async function pollLoop() {
+    await poll();
+    setTimeout(pollLoop, pollDelay); // backs off to 10s while the server is unreachable
+  }
+  setTimeout(pollLoop, 2000);
 </script>
 </body>
 </html>

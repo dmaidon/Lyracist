@@ -1,4 +1,4 @@
-﻿// Edited on Dec 20, 2026 @ 11:44:00 -> Pass verified winning card numbers to host Quick Card Verifier
+// Edited on Dec 20, 2026 @ 11:44:00 -> Pass verified winning card numbers to host Quick Card Verifier
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -198,8 +198,19 @@ public partial class MobilePlayersViewModel : ObservableObject
         PlayerCount = Players.Count;
         PlayersNavLabel = PlayerCount > 0 ? $"📱 Players ({PlayerCount})" : "📱 Mobile Players";
     }
+    private int _refreshQueued;
+
+    // Coalesce bursts of PlayersChanged (joins, ball calls, claims) into a single UI refresh.
     private void DispatchRefresh()
     {
-        System.Windows.Application.Current?.Dispatcher.InvokeAsync(RefreshPlayers);
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher == null) return;
+        if (Interlocked.Exchange(ref _refreshQueued, 1) == 1) return;
+
+        dispatcher.InvokeAsync(() =>
+        {
+            Interlocked.Exchange(ref _refreshQueued, 0);
+            RefreshPlayers();
+        });
     }
 }
