@@ -35,6 +35,7 @@ public sealed class PubBingoTests : IDisposable
         public void PlayFalseAlarmBuzzer() { }
         public void PlayWinnerFanfare() { }
         public void PlayNewGameChime() { }
+        public void PlayNearWinAlert() { }
         public void StopAll() { }
         public void Dispose() { }
     }

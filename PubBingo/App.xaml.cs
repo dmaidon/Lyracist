@@ -62,7 +62,8 @@ public partial class App : System.Windows.Application
             hostVm.StartNewGame();
         }, () => engine.CalledCount == 0 || engine.IsGameOver || System.Windows.MessageBox.Show(
             "A game is in progress. Deal fresh cards and clear the board?", "Deal Fresh Cards",
-            System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.Yes);
+            System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.Yes,
+        _ => _sound?.PlayNearWinAlert());
         historyVm = new HistoryViewModel(db, Notify);
         var settingsVm = new SettingsViewModel(db, settings, updated => hostVm.ApplySettings(updated), Notify);
         var helpVm = new HelpViewModel();

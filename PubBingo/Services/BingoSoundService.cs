@@ -19,6 +19,7 @@ public interface IBingoSoundService : IDisposable
     void PlayFalseAlarmBuzzer();
     void PlayWinnerFanfare();
     void PlayNewGameChime();
+    void PlayNearWinAlert();
     void StopAll();
 }
 
@@ -67,6 +68,7 @@ public sealed class BingoSoundService : IBingoSoundService
             GetCuePlayer("false_alarm", [(165.0, 200, 0.52), (130.81, 360, 0.55)]);
             GetCuePlayer("bingo_winner", [(523.25, 120, 0.45), (659.25, 120, 0.45), (783.99, 120, 0.45), (1046.5, 160, 0.50), (1318.5, 420, 0.55)]);
             GetCuePlayer("new_game", [(523.25, 95, 0.38), (659.25, 95, 0.40), (783.99, 210, 0.42)]);
+            GetCuePlayer("near_win", NearWinNotes);
         }
         catch { }
     }
@@ -76,6 +78,11 @@ public sealed class BingoSoundService : IBingoSoundService
     public void PlayBingoClaimAlert() => PlayCue("bingo_claim", [(783.99, 110, 0.48), (1046.5, 110, 0.48), (1318.5, 220, 0.52)]);
     public void PlayFalseAlarmBuzzer() => PlayCue("false_alarm", [(165.0, 200, 0.52), (130.81, 360, 0.55)]);
     public void PlayWinnerFanfare() => PlayCue("bingo_winner", [(523.25, 120, 0.45), (659.25, 120, 0.45), (783.99, 120, 0.45), (1046.5, 160, 0.50), (1318.5, 420, 0.55)]);
+    // Quick rising "sparkle" (distinct from the claim alert); drop Sounds\near_win.mp3/.wav to override.
+    private static readonly (double Freq, int Ms, double Amp)[] NearWinNotes =
+        [(880.0, 60, 0.36), (1108.73, 60, 0.38), (1318.51, 60, 0.40), (1760.0, 60, 0.42), (2093.0, 220, 0.40)];
+
+    public void PlayNearWinAlert() => PlayCue("near_win", NearWinNotes);
     public void PlayNewGameChime() => PlayCue("new_game", [(523.25, 95, 0.38), (659.25, 95, 0.40), (783.99, 210, 0.42)]);
 
     public string ResolveCueFilePath(string cueBaseName, (double Freq, int Ms, double Amp)[] fallbackNotes)

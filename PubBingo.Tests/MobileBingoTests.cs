@@ -558,7 +558,40 @@ public class MobilePlayersViewModelTests
     }
 
     [Fact]
-    public void DealFreshCards_Cancelled_DoesNothing()    {
+    public void NearWin_AlertsOncePerApproach_NotForWinners()
+    {
+        var engine = new BingoGameEngine();
+        using var server = new BingoWebServerService(engine, () => "", () => "");
+        var alerts = new List<string>();
+        var toasts = new List<string>();
+        var vm = new MobilePlayersViewModel(server, toasts.Add, onNearWin: alerts.Add);
+        var p = server.GetOrCreatePlayer(null, "Ann")!;
+
+        for (int i = 0; i < 3; i++) engine.CallSpecificNumber(p.CardNumbers[i]);
+        vm.RefreshPlayers();
+        Assert.Empty(alerts);                                   // 2 away: no alert
+
+        engine.CallSpecificNumber(p.CardNumbers[3]);            // now 1 away
+        vm.RefreshPlayers();
+        vm.RefreshPlayers();
+        Assert.Equal(["Ann"], alerts);                          // exactly once
+        Assert.Contains("1 square away", vm.LastClaimBanner);
+        Assert.Contains(toasts, m => m.Contains("1 square away"));
+
+        engine.Undo();                                          // back to 2 away -> re-arm
+        vm.RefreshPlayers();
+        engine.CallSpecificNumber(p.CardNumbers[3]);
+        vm.RefreshPlayers();
+        Assert.Equal(2, alerts.Count);
+
+        engine.CallSpecificNumber(p.CardNumbers[4]);            // BINGO: no near-win alert
+        vm.RefreshPlayers();
+        Assert.Equal(2, alerts.Count);
+    }
+
+    [Fact]
+    public void DealFreshCards_Cancelled_DoesNothing()
+    {
         var engine = new BingoGameEngine();
         using var server = new BingoWebServerService(engine, () => "", () => "");
         bool reset = false;

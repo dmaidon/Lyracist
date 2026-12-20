@@ -39,6 +39,9 @@ public partial class MobilePlayersViewModel : ObservableObject
     private readonly Action<bool, string, BitmapImage?>? _onQrStateChanged;
     private readonly Action? _onResetGameForFreshCards;
     private readonly Func<bool>? _confirmDealFreshCards;
+    private readonly Action<string>? _onNearWin;
+    // Players already celebrated at "1 away" this card; cleared when their card moves away from 1.
+    private readonly HashSet<string> _nearWinAlerted = new(StringComparer.OrdinalIgnoreCase);
 
     public ObservableCollection<MobilePlayerRow> Players { get; } = [];
 
@@ -55,7 +58,8 @@ public partial class MobilePlayersViewModel : ObservableObject
         Action<string, IReadOnlyList<int>>? onVerifiedWinner = null,
         Action<bool, string, BitmapImage?>? onQrStateChanged = null,
         Action? onResetGameForFreshCards = null,
-        Func<bool>? confirmDealFreshCards = null)
+        Func<bool>? confirmDealFreshCards = null,
+        Action<string>? onNearWin = null)
     {
         _server = server;
         _notify = notify;
@@ -63,6 +67,7 @@ public partial class MobilePlayersViewModel : ObservableObject
         _onQrStateChanged = onQrStateChanged;
         _onResetGameForFreshCards = onResetGameForFreshCards;
         _confirmDealFreshCards = confirmDealFreshCards;
+        _onNearWin = onNearWin;
 
         _server.PlayersChanged += (_, _) => DispatchRefresh();
         _server.BingoClaimReceived += OnBingoClaimReceived;
@@ -182,7 +187,10 @@ public partial class MobilePlayersViewModel : ObservableObject
         for (int i = Players.Count - 1; i >= 0; i--)
         {
             if (!keep.Contains(Players[i].PlayerId))
+            {
+                _nearWinAlerted.Remove(Players[i].PlayerId);
                 Players.RemoveAt(i);
+            }
         }
 
         for (int target = 0; target < list.Count; target++)
@@ -214,9 +222,32 @@ public partial class MobilePlayersViewModel : ObservableObject
             }
         }
 
+        foreach (var row in Players)
+            CheckNearWin(row);
+
         PlayerCount = Players.Count;
         PlayersNavLabel = PlayerCount > 0 ? $"📱 Players ({PlayerCount})" : "📱 Mobile Players";
     }
+    // Fires once each time a player first reaches "1 square away" (sound + banner + toast for the host).
+    private void CheckNearWin(MobilePlayerRow row)
+    {
+        if (row.IsVerifiedWinner || row.SquaresAway == 0)
+            return;
+
+        if (row.SquaresAway != 1)
+        {
+            _nearWinAlerted.Remove(row.PlayerId); // e.g. host undid a ball: allow a fresh alert later
+            return;
+        }
+
+        if (!_nearWinAlerted.Add(row.PlayerId))
+            return;
+
+        LastClaimBanner = $"🔥 {row.DisplayName} is just 1 square away from BINGO!";
+        _notify($"🔥 {row.DisplayName} is 1 square away!");
+        _onNearWin?.Invoke(row.DisplayName);
+    }
+
     private System.Windows.Threading.DispatcherTimer? _presenceTimer;
 
     // Online dots depend on elapsed time, not events, so re-check every few seconds while serving.
