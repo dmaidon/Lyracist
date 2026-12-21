@@ -1,4 +1,4 @@
-// Edited on Dec 20, 2026 @ 12:30:00 -> Instantiate TeamSelectionViewModel and pass to MainViewModel
+// Edited on Dec 21, 2026 @ 08:52:00 -> Create and dispose FeudSignUpServerService for Audience Screen QR sign-up
 using System.Windows;
 using FamilyFeud.Services;
 using FamilyFeud.ViewModels;
@@ -11,6 +11,7 @@ public partial class App : System.Windows.Application
 {
     private FeudSoundService? _sound;
     private FeudDisplayManager? _displayManager;
+    private FeudSignUpServerService? _signUpServer;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -43,10 +44,18 @@ public partial class App : System.Windows.Application
         var settingsVm = new SettingsViewModel(db, settings, updated => hostVm.ApplySettings(updated), Notify);
         var helpVm = new HelpViewModel();
         var aboutVm = new AboutViewModel();
-        var teamSelectionVm = new TeamSelectionViewModel((t1, t2) =>
+        TeamSelectionViewModel? teamSelectionVm = null;
+        _signUpServer = new FeudSignUpServerService(
+            8090,
+            name => teamSelectionVm?.TryAddFromPhone(name) ?? (false, "Sign-up not ready.", 0),
+            () => teamSelectionVm?.PoolCount ?? 0,
+            () => (settings.VenueName, settings.HostName));
+
+        teamSelectionVm = new TeamSelectionViewModel(audienceVm, _signUpServer, (t1, t2) =>
         {
             hostVm.Team1Name = t1;
             hostVm.Team2Name = t2;
+            audienceVm.IsPreGameBannerVisible = false;
             mainVm?.NavigateToHost();
             Notify($"Loaded teams: {t1} vs {t2}.");
         }, Notify);
@@ -65,6 +74,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _signUpServer?.Dispose();
         _displayManager?.Dispose();
         _sound?.Dispose();
         base.OnExit(e);

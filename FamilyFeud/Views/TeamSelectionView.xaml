@@ -1,4 +1,4 @@
-<!-- Edited on Dec 20, 2026 @ 12:36:00 -> Add spotlight reveal card and host-controlled Draw Next Player / Reset Draft controls -->
+<!-- Edited on Dec 21, 2026 @ 08:52:00 -> Add Phone Sign-Up QR & Pre-Game Banner toggle buttons -->
 <UserControl x:Class="FamilyFeud.Views.TeamSelectionView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -24,6 +24,10 @@
                     <TextBlock Text="{Binding StatusMessage}" FontSize="12.5" Foreground="#9CA3AF" Margin="0,3,0,0" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:Button Content="{Binding SignUpServerButtonText}" Command="{Binding ToggleSignUpServerCommand}"
+                               Margin="0,0,8,0" Height="36" Background="#065F46" BorderBrush="#10B981" FontWeight="Bold" />
+                    <ui:Button Content="{Binding PreGameBannerButtonText}" Command="{Binding TogglePreGameBannerCommand}"
+                               Margin="0,0,8,0" Height="36" Background="#1D4ED8" BorderBrush="#FDE047" />
                     <ui:Button Content="🧪 Test Mode (20 Players)" Command="{Binding LoadTestPoolCommand}"
                                Margin="0,0,8,0" Height="36" Background="#1E3A5F" BorderBrush="#38BDF8" />
                     <ui:Button Content="🗑️ Clear Pool" Command="{Binding ClearPoolCommand}"

@@ -1,4 +1,4 @@
-<!-- Edited on Dec 13, 2026 @ 10:58:00 -> Add Family Feud app icon (familyfeud.ico / familyfeud_128.png) -->
+<!-- Edited on Dec 21, 2026 @ 08:52:00 -> Add QRCoder package for Audience Screen phone sign-up QR code -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -17,8 +17,8 @@
     <Product>Family Feud — Host Edition</Product>
     <NeutralLanguage>en-US</NeutralLanguage>
     <Version>1.0.0</Version>
-    <AssemblyVersion>26.12.20.20</AssemblyVersion>
-    <FileVersion>26.12.20.20</FileVersion>
+    <AssemblyVersion>26.12.21.22</AssemblyVersion>
+    <FileVersion>26.12.21.22</FileVersion>
     <Authors>Dennis N. Maidon</Authors>
     <BaseOutputPath>C:\VB26\Release\FamilyFeud</BaseOutputPath>
     <ApplicationIcon>Assets\familyfeud.ico</ApplicationIcon>
@@ -33,6 +33,7 @@
     <PackageReference Include="WPF-UI" Version="4.3.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
 
   <ItemGroup>

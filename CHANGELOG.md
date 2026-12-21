@@ -1,5 +1,5 @@
-<!-- Edited on Dec 21, 2026 @ 08:49:00 -> Document Family Feud Team Selection page with animated one-by-one host-controlled draft and 20-player test mode -->
-Last Edit: Dec 21, 2026 - **Family Feud — Team Selection & Animated One-by-One Draft (`FamilyFeud/ViewModels/TeamSelectionViewModel.cs`, `FamilyFeud/Views/TeamSelectionView.xaml`, `MainViewModel.cs`, `MainWindow.xaml`, `App.xaml/.cs`)**: Added a `👥 Teams` navigation tab where hosts enter a contestant pool (or load 20 sample players via **Test Mode**), draw 2 teams of 5 one player at a time with a decelerating spotlight reveal animation (captains first, then players 2–5 alternating between teams), review the draft order log, and send the team names straight to the Game Host console.
+<!-- Edited on Dec 21, 2026 @ 10:19:00 -> Document Family Feud Pre-Game Announcement Banner & QR Code Phone Sign-Up -->
+Last Edit: Dec 21, 2026 - **Family Feud — Pre-Game Announcement Banner & QR Code Phone Sign-Up (`FamilyFeud/Services/FeudSignUpServerService.cs`, `AudienceDisplayViewModel.cs`, `AudienceWindow.xaml`, `TeamSelectionViewModel.cs`, `TeamSelectionView.xaml`, `App.xaml.cs`, `FamilyFeud.csproj`)**: Added a LAN QR code phone/tablet sign-up server (`QRCoder` `1.9.0`, port `8090`) and a responsive `Viewbox`-scaled Pre-Game Sign-Up Banner on the Audience Screen with venue/host info, 1-2-3 join instructions, live player counter, and host toggle buttons in `👥 Teams`.
 
 # Changelog
 
@@ -14,6 +14,10 @@ All notable changes to the Lyracist project are documented here. The format is b
   - Manage a duplicate-checked contestant pool (with `Enter`-key quick add, per-player removal, and clear pool) plus a **🧪 Test Mode (20 Players)** button that populates 20 sample players for quick testing.
   - Host-controlled, one-by-one animated draw (`DrawNextPlayerAsync`): draws **Team 1 Captain**, then **Team 2 Captain**, then **Players 2–5** alternating between teams, with a decelerating roulette **Spotlight Reveal** banner and dynamic button label showing who is up next.
   - Displays side-by-side Team 1 and Team 2 roster cards (highlighting captains), an alternating draft order log, **`↺ Reset Draft`**, and **`🎮 Use Teams in Game Host`** to send the team names into `GameHostViewModel`.
+- **Family Feud — Pre-Game Announcement Banner & QR Code Phone Sign-Up (`FamilyFeud`)**:
+  - Added **`FeudSignUpServerService.cs`** (with `QRCoder` `1.9.0` in `FamilyFeud.csproj`) serving a mobile-friendly LAN sign-up page on port `8090` (`POST /api/signup`, duplicate-checked, live pool count).
+  - Added a `Viewbox`-scaled **Pre-Game Announcement & QR Code Sign-Up Banner** to **`AudienceWindow.xaml`** / **`AudienceDisplayViewModel.cs`** so the venue badge, headline, host line, 1-2-3 join instructions, live signed-up counter, and QR code scale cleanly for large venue TVs and projectors.
+  - Added **`📱 Start Phone Sign-Up` / `🛑 Stop Phone Sign-Up`** and **`📺 Show Pre-Game Banner` / `🙈 Hide Pre-Game Banner`** controls to **`TeamSelectionView.xaml`** / **`TeamSelectionViewModel.cs`**. Phone sign-ups populate the Contestant Pool in real time, and sending teams to Game Host automatically hides the banner.
 
 ## [Unreleased] - 2026-12-20
 

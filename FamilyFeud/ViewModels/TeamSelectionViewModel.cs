@@ -1,7 +1,9 @@
-// Edited on Dec 20, 2026 @ 12:36:00 -> Host-controlled one-by-one animated draft (captains first, then alternating players 2-5)
+// Edited on Dec 21, 2026 @ 08:52:00 -> Wire LAN QR phone sign-up server and Audience Pre-Game Sign-Up Banner controls
 using System.Collections.ObjectModel;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FamilyFeud.Services;
 
 namespace FamilyFeud.ViewModels;
 
@@ -17,6 +19,8 @@ public partial class TeamSelectionViewModel : ObservableObject
 {
     private readonly Action<string, string> _onSendTeamsToGame;
     private readonly Action<string> _notify;
+    private readonly AudienceDisplayViewModel _audienceVm;
+    private readonly FeudSignUpServerService _signUpServer;
     private readonly Random _rng = new();
     private List<string> _remainingPool = [];
     private CancellationTokenSource? _drawCts;
@@ -63,6 +67,17 @@ public partial class TeamSelectionViewModel : ObservableObject
     [ObservableProperty] private string _spotlightAccentColor = "#FDE047";
     [ObservableProperty] private string _statusMessage = "Add at least 10 contestant names (or click Test Mode for 20 sample players).";
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SignUpServerButtonText))]
+    private bool _isSignUpServerRunning;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreGameBannerButtonText))]
+    private bool _isPreGameBannerVisible;
+
+    public string SignUpServerButtonText => IsSignUpServerRunning ? "🛑 Stop Phone Sign-Up" : "📱 Start Phone Sign-Up";
+    public string PreGameBannerButtonText => IsPreGameBannerVisible ? "🙈 Hide Pre-Game Banner" : "📺 Show Pre-Game Banner";
+
     public int PoolCount => ContestantPool.Count;
     public bool IsDraftInProgress => CurrentPickStep > 0 && CurrentPickStep < 10;
     public bool CanSelectTeams => ContestantPool.Count >= 10;
@@ -86,8 +101,14 @@ public partial class TeamSelectionViewModel : ObservableObject
         }
     }
 
-    public TeamSelectionViewModel(Action<string, string> onSendTeamsToGame, Action<string> notify)
+    public TeamSelectionViewModel(
+        AudienceDisplayViewModel audienceVm,
+        FeudSignUpServerService signUpServer,
+        Action<string, string> onSendTeamsToGame,
+        Action<string> notify)
     {
+        _audienceVm = audienceVm;
+        _signUpServer = signUpServer;
         _onSendTeamsToGame = onSendTeamsToGame;
         _notify = notify;
 
@@ -97,7 +118,80 @@ public partial class TeamSelectionViewModel : ObservableObject
             OnPropertyChanged(nameof(CanSelectTeams));
             OnPropertyChanged(nameof(CanDrawNext));
             OnPropertyChanged(nameof(PoolCountText));
+            _audienceVm.PreGamePoolCount = ContestantPool.Count;
         };
+    }
+
+    public (bool Added, string Message, int Count) TryAddFromPhone(string rawName)
+    {
+        var name = rawName.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            return (false, "Please enter a valid name.", ContestantPool.Count);
+
+        (bool Added, string Message, int Count) result = (false, string.Empty, 0);
+        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+        {
+            if (ContestantPool.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                result = (false, $"'{name}' is already signed up!", ContestantPool.Count);
+                return;
+            }
+            ContestantPool.Add(name);
+            StatusMessage = $"📱 {name} signed up from phone! ({ContestantPool.Count} in pool)";
+            _notify(StatusMessage);
+            result = (true, $"You're in, {name}! Watch the big screen.", ContestantPool.Count);
+        });
+        return result;
+    }
+
+    [RelayCommand]
+    private void ToggleSignUpServer()
+    {
+        if (_signUpServer.IsRunning)
+        {
+            _signUpServer.Stop();
+            IsSignUpServerRunning = false;
+            IsPreGameBannerVisible = false;
+            _audienceVm.IsPreGameBannerVisible = false;
+            StatusMessage = "Phone sign-up server stopped.";
+            _notify(StatusMessage);
+        }
+        else
+        {
+            if (_signUpServer.Start(out string error))
+            {
+                IsSignUpServerRunning = true;
+                _audienceVm.PreGameJoinUrl = _signUpServer.JoinUrl;
+                _audienceVm.PreGameQrImage = FeudSignUpServerService.GenerateQrCodeImage(_signUpServer.JoinUrl);
+                _audienceVm.PreGamePoolCount = ContestantPool.Count;
+                _audienceVm.IsPreGameBannerVisible = true;
+                IsPreGameBannerVisible = true;
+                StatusMessage = $"Phone sign-up live at {_signUpServer.JoinUrl} — QR code shown on Audience Screen!";
+                _notify(StatusMessage);
+            }
+            else
+            {
+                StatusMessage = $"Could not start phone sign-up server: {error}";
+                _notify(StatusMessage);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void TogglePreGameBanner()
+    {
+        if (!IsSignUpServerRunning && !IsPreGameBannerVisible)
+        {
+            ToggleSignUpServer();
+            return;
+        }
+        IsPreGameBannerVisible = !IsPreGameBannerVisible;
+        _audienceVm.IsPreGameBannerVisible = IsPreGameBannerVisible;
+        _audienceVm.PreGamePoolCount = ContestantPool.Count;
+        StatusMessage = IsPreGameBannerVisible
+            ? "Pre-Game Sign-Up Banner shown on Audience Screen."
+            : "Pre-Game Sign-Up Banner hidden.";
+        _notify(StatusMessage);
     }
 
     [RelayCommand]

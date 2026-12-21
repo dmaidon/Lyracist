@@ -1,5 +1,6 @@
-// Edited on Dec 8, 2026 @ 15:24:00 -> Show 300-point win target and Winner celebration banner on Audience Display
+// Edited on Dec 21, 2026 @ 08:52:00 -> Add Pre-Game Sign-Up Banner & QR code properties for Audience Screen
 using System.Collections.ObjectModel;
+using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using FamilyFeud.Models;
@@ -65,6 +66,12 @@ public partial class AudienceDisplayViewModel : ObservableObject
     [ObservableProperty] private int _countdownRemainingSeconds;
     [ObservableProperty] private string _countdownDisplayText = string.Empty;
     [ObservableProperty] private double _countdownProgressRatio = 1.0;
+
+    // Pre-Game Sign-Up Banner & QR Code properties
+    [ObservableProperty] private bool _isPreGameBannerVisible;
+    [ObservableProperty] private string _preGameJoinUrl = string.Empty;
+    [ObservableProperty] private ImageSource? _preGameQrImage;
+    [ObservableProperty] private int _preGamePoolCount;
 
     public event EventHandler? CountdownStateChanged;
 
