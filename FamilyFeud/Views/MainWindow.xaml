@@ -1,4 +1,4 @@
-<!-- Edited on Dec 13, 2026 @ 10:58:00 -> Set window icon to familyfeud.ico -->
+<!-- Edited on Dec 20, 2026 @ 12:30:00 -> Add Teams navigation button to left rail -->
 <!-- https://soundinstants.com/search/family+feud -->
 <Window x:Class="FamilyFeud.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -69,6 +69,7 @@
                     <TextBlock Text="NAVIGATION" FontSize="10.5" FontWeight="Black" Foreground="#6B7280" Margin="6,0,0,10" />
 
                     <ui:Button Content="🎮 Game Host" Command="{Binding NavigateToHostCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />
+                    <ui:Button Content="👥 Teams" Command="{Binding NavigateToTeamSelectionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />
                     <ui:Button Content="{Binding SurveyBankVM.SurveyBankNavLabel}" Command="{Binding NavigateToSurveyBankCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />
                     <ui:Button Content="📺 Monitors" Command="{Binding NavigateToDisplayCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />
                     <ui:Button Content="🗂️ History" Command="{Binding NavigateToHistoryCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Height="38" />

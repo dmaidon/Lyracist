@@ -1,4 +1,4 @@
-// Edited on Dec 8, 2026 @ 20:54:00 -> Expand in-app DJ & Host Help guide with Multi-Monitor, Soundboard, and Custom Survey topics
+// Edited on Dec 20, 2026 @ 12:30:00 -> Add TeamSelectionVM navigation to MainViewModel
 using System.Collections.ObjectModel;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -169,6 +169,7 @@ public partial class MainViewModel : ObservableObject
     private readonly FeudSettings _settings;
 
     public GameHostViewModel GameHostVM { get; }
+    public TeamSelectionViewModel TeamSelectionVM { get; }
     public SurveyBankViewModel SurveyBankVM { get; }
     public DisplayViewModel DisplayVM { get; }
     public HistoryViewModel HistoryVM { get; }
@@ -182,6 +183,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _isAudienceDisplayOpen;
 
     [ObservableProperty] private bool _isHostTabActive = true;
+    [ObservableProperty] private bool _isTeamSelectionTabActive;
     [ObservableProperty] private bool _isSurveyBankTabActive;
     [ObservableProperty] private bool _isDisplayTabActive;
     [ObservableProperty] private bool _isHistoryTabActive;
@@ -193,6 +195,7 @@ public partial class MainViewModel : ObservableObject
         FeudDisplayManager displayManager,
         FeudSettings settings,
         GameHostViewModel gameHostVM,
+        TeamSelectionViewModel teamSelectionVM,
         SurveyBankViewModel surveyBankVM,
         DisplayViewModel displayVM,
         HistoryViewModel historyVM,
@@ -203,6 +206,7 @@ public partial class MainViewModel : ObservableObject
         _displayManager = displayManager;
         _settings = settings;
         GameHostVM = gameHostVM;
+        TeamSelectionVM = teamSelectionVM;
         SurveyBankVM = surveyBankVM;
         DisplayVM = displayVM;
         HistoryVM = historyVM;
@@ -235,6 +239,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand] public void NavigateToHost() { ClearTabs(); IsHostTabActive = true; ActiveTabTitle = "Live Game Host Console"; CurrentView = GameHostVM; }
+    [RelayCommand] private void NavigateToTeamSelection() { ClearTabs(); IsTeamSelectionTabActive = true; ActiveTabTitle = "Team Selection & Random Draft"; CurrentView = TeamSelectionVM; }
     [RelayCommand] private void NavigateToSurveyBank() { ClearTabs(); IsSurveyBankTabActive = true; SurveyBankVM.ReloadCategories(); SurveyBankVM.Refresh(); ActiveTabTitle = $"Survey Bank ({SurveyBankVM.TotalSurveyCount:N0} Surveys)"; CurrentView = SurveyBankVM; }
     [RelayCommand] private void NavigateToDisplay() { ClearTabs(); IsDisplayTabActive = true; ActiveTabTitle = "Multi-Monitor Projection"; DisplayVM.RefreshMonitors(); CurrentView = DisplayVM; }
     [RelayCommand] private void NavigateToHistory() { ClearTabs(); IsHistoryTabActive = true; ActiveTabTitle = "Played Game History"; HistoryVM.Refresh(); CurrentView = HistoryVM; }
@@ -245,6 +250,7 @@ public partial class MainViewModel : ObservableObject
     private void ClearTabs()
     {
         IsHostTabActive = false;
+        IsTeamSelectionTabActive = false;
         IsSurveyBankTabActive = false;
         IsDisplayTabActive = false;
         IsHistoryTabActive = false;

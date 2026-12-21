@@ -1,4 +1,4 @@
-<!-- Created on Dec 8, 2026 @ 12:40:00 -> Application resources and ViewModel-to-View DataTemplates -->
+<!-- Edited on Dec 20, 2026 @ 12:30:00 -> Register TeamSelectionViewModel DataTemplate -->
 <Application x:Class="FamilyFeud.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -16,6 +16,9 @@
 
             <DataTemplate DataType="{x:Type vm:GameHostViewModel}">
                 <views:GameHostView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:TeamSelectionViewModel}">
+                <views:TeamSelectionView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:SurveyBankViewModel}">
                 <views:SurveyBankView />

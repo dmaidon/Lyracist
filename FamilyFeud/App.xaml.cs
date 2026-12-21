@@ -1,4 +1,4 @@
-// Edited on Dec 8, 2026 @ 14:46:00 -> Explicitly instantiate FamilyFeud.Views.MainWindow
+// Edited on Dec 20, 2026 @ 12:30:00 -> Instantiate TeamSelectionViewModel and pass to MainViewModel
 using System.Windows;
 using FamilyFeud.Services;
 using FamilyFeud.ViewModels;
@@ -43,8 +43,15 @@ public partial class App : System.Windows.Application
         var settingsVm = new SettingsViewModel(db, settings, updated => hostVm.ApplySettings(updated), Notify);
         var helpVm = new HelpViewModel();
         var aboutVm = new AboutViewModel();
+        var teamSelectionVm = new TeamSelectionViewModel((t1, t2) =>
+        {
+            hostVm.Team1Name = t1;
+            hostVm.Team2Name = t2;
+            mainVm?.NavigateToHost();
+            Notify($"Loaded teams: {t1} vs {t2}.");
+        }, Notify);
 
-        mainVm = new MainViewModel(_displayManager, settings, hostVm, surveyBankVm, displayVm, historyVm, settingsVm, helpVm, aboutVm);
+        mainVm = new MainViewModel(_displayManager, settings, hostVm, teamSelectionVm, surveyBankVm, displayVm, historyVm, settingsVm, helpVm, aboutVm);
 
         var mainWindow = new Views.MainWindow { DataContext = mainVm };
         MainWindow = mainWindow;

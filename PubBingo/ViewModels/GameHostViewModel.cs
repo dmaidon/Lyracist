@@ -1,4 +1,4 @@
-// Edited on Dec 9, 2026 @ 12:40:00 -> Use NameFormatting.ProperCase for winner name formatting
+// Edited on Dec 20, 2026 @ 12:22:00 -> Hold game automatically when a mobile player gets a Bingo so no more numbers can be drawn
 using System.Collections.ObjectModel;
 using System.Security.Cryptography;
 using System.Windows.Threading;
@@ -26,6 +26,7 @@ public partial class GameHostViewModel : ObservableObject
     private long? _lastSavedHistoryId;
 
     public Func<string, bool>? Confirm { get; set; }
+    public Action? OnBallCommitted { get; set; }
 
     public ObservableCollection<BingoPatternDefinition> AvailablePatterns { get; } = [];
     public ObservableCollection<PatternCellItem> PatternPreviewCells { get; } = [];
@@ -303,6 +304,7 @@ public partial class GameHostViewModel : ObservableObject
         SyncUiFromEngine();
         RunVerification(VerifyNumbersInput);
         _notify($"Called {BingoBallHelper.FormatCall(drawn.Value)}  (Ball #{_engine.CalledCount} of 75)");
+        OnBallCommitted?.Invoke();
 
         if (_engine.RemainingCount == 0)
         {
@@ -331,6 +333,7 @@ public partial class GameHostViewModel : ObservableObject
             SyncUiFromEngine();
             RunVerification(VerifyNumbersInput);
             _notify($"Manually called {item.CallCode}  (Ball #{_engine.CalledCount} of 75)");
+            OnBallCommitted?.Invoke();
         }
     }
 

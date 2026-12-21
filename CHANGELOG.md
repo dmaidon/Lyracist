@@ -1,9 +1,19 @@
-<!-- Edited on Dec 20, 2026 @ 11:48:00 -> Document Pub Bingo mobile phone/tablet QR play, unique cards, auto-daub, wake lock, and verification -->
-Last Edit: Dec 20, 2026 - **Pub Bingo — Mobile Phone & Tablet Play with QR Code Connect (`PubBingo/Services/BingoCardService.cs`, `BingoWebServerService.cs`, `MobilePlayersViewModel.cs`, `MobilePlayersView.xaml`, `AudienceDisplayViewModel.cs`, `AudienceWindow.xaml`, `App.xaml.cs`)**: Added LAN mobile play via `TcpListener` + `QRCoder`, unique per-player 5×5 Bingo cards, Dark/Light/System theme selector, auto-daub & Screen Wake Lock, scannable QR code on both Host and Audience screens, automatic fresh-card board resets, seamless rejoin on server restart, selectable/copyable error banners, and automatic host Quick Card Verifier population on verified claims.
+<!-- Edited on Dec 21, 2026 @ 08:49:00 -> Document Family Feud Team Selection page with animated one-by-one host-controlled draft and 20-player test mode -->
+Last Edit: Dec 21, 2026 - **Family Feud — Team Selection & Animated One-by-One Draft (`FamilyFeud/ViewModels/TeamSelectionViewModel.cs`, `FamilyFeud/Views/TeamSelectionView.xaml`, `MainViewModel.cs`, `MainWindow.xaml`, `App.xaml/.cs`)**: Added a `👥 Teams` navigation tab where hosts enter a contestant pool (or load 20 sample players via **Test Mode**), draw 2 teams of 5 one player at a time with a decelerating spotlight reveal animation (captains first, then players 2–5 alternating between teams), review the draft order log, and send the team names straight to the Game Host console.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-21
+
+### Added
+
+- **Family Feud — Team Selection & Animated One-by-One Draft (`FamilyFeud`)**:
+  - Added **`TeamSelectionViewModel.cs`**, **`TeamSelectionView.xaml`**, and **`TeamSelectionView.xaml.cs`** wired into the left navigation rail as **`👥 Teams`** (`MainViewModel.cs`, `MainWindow.xaml`, `App.xaml`, `App.xaml.cs`).
+  - Manage a duplicate-checked contestant pool (with `Enter`-key quick add, per-player removal, and clear pool) plus a **🧪 Test Mode (20 Players)** button that populates 20 sample players for quick testing.
+  - Host-controlled, one-by-one animated draw (`DrawNextPlayerAsync`): draws **Team 1 Captain**, then **Team 2 Captain**, then **Players 2–5** alternating between teams, with a decelerating roulette **Spotlight Reveal** banner and dynamic button label showing who is up next.
+  - Displays side-by-side Team 1 and Team 2 roster cards (highlighting captains), an alternating draft order log, **`↺ Reset Draft`**, and **`🎮 Use Teams in Game Host`** to send the team names into `GameHostViewModel`.
 
 ## [Unreleased] - 2026-12-20
 
