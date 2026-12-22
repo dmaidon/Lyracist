@@ -1,4 +1,4 @@
-<!-- Edited on Dec 21, 2026 @ 10:14:00 -> Scale Pre-Game Sign-Up Banner proportionally with Viewbox for large venue screens -->
+<!-- Edited on Dec 21, 2026 @ 10:22:00 -> Add first/last initial suggestion to Pre-Game Banner instructions -->
 <Window x:Class="FamilyFeud.Views.AudienceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -320,7 +320,8 @@
                                 <TextBlock Text="HOW TO JOIN:" FontSize="24" FontWeight="Black" Foreground="#FDE047" Margin="0,0,0,14" />
                                 <TextBlock Text="1. Open your phone or tablet camera" FontSize="32" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,10" />
                                 <TextBlock Text="2. Scan the QR code on the right" FontSize="32" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,10" />
-                                <TextBlock Text="3. Enter your name to join the player pool!" FontSize="32" FontWeight="SemiBold" Foreground="White" />
+                                <TextBlock Text="3. Enter your name (ex: Brenda M.) to join!" FontSize="32" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,6" />
+                                <TextBlock Text="Tip: Use first &amp; last name or last initial to avoid duplicates." FontSize="22" Foreground="#93C5FD" />
                             </StackPanel>
                         </Border>
 

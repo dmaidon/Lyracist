@@ -1,4 +1,4 @@
-// Edited on Dec 21, 2026 @ 08:52:00 -> Wire LAN QR phone sign-up server and Audience Pre-Game Sign-Up Banner controls
+// Edited on Dec 21, 2026 @ 10:22:00 -> Notify host on duplicate manual/phone sign-ups and suggest first + last initial (e.g., Brenda M.)
 using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -133,7 +133,9 @@ public partial class TeamSelectionViewModel : ObservableObject
         {
             if (ContestantPool.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase)))
             {
-                result = (false, $"'{name}' is already signed up!", ContestantPool.Count);
+                StatusMessage = $"⚠️ Duplicate phone sign-up blocked: '{name}' is already in the pool (try first & last initial, ex: Brenda M.).";
+                _notify(StatusMessage);
+                result = (false, $"'{name}' is already signed up! Please add your last name or initial (ex: Brenda M.).", ContestantPool.Count);
                 return;
             }
             ContestantPool.Add(name);
@@ -202,7 +204,7 @@ public partial class TeamSelectionViewModel : ObservableObject
 
         if (ContestantPool.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase)))
         {
-            StatusMessage = $"'{name}' is already in the contestant pool.";
+            StatusMessage = $"⚠️ Duplicate manual entry blocked: '{name}' is already in the pool (try first & last initial, ex: Brenda M.).";
             _notify(StatusMessage);
             return;
         }

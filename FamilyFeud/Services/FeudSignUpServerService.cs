@@ -1,4 +1,4 @@
-// Created on Dec 21, 2026 @ 08:52:00 -> Lightweight LAN HTTP sign-up server and QRCoder generator for patron phone/tablet pool registration
+// Edited on Dec 21, 2026 @ 10:22:00 -> Suggest first & last name or last initial (e.g., Brenda M.) on mobile sign-up page
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -285,8 +285,9 @@ public sealed class FeudSignUpServerService : IDisposable
             <div class="badge">{{safeVenue}}</div>
             <h1>FAMILY FEUD</h1>
             <p class="sub">Hosted by {{safeHost}} • Enter your name to join the player pool!</p>
+            <p style="margin:-10px 0 16px; color:#fde047; font-size:13px; font-weight:600;">Tip: Use your first &amp; last name or last initial (ex: <strong>Brenda M.</strong>) to avoid duplicates.</p>
             <form id="f">
-              <input id="name" type="text" maxlength="40" placeholder="Your Name" autocomplete="name" required />
+              <input id="name" type="text" maxlength="40" placeholder="Your Name (ex: Brenda M.)" autocomplete="name" required />
               <button id="btn" type="submit">JOIN THE GAME</button>
             </form>
             <div id="msg"></div>

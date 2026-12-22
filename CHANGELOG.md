@@ -1,9 +1,20 @@
-<!-- Edited on Dec 21, 2026 @ 10:19:00 -> Document Family Feud Pre-Game Announcement Banner & QR Code Phone Sign-Up -->
-Last Edit: Dec 21, 2026 - **Family Feud — Pre-Game Announcement Banner & QR Code Phone Sign-Up (`FamilyFeud/Services/FeudSignUpServerService.cs`, `AudienceDisplayViewModel.cs`, `AudienceWindow.xaml`, `TeamSelectionViewModel.cs`, `TeamSelectionView.xaml`, `App.xaml.cs`, `FamilyFeud.csproj`)**: Added a LAN QR code phone/tablet sign-up server (`QRCoder` `1.9.0`, port `8090`) and a responsive `Viewbox`-scaled Pre-Game Sign-Up Banner on the Audience Screen with venue/host info, 1-2-3 join instructions, live player counter, and host toggle buttons in `👥 Teams`.
+<!-- Edited on Dec 22, 2026 @ 08:14:00 -> Document Family Feud duplicate sign-up notifications/tip and Pub Bingo deploy & installer scripts -->
+Last Edit: Dec 22, 2026 - **Family Feud Duplicate Sign-Up Notifications & Tip + Pub Bingo Deploy/Release Scripts (`FamilyFeud/ViewModels/TeamSelectionViewModel.cs`, `FeudSignUpServerService.cs`, `AudienceWindow.xaml`, `TeamSelectionView.xaml`, `Deploy/PubBingo_Deploy.ps1`, `Deploy/Build-PubBingo-Release.ps1`, `C:\VB26\Publish\PubBingo_Publish.iss`)**: Added host notifications on duplicate manual/phone sign-ups with first/last-initial guidance (`ex: Brenda M.`), and added standalone `PubBingo` `\\LUCY` deployment, release build, and Inno Setup installer scripts.
 
 # Changelog
 
 All notable changes to the Lyracist project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] - 2026-12-22
+
+### Added
+
+- **Pub Bingo — Deployment & Installer Scripts (`Deploy/PubBingo_Deploy.ps1`, `Deploy/Build-PubBingo-Release.ps1`, `C:\VB26\Publish\PubBingo_Publish.iss`)**:
+  - Added **`PubBingo_Deploy.ps1`** to publish self-contained `win-x64` Release binaries and deploy to `\\LUCY\C_Lucy\PubBingo` while preserving live `Data\pubbingo.db*`, `Settings\*`, `Sounds\*`, `Logs\*`, and `unins000.*`.
+  - Added **`Build-PubBingo-Release.ps1`** and standalone **`PubBingo_Publish.iss`** Inno Setup script (unique `AppId`, `Program Files` vs. system drive root location choice, writable runtime dirs, and SHA-256 output).
+- **Family Feud — Duplicate Sign-Up Notifications & First/Last-Initial Tip (`FamilyFeud`)**:
+  - Added explicit host notifications when a duplicate name is blocked manually or via phone/external device (`TeamSelectionViewModel.cs`).
+  - Added first/last-name or last-initial guidance (`ex: Brenda M.`) on the mobile sign-up page (`FeudSignUpServerService.cs`), the Audience Screen Pre-Game Banner (`AudienceWindow.xaml`), and the manual pool input (`TeamSelectionView.xaml`).
 
 ## [Unreleased] - 2026-12-21
 
